@@ -5,6 +5,7 @@
 ## 核心模型
 
 - `VideoModel`：录像主表，保存玩家、文件、审核状态、级别、模式、成绩、`pluck`、比赛标记等信息。
+- `VideoModel.version`：原样保存 ms-toollib 的 `software` 字符串（软件名及版本信息），不单独提取版本号。最长 128 字符，不允许 `NULL`，默认为空字符串。新上传、导入及重新解析时填充；存量记录迁移后为空字符串，不自动解析回填。
 - `ExpandVideoModel`：录像扩展信息，保存录像内标识 `identifier`、比赛标识列表 `tournament_identifier` 和冻结原因 `freeze_reason`（不设长度上限的文本，旧记录默认为空字符串）。
 
 `VideoModel` 是多个 app 的事实事件源。任何保存 `VideoModel` 的代码都应尽量使用 `save(update_fields=[...])`，让信号接收器能判断本次修改的影响范围。
@@ -21,6 +22,8 @@ python3 manage.py migrate
 ```
 
 对已有旧组合索引的数据库，Django 会生成移除旧索引、创建新索引的迁移。MySQL 后端在删除旧组合索引前按需补建独立的 `player_id` 索引，外键约束继续有效。可用 `SHOW INDEX FROM videomanager_videomodel` 确认两个索引的列顺序。
+
+`VideoModel` 已移除 `video_lmp_pluck_idx(level, mode, player_id, pluck)`，部署时由上述命令生成并执行删除索引的迁移。Pluck 回源查询继续利用保留的级别、玩家及状态组合索引缩小候选范围；`CustomPluckRecord` 自身的排行索引保留。
 
 ## 创建录像
 
@@ -42,7 +45,7 @@ python3 manage.py migrate
 
 未命中时只解析一次，向 `create_from_parser(..., original_hash=...)` 传入已算好的摘要，随新录像一起保存。`original_hash` 使用 `unique=True`，由数据库阻止重复哈希写入；字段自带唯一索引，已移除原来的 `video_original_hash_idx` 普通索引。保留 `null=True, blank=True`，允许多条未填充的 NULL 记录，但空字符串也是唯一值。部署时需生成并执行结构迁移；不额外扫描历史重复哈希，也不自动删除重复录像。存量由 `backfill_video_hashes` 补齐，覆盖上次回填后旧代码创建的空哈希记录。
 
-导入传给 `create_from_parser(..., upload_time=...)` 的时间在创建信号中参与 check-in 判断，避免历史文件按当前时间误入正在进行的比赛。由于 `auto_now_add`，创建后仍通过 `videomanager.services.set_import_upload_time` 显式保存来源时间；复用文件只在指定时间更早时保存，继续触发队列和排行信号。
+导入传给 `create_from_parser(..., upload_time=...)` 的时间在创建信号中参与 check-in 判断，避免历史文件按当前时间误入正在进行的比赛。由于 `auto_now_add`，创建后仍通过 `videomanager.services.set_import_upload_time` 显式保存来源时间；复用文件只在指定时间更早时保存，继续触发排行信号。最新队列只更新已在队列中的快照，不会因已有录像的时间修正重新入队。
 
 创建时需要触发：
 
