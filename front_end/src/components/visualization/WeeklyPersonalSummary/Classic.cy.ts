@@ -99,7 +99,7 @@ describe('<WeeklyPersonalSummary Classic />', () => {
         cellTexts(1).should('deep.equal', ['20.000', '60', '60', '60', '60']);
     });
 
-    it('uses the selected hardcore NG NF format rather than standard or flagged games', () => {
+    it('uses the selected strict NG NF format rather than standard or flagged games', () => {
         mountClassicSummary([
             video('i', MS_Mode.Standard, 10000, 0),
             video('i', MS_Mode.HardcoreNG, 20000, 1),

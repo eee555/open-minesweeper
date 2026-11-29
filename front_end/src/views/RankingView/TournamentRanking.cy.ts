@@ -149,7 +149,7 @@ describe('<TournamentRanking />', () => {
         cy.wait('@ranking').its('request.query.sort_by').should('equal', 'weekly_total');
         cy.wait('@playerNameFallbackUserInfoBulk');
         cy.get('.ranking-table table').extractTableData().should('deep.equal', [
-            ['', 'Real Name', 'Total', 'Classic Total', 'Classic Best', 'NF Total', 'NF Best', 'Hardcore NG Total', 'Hardcore NG Best', 'Hardcore NG NF Total', 'Hardcore NG NF Best'],
+            ['', 'Real Name', 'Total', 'Classic Total', 'Classic Best', 'NF Total', 'NF Best', 'Strict NG Total', 'Strict NG Best', 'Strict NG NF Total', 'Strict NG NF Best'],
             ['1', 'User#101', '40', '30', '345.678 (2026-W12)', '5', '456.789 (2026-W13)', '3', '123.456 (2026-W14)', '2', '234.567 (2026-W15)'],
         ]);
         for (const field of ['weekly_nf_total', 'weekly_nf_best', 'weekly_qwc_total', 'weekly_qwc_best', 'weekly_qwc_nf_total', 'weekly_qwc_nf_best']) {

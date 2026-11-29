@@ -10,12 +10,12 @@ describe('<WeeklyTournament />', () => {
         }).as('create');
         cy.mount(WeeklyTournament, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
         cy.get('[data-cy=weekly-format]').should('have.value', 'c').find('option').should(($options) => {
-            expect(Array.from($options, (option) => option.textContent?.trim())).to.deep.equal(['Classic', 'NF', 'Hardcore NG', 'Hardcore NG NF']);
+            expect(Array.from($options, (option) => option.textContent?.trim())).to.deep.equal(['Classic', 'NF', 'Strict NG', 'Strict NG NF']);
         });
         cy.get('[data-cy=weekly-format]').select('f');
         cy.contains('button', 'Create next week').click();
         cy.wait('@create').its('request.body').should('equal', 'tournament_format=f');
-        cy.get('[data-cy=weekly-result]').should('contain.text', 'Hardcore NG NF');
+        cy.get('[data-cy=weekly-result]').should('contain.text', 'Strict NG NF');
         cy.closeElNotifications();
         cy.get('[data-cy=weekly-kind]').select('weekly-eff');
         cy.get('[data-cy=weekly-format]').should('not.exist');
