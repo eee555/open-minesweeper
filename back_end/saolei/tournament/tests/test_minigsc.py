@@ -2,13 +2,12 @@ from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
 
-from django.core.cache import cache
 from django.core.management import call_command
 
 from config.text_choices import Tournament_TextChoices
 from config.tournaments import MiniGSC_Defaults
 from identifier.models import Identifier
-from tournament.cache import TOURNAMENT_USER_CACHE_KEYS, TournamentCache
+from tournament.cache import cache, TOURNAMENT_USER_CACHE_KEYS, TournamentCache
 from tournament.minigsc.services import refresh_minigsc_scores
 from tournament.minigsc.utils import minigsc_encode_best
 from tournament.models import MiniGSCParticipant, MiniGSCTournament
