@@ -30,8 +30,13 @@ export interface GSCParticipantResponse {
 }
 
 export interface MiniGSCResultResponse {
+    id: number;
     user_id: number;
+    rank: number | null;
+    rank_score: number;
+    manual_scores: boolean;
     arbiter_identifier: string | null;
+    has_videos: boolean;
     bt_videos: [number, number][];
     it_videos: [number, number][];
     et_videos: [number, number][];
@@ -215,7 +220,7 @@ export async function fetchMiniGSCResults(tournamentId: number): Promise<MiniGSC
     const { data } = await $axios.get<MiniGSCResultResponse[]>('/api/tournament/minigsc/results', {
         params: { tournament_id: tournamentId },
     });
-    return data.map((row, index) => miniGSCParticipantFromResponse(row, tournamentId, index));
+    return data.map((row) => miniGSCParticipantFromResponse(row, tournamentId));
 }
 
 export async function fetchMiniGSCPublicize(tournamentId: number): Promise<MiniGSCPublicizeResponse[]> {
@@ -293,12 +298,16 @@ export function gscParticipantFromResponse(data: GSCParticipantResponse, tournam
     });
 }
 
-export function miniGSCParticipantFromResponse(data: MiniGSCResultResponse, tournamentId: number, index: number): MiniGSCParticipant {
+export function miniGSCParticipantFromResponse(data: MiniGSCResultResponse, tournamentId: number): MiniGSCParticipant {
     return new MiniGSCParticipant({
-        id: data.user_id !== 0 ? data.user_id : -index - 1,
+        id: data.id,
         user_id: data.user_id,
-        arbiter_identifier__identifier: data.arbiter_identifier ?? undefined,
         tournament_id: tournamentId,
+        rank: data.rank ?? undefined,
+        rank_score: data.rank_score,
+        has_videos: data.has_videos,
+        manual_scores: data.manual_scores,
+        arbiter_identifier__identifier: data.arbiter_identifier ?? undefined,
         bt_videos: data.bt_videos,
         it_videos: data.it_videos,
         et_videos: data.et_videos,

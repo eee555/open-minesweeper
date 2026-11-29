@@ -23,8 +23,9 @@
             <AllSummary v-if="state === TournamentState.Awarded" :data="data" @row-click="onParticipantSelect" />
             <Registered v-else :loading="loading" :participants="participants" />
         </template>
-        <template #personalSummary="{ participant: summaryParticipant }">
-            <AllSummary :data="[summaryParticipant]" data-cy="minigsc-personal-summary" />
+        <template #personalSummary="{ videos, participant: summaryParticipant }">
+            <AllSummary v-if="summaryParticipant.manual_scores" :data="[summaryParticipant]" data-cy="minigsc-manual-personal-summary" />
+            <MiniGSCPersonalSummary v-else :videos="videos" :participant="summaryParticipant" />
         </template>
     </PublicTournament>
 </template>
@@ -43,6 +44,7 @@ import Registered from './Registered.vue';
 import TokenGuide from './TokenGuide.vue';
 
 import { httpErrorNotification } from '@/components/Notifications';
+import MiniGSCPersonalSummary from '@/components/visualization/MiniGSCPersonalSummary/App.vue';
 import { fetchMiniGSCResults, fetchTournament } from '@/services/tournamentService';
 import { store } from '@/store';
 import { isMiniGSCSupportedVideo, meetsMiniGSCBV, MiniGSCParticipant } from '@/utils/minigsc';

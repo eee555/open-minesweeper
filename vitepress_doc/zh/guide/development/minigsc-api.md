@@ -71,7 +71,7 @@ curl "$BASE/api/tournament/minigsc/videos?tournament_id=12&since=2026-12-05T00:0
 curl "$BASE/api/tournament/minigsc/results?tournament_id=12"
 ```
 
-返回每位选手的 18 条 `[录像ID, 毫秒成绩]`：`user_id`、`arbiter_identifier`（匿名参赛者的 Arbiter 标识，注册用户为 `null`）、`bt_videos`（10 条）、`it_videos`（5 条）、`et_videos`（3 条）。不包含求和字段。
+返回每位选手的 18 条 `[录像ID, 毫秒成绩]`：`id`（参赛记录主键）、`user_id`、`arbiter_identifier`（匿名参赛者的 Arbiter 标识，注册用户为 `null`）、`manual_scores`（是否手工成绩）、`bt_videos`（10 条）、`it_videos`（5 条）、`et_videos`（3 条）。不包含求和字段。
 
 读取全体参赛者的公开成绩选择（公开接口）：
 

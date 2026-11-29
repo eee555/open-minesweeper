@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { meetsMiniGSCBV, MiniGSCBVMin, MiniGSCParticipant } from './minigsc';
+import { calculateMiniGSCScores, meetsMiniGSCBV, MiniGSCBVMin, MiniGSCParticipant } from './minigsc';
 import { MiniGSCDefaults, MS_Mode, MS_State } from './ms_const';
 import { VideoAbstract } from './videoabstract';
 import type { VideoAbstractData } from './videoabstract';
@@ -49,9 +49,25 @@ describe('MiniGSCParticipant', () => {
         expect(participant.sum).toBe(participant.bsum + participant.isum + participant.esum);
     });
 
-    it('recalculates scores from official eligible videos', () => {
-        const participant = new MiniGSCParticipant();
+    it('does not change official scores when videos are loaded', () => {
+        const participant = new MiniGSCParticipant({
+            bt_videos: [[101, 7000], ...Array.from({ length: 9 }, (): [number, number] => [0, MiniGSCDefaults.bt])],
+        });
+        const official = participant.bt_videos;
+
         participant.videos = [
+            replay({ id: 1, level: 'b', timems: 9000, state: MS_State.Official }),
+            replay({ id: 8, level: 'b', timems: 8000, state: MS_State.Official }),
+        ];
+
+        expect(participant.bt_videos).toBe(official);
+        expect(participant.b1).toBe(7000);
+    });
+});
+
+describe('calculateMiniGSCScores', () => {
+    it('uses official eligible videos', () => {
+        const scores = calculateMiniGSCScores([
             replay({ id: 1, level: 'b', timems: 9000, state: MS_State.Official }),
             replay({ id: 2, level: 'b', timems: 11000, state: MS_State.Official }),
             replay({ id: 3, level: 'b', timems: 3000, bv: 9, state: MS_State.Official }),
@@ -59,16 +75,18 @@ describe('MiniGSCParticipant', () => {
             replay({ id: 5, level: 'b', timems: 5000, mode: MS_Mode.SpeedNG, state: MS_State.Official }),
             replay({ id: 6, level: 'i', timems: 50000, state: MS_State.Official }),
             replay({ id: 7, level: 'e', timems: 200000, state: MS_State.Official }),
-        ];
+        ]);
 
-        expect(participant.bt_videos).toEqual([[1, 9000], ...Array.from({ length: 9 }, (): [number, number] => [0, MiniGSCDefaults.bt])]);
-        expect(participant.b1).toBe(9000);
-        expect(participant.i1).toBe(50000);
-        expect(participant.e1).toBe(200000);
-        expect(participant.sum).toBe(9000 + 9 * MiniGSCDefaults.bt + 50000 + 4 * MiniGSCDefaults.it + 200000 + 2 * MiniGSCDefaults.et);
+        expect(scores.bt_videos).toEqual([[1, 9000], ...Array.from({ length: 9 }, (): [number, number] => [0, MiniGSCDefaults.bt])]);
+        expect(scores.it_videos[0]).toEqual([6, 50000]);
+        expect(scores.et_videos[0]).toEqual([7, 200000]);
+    });
 
-        participant.addVideo(replay({ id: 8, level: 'b', timems: 8000, state: MS_State.Official }));
-        expect(participant.b1).toBe(8000);
-        expect(participant.b2).toBe(9000);
+    it('orders eligible videos by time', () => {
+        const scores = calculateMiniGSCScores([
+            replay({ id: 1, level: 'b', timems: 9000, state: MS_State.Official }),
+            replay({ id: 8, level: 'b', timems: 8000, state: MS_State.Official }),
+        ]);
+        expect(scores.bt_videos.slice(0, 2)).toEqual([[8, 8000], [1, 9000]]);
     });
 });

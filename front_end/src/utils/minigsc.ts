@@ -44,7 +44,28 @@ function fillScores(scores: ScorePair[], level: MiniGSCLevel): ScorePair[] {
     ];
 }
 
+export interface MiniGSCScoreArrays {
+    bt_videos: ScorePair[];
+    it_videos: ScorePair[];
+    et_videos: ScorePair[];
+}
+
+export function calculateMiniGSCScores(videos: VideoAbstract[]): MiniGSCScoreArrays {
+    const scores: Record<MiniGSCLevel, ScorePair[]> = { b: [], i: [], e: [] };
+    for (const video of videos) {
+        if (!isValidMiniGSCVideo(video)) continue;
+        const level = normalizeLevel(video.level);
+        if (video.timems >= MiniGSCScoreDefaults[level]) continue;
+        scores[level].push([video.id, video.timems]);
+    }
+    for (const level of ['b', 'i', 'e'] as const) {
+        scores[level] = fillScores(scores[level].sort((first, second) => first[1] - second[1]), level);
+    }
+    return { bt_videos: scores.b, it_videos: scores.i, et_videos: scores.e };
+}
+
 export class MiniGSCParticipant extends TournamentParticipant {
+    public manual_scores = false;
     public bt_videos: ScorePair[] = [];
     public it_videos: ScorePair[] = [];
     public et_videos: ScorePair[] = [];
@@ -92,20 +113,6 @@ export class MiniGSCParticipant extends TournamentParticipant {
         return this.bsum + this.isum + this.esum;
     }
 
-    public override get videos(): VideoAbstract[] | undefined {
-        return super.videos;
-    }
-
-    public override set videos(videos: VideoAbstract[] | undefined) {
-        super.videos = videos;
-        this.recalculateScores();
-    }
-
-    public override addVideo(video: VideoAbstract): void {
-        super.addVideo(video);
-        this.recalculateScores();
-    }
-
     public videosOf(level: MiniGSCLevel): ScorePair[] {
         if (level === 'b') return this.bt_videos;
         if (level === 'i') return this.it_videos;
@@ -141,22 +148,5 @@ export class MiniGSCParticipant extends TournamentParticipant {
         this.e1 = this.score('e', 0);
         this.e2 = this.score('e', 1);
         this.e3 = this.score('e', 2);
-    }
-
-    private recalculateScores(): void {
-        const scores: Record<MiniGSCLevel, ScorePair[]> = { b: [], i: [], e: [] };
-        for (const video of this.videos ?? []) {
-            if (!isValidMiniGSCVideo(video)) continue;
-            const level = normalizeLevel(video.level);
-            if (video.timems >= MiniGSCScoreDefaults[level]) continue;
-            scores[level].push([video.id, video.timems]);
-        }
-        for (const level of ['b', 'i', 'e'] as const) {
-            scores[level] = fillScores(scores[level].sort((first, second) => first[1] - second[1]), level);
-        }
-        this.bt_videos = scores.b;
-        this.it_videos = scores.i;
-        this.et_videos = scores.e;
-        this.applyScores();
     }
 }

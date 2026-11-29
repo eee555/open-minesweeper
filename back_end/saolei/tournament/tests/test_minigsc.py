@@ -92,7 +92,7 @@ class TestMiniGSC(TournamentTestCaseBase):
         participant.et_videos = [[3, 3000 + index] for index in range(3)]
         participant.save(update_fields=['bt_videos', 'it_videos', 'et_videos'])
         identifier = Identifier.objects.create(identifier='anonymous-identifier', safe=True)
-        MiniGSCParticipant.objects.create(
+        anonymous_participant = MiniGSCParticipant.objects.create(
             user=None,
             tournament=self.mini,
             token=self.mini.token,
@@ -109,12 +109,15 @@ class TestMiniGSC(TournamentTestCaseBase):
         self.assertEqual(len(response.json()), 2)
         results = {result['user_id']: result for result in response.json()}
         result = results[self.user.id]
+        self.assertEqual(result['id'], participant.id)
+        self.assertEqual(result['user_id'], self.user.id)
         self.assertEqual(result['arbiter_identifier'], None)
         self.assertEqual(result['bt_videos'], participant.bt_videos)
         self.assertEqual(result['it_videos'], participant.it_videos)
         self.assertEqual(result['et_videos'], participant.et_videos)
         self.assertNotIn('bt10sum', result)
         self.assertNotIn('t18', result)
+        self.assertEqual(results[0]['id'], anonymous_participant.id)
         self.assertEqual(results[0]['arbiter_identifier'], identifier.identifier)
         self.assertEqual(results[0]['user_id'], 0)
 
