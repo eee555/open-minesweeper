@@ -1,10 +1,16 @@
 from datetime import timedelta
+from io import StringIO
 from unittest.mock import patch
+
+from django.core.cache import cache
+from django.core.management import call_command
 
 from config.text_choices import Tournament_TextChoices
 from config.tournaments import MiniGSC_Defaults
-from tournament.cache import TournamentCache
+from identifier.models import Identifier
+from tournament.cache import TOURNAMENT_USER_CACHE_KEYS, TournamentCache
 from tournament.minigsc.services import refresh_minigsc_scores
+from tournament.minigsc.utils import minigsc_encode_best
 from tournament.models import MiniGSCParticipant, MiniGSCTournament
 from tournament.services import award_tournament_rank_scores, ensure_tournament_users
 from .base import (
@@ -86,20 +92,32 @@ class TestMiniGSC(TournamentTestCaseBase):
         participant.it_videos = [[2, 2000 + index] for index in range(5)]
         participant.et_videos = [[3, 3000 + index] for index in range(3)]
         participant.save(update_fields=['bt_videos', 'it_videos', 'et_videos'])
+        identifier = Identifier.objects.create(identifier='anonymous-identifier', safe=True)
+        MiniGSCParticipant.objects.create(
+            user=None,
+            tournament=self.mini,
+            token=self.mini.token,
+            arbiter_identifier=identifier,
+            start_time=self.mini.start_time,
+            end_time=self.mini.end_time,
+        )
         self.mini.state = Tournament_TextChoices.State.AWARDED
         self.mini.save(update_fields=['state'])
 
         response = self.client.get('/api/tournament/minigsc/results', {'tournament_id': self.mini.id})
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.json()), 1)
-        result = response.json()[0]
-        self.assertEqual(result['user_id'], self.user.id)
+        self.assertEqual(len(response.json()), 2)
+        results = {result['user_id']: result for result in response.json()}
+        result = results[self.user.id]
+        self.assertEqual(result['arbiter_identifier'], None)
         self.assertEqual(result['bt_videos'], participant.bt_videos)
         self.assertEqual(result['it_videos'], participant.it_videos)
         self.assertEqual(result['et_videos'], participant.et_videos)
         self.assertNotIn('bt10sum', result)
         self.assertNotIn('t18', result)
+        self.assertEqual(results[0]['arbiter_identifier'], identifier.identifier)
+        self.assertEqual(results[0]['user_id'], 0)
 
     def test_publicize_flag_is_redis_only_and_public(self):
         participant = self._create_participant()
@@ -153,3 +171,22 @@ class TestMiniGSC(TournamentTestCaseBase):
         self.assertEqual(tournament_user.minigsc_total, 300)
         self.assertEqual(tournament_user.gsc_total, 0)
         self.assertEqual(tournament_user.minigsc_best, MAX_TOURNAMENT_BEST)
+
+    def test_refresh_user_stats_repairs_minigsc_best(self):
+        self._create_participant()
+        refresh_minigsc_scores(self.mini)
+        participant = MiniGSCParticipant.objects.get(tournament=self.mini, user=self.user)
+        self.mini.state = Tournament_TextChoices.State.AWARDED
+        self.mini.save(update_fields=['state'])
+
+        tournament_user = TournamentUser.objects.get(user=self.user)
+        tournament_user.minigsc_best = 0
+        tournament_user.save(update_fields=['minigsc_best'])
+        cache.zadd(TOURNAMENT_USER_CACHE_KEYS['minigsc_best'], {tournament_user.user_id: 0})
+
+        call_command('refresh_tournament_user_stats', stdout=StringIO())
+
+        expected = minigsc_encode_best(participant.t18, self.mini.order)
+        tournament_user.refresh_from_db()
+        self.assertEqual(tournament_user.minigsc_best, expected)
+        self.assertEqual(cache.zscore(TOURNAMENT_USER_CACHE_KEYS['minigsc_best'], tournament_user.user_id), expected)

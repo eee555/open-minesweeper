@@ -31,6 +31,7 @@ export interface GSCParticipantResponse {
 
 export interface MiniGSCResultResponse {
     user_id: number;
+    arbiter_identifier: string | null;
     bt_videos: [number, number][];
     it_videos: [number, number][];
     et_videos: [number, number][];
@@ -81,6 +82,7 @@ export type TournamentListCategory = 'normal' | 'awarded' | 'other' | 'all';
 export const TournamentUserRankFields = [
     'score_current', 'score_total',
     'gsc_total', 'gsc_best',
+    'minigsc_total', 'minigsc_best',
     'weekly_total', 'weekly_classic_total', 'weekly_classic_best',
     'weekly_nf_total', 'weekly_nf_best', 'weekly_qwc_total', 'weekly_qwc_best', 'weekly_qwc_nf_total', 'weekly_qwc_nf_best',
     'weekly_eff_total', 'weekly_eff_best',
@@ -94,6 +96,8 @@ export interface TournamentUserRankingRow {
     score_total: number;
     gsc_total: number;
     gsc_best: number;
+    minigsc_total: number;
+    minigsc_best: number;
     weekly_total: number;
     weekly_classic_total: number;
     weekly_classic_best: number;
@@ -293,6 +297,7 @@ export function miniGSCParticipantFromResponse(data: MiniGSCResultResponse, tour
     return new MiniGSCParticipant({
         id: data.user_id !== 0 ? data.user_id : -index - 1,
         user_id: data.user_id,
+        arbiter_identifier__identifier: data.arbiter_identifier ?? undefined,
         tournament_id: tournamentId,
         bt_videos: data.bt_videos,
         it_videos: data.it_videos,

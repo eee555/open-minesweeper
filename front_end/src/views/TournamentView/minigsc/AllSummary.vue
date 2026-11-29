@@ -4,7 +4,7 @@
         <ElTableColumn prop="user_id">
             <template #default="{row}">
                 <PlayerName v-if="row.user_id !== 0" :user-id="row.user_id" />
-                <span v-else>{{ t('anonymous') }}</span>
+                <span v-else>{{ row.arbiter_identifier__identifier ?? t('anonymous') }}</span>
             </template>
         </ElTableColumn>
         <ElTableColumn v-for="level in levels" :key="level" :label="t(levelLabels[level])">

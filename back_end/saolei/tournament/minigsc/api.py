@@ -95,6 +95,7 @@ MiniGSCScoreOut = create_schema(
 
 class MiniGSCResultOut(Schema):
     user_id: int
+    arbiter_identifier: str | None
     bt_videos: list[list[int]]
     it_videos: list[list[int]]
     et_videos: list[list[int]]
@@ -268,11 +269,12 @@ def get_results(request: HttpRequest, tournament_id: int):
     return [
         MiniGSCResultOut(
             user_id=participant.user_id or 0,
+            arbiter_identifier=participant.arbiter_identifier.identifier if participant.arbiter_identifier else None,
             bt_videos=participant.bt_videos,
             it_videos=participant.it_videos,
             et_videos=participant.et_videos,
         )
-        for participant in MiniGSCParticipant.objects.filter(tournament=tournament).order_by('rank', 'id')
+        for participant in MiniGSCParticipant.objects.filter(tournament=tournament).select_related('arbiter_identifier').order_by('rank', 'id')
     ]
 
 

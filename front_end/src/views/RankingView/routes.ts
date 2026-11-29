@@ -55,6 +55,7 @@ export const rankingRoutes: RouteRecordRaw[] = [
         children: [
             { path: 'overall', name: 'ranking_tournament_overall', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'overall' } },
             { path: 'gsc', name: 'ranking_tournament_gsc', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'gsc' } },
+            { path: 'minigsc', name: 'ranking_tournament_minigsc', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'minigsc' } },
             { path: 'weekly', name: 'ranking_tournament_weekly', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'weekly' } },
             { path: 'weekly-eff', name: 'ranking_tournament_weekly_eff', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'weekly_eff' } },
         ],
