@@ -1,0 +1,127 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from config.text_choices import Tournament_TextChoices
+from config.tournaments import MiniGSC_Defaults
+from tournament.cache import TournamentCache
+from tournament.minigsc.services import refresh_minigsc_scores
+from tournament.models import MiniGSCParticipant, MiniGSCTournament
+from tournament.services import award_tournament_rank_scores, ensure_tournament_users
+from .base import (
+    MAX_TOURNAMENT_BEST,
+    MS_TextChoices,
+    timezone,
+    Tournament,
+    TournamentTestCaseBase,
+    TournamentUser,
+    VideoModel,
+)
+
+
+class TestMiniGSC(TournamentTestCaseBase):
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.mini = MiniGSCTournament.objects.create(
+            order=1,
+            start_time=now - timedelta(hours=1),
+            end_time=now + timedelta(hours=1),
+            state=Tournament_TextChoices.State.PENDING,
+            weight=300,
+        )
+        update_fields = self.mini.validate()
+        self.mini.save(update_fields=update_fields)
+        self.mini_cache = TournamentCache()
+        self.mini_cache.update_tournament(self.mini)
+        self.addCleanup(lambda: self.mini_cache.remove_minigsc_publicize(self.mini.id))
+
+    def _create_participant(self, user=None):
+        return MiniGSCParticipant.objects.create(
+            user=user or self.user,
+            tournament=self.mini,
+            token=self.mini.token,
+            start_time=self.mini.start_time,
+            end_time=self.mini.end_time,
+        )
+
+    def test_token_format_and_subclass(self):
+        self.assertRegex(self.mini._token, r'^k\d{4}$')
+        self.assertEqual(self.mini.subclass, Tournament_TextChoices.Subclass.MINIGSC)
+        self.assertEqual(self.mini.weight, 300)
+        parent = Tournament.objects.get(id=self.mini.id)
+        self.assertIsInstance(parent.select_subclass(), MiniGSCTournament)
+
+    def test_refresh_scores_uses_10_5_3(self):
+        self._create_participant()
+        beginner_times = [1000 + index * 100 for index in range(11)]
+        intermediate_times = [10000 + index * 1000 for index in range(6)]
+        expert_times = [40000 + index * 10000 for index in range(4)]
+        videos = []
+        for level, bv, times in [
+            (MS_TextChoices.Level.BEGINNER, MiniGSC_Defaults.B_BV_MIN, beginner_times),
+            (MS_TextChoices.Level.INTERMEDIATE, MiniGSC_Defaults.I_BV_MIN, intermediate_times),
+            (MS_TextChoices.Level.EXPERT, MiniGSC_Defaults.E_BV_MIN, expert_times),
+        ]:
+            for timems in times:
+                videos.append(self.create_video(level=level, timems=timems, bv=bv))
+        self.mini.videos.add(*videos)
+
+        refresh_minigsc_scores(self.mini)
+
+        participant = MiniGSCParticipant.objects.get(tournament=self.mini, user=self.user)
+        self.assertEqual(participant.bt10th, beginner_times[9])
+        self.assertEqual(participant.bt10sum, sum(beginner_times[:10]))
+        self.assertEqual(participant.it5th, intermediate_times[4])
+        self.assertEqual(participant.it5sum, sum(intermediate_times[:5]))
+        self.assertEqual(participant.et3th, expert_times[2])
+        self.assertEqual(participant.et3sum, sum(expert_times[:3]))
+        self.assertEqual(participant.t18, sum(beginner_times[:10]) + sum(intermediate_times[:5]) + sum(expert_times[:3]))
+
+    def test_publicize_flag_is_redis_only_and_public(self):
+        self._create_participant()
+        self.client.force_login(self.user)
+
+        response = self.client.post('/api/tournament/minigsc/participant/publicize', {
+            'tournament_id': self.mini.id,
+            'publicize_result': True,
+        })
+        self.assertEqual(response.status_code, 200)
+
+        public_response = self.client.get('/api/tournament/minigsc/publicize', {
+            'tournament_id': self.mini.id,
+        })
+        self.assertEqual(public_response.status_code, 200)
+        self.assertEqual(public_response.json(), [{'user_id': self.user.id, 'publicize_result': True}])
+        self.assertFalse(hasattr(MiniGSCParticipant, 'publicize_result'))
+
+    def test_videos_api_requires_host_and_uses_time_cursor(self):
+        host = self.create_user('mini_host')
+        old_video = self.create_video()
+        recent_video = self.create_video()
+        self.mini.videos.add(old_video, recent_video)
+        VideoModel.objects.filter(pk=old_video.pk).update(upload_time=timezone.now() - timedelta(hours=2))
+        params = {
+            'tournament_id': self.mini.id,
+            'since': (timezone.now() - timedelta(hours=1)).isoformat(),
+        }
+
+        self.assertEqual(self.client.get('/api/tournament/minigsc/videos', params).status_code, 403)
+
+        self.client.force_login(host)
+        with patch.object(MiniGSC_Defaults, 'HOST_ID', host.id):
+            response = self.client.get('/api/tournament/minigsc/videos', params)
+        self.assertEqual(response.status_code, 200)
+        video_ids = [item['id'] for item in response.json()]
+        self.assertIn(recent_video.pk, video_ids)
+        self.assertNotIn(old_video.pk, video_ids)
+
+    def test_award_uses_independent_score_fields(self):
+        self._create_participant()
+        MiniGSCParticipant.objects.filter(tournament=self.mini, user=self.user).update(rank=1)
+        ensure_tournament_users(self.mini)
+        award_tournament_rank_scores(self.mini)
+
+        tournament_user = TournamentUser.objects.get(user=self.user)
+        self.assertEqual(tournament_user.minigsc_total, 300)
+        self.assertEqual(tournament_user.gsc_total, 0)
+        self.assertEqual(tournament_user.minigsc_best, MAX_TOURNAMENT_BEST)

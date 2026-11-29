@@ -11,7 +11,7 @@ from tournament.cache import (
     serialize_normal_participant,
     serialize_normal_tournament,
 )
-from tournament.models import GSCTournament, TournamentParticipant, WeeklyEffTournament, WeeklyTournament
+from tournament.models import GSCTournament, MiniGSCTournament, TournamentParticipant, WeeklyEffTournament, WeeklyTournament
 
 
 class Command(BaseCommand):
@@ -20,6 +20,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         tournaments = [
             *GSCTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
+            *MiniGSCTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
             *WeeklyTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
             *WeeklyEffTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
         ]

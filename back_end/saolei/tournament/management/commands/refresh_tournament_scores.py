@@ -3,14 +3,15 @@ from django.db import transaction
 
 from config.text_choices import Tournament_TextChoices
 from tournament.gsc.services import refresh_gsc_best_scores, refresh_gsc_scores
-from tournament.models import GSCTournament, Tournament, WeeklyEffTournament, WeeklyTournament
+from tournament.minigsc.services import refresh_minigsc_best_scores, refresh_minigsc_scores
+from tournament.models import GSCTournament, MiniGSCTournament, Tournament, WeeklyEffTournament, WeeklyTournament
 from tournament.services import award_tournament_rank_scores, ensure_tournament_users, refresh_tournament_ranks
 from tournament.weekly.services import refresh_weekly_best_scores, refresh_weekly_scores
 from tournament.weekly_eff.services import refresh_weekly_eff_best_scores, refresh_weekly_eff_scores
 
 
 class Command(BaseCommand):
-    help = '重算指定已颁奖比赛的成绩、排名、积分和个人历史最佳成绩，支持 GSC、竞速及效率打卡赛'
+    help = '重算指定已颁奖比赛的成绩、排名、积分和个人历史最佳成绩，支持 GSC、小金羊杯、竞速及效率打卡赛'
 
     def add_arguments(self, parser):
         parser.add_argument('tournament_id', type=int, help='比赛 ID，不是 GSC 届数或周数')
@@ -30,6 +31,10 @@ class Command(BaseCommand):
             refresh_scores = refresh_gsc_scores
             refresh_best_scores = refresh_gsc_best_scores
             name = f'GSC#{tournament.order}'
+        elif isinstance(tournament, MiniGSCTournament):
+            refresh_scores = refresh_minigsc_scores
+            refresh_best_scores = refresh_minigsc_best_scores
+            name = f'MiniGSC#{tournament.order}'
         elif isinstance(tournament, WeeklyEffTournament):
             refresh_scores = refresh_weekly_eff_scores
             refresh_best_scores = refresh_weekly_eff_best_scores
