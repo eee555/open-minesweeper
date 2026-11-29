@@ -260,6 +260,10 @@ def upload_minigsc_history_video(participant: MiniGSCParticipant, file, upload_t
     return video
 
 
+def _manual_score_records(row, rule):
+    return [(0, score) for score in getattr(row, rule['videos'])]
+
+
 @transaction.atomic
 def import_minigsc_history_scores(tournament: MiniGSCTournament, rows, *, anonymous=False):
     identity_field = 'arbiter_identifier' if anonymous else 'user_id'
@@ -280,23 +284,14 @@ def import_minigsc_history_scores(tournament: MiniGSCTournament, rows, *, anonym
         if MiniGSCParticipant.objects.filter(tournament=tournament, user_id__in=identities).exists():
             raise ExceptionToResponse('participant', 'registered', status_code=409)
     for row in rows:
-        fields = row.model_dump(include=set(MINIGSC_SCORE_FIELDS), exclude_none=True)
+        fields = {}
         for rule in MINIGSC_LEVEL_RULES.values():
-            video_field = rule['videos']
-            if video_field in fields:
-                records = sorted(fields[video_field], key=lambda item: item[1])
-                times = [record[1] for record in records]
-                fields[rule['first']] = times[0]
-                fields[rule['edge']] = times[-1]
-                fields[rule['total']] = sum(times)
-            else:
-                count = rule['count']
-                default = rule['default']
-                fields[video_field] = [
-                    (0, fields.get(rule['first'], default)),
-                    *[(0, default)] * (count - 2),
-                    (0, fields.get(rule['edge'], default)),
-                ]
+            records = _manual_score_records(row, rule)
+            times = [score for _, score in records]
+            fields[rule['videos']] = records
+            fields[rule['first']] = times[0]
+            fields[rule['edge']] = times[-1]
+            fields[rule['total']] = sum(times)
         if anonymous:
             fields['arbiter_identifier'] = identifiers[row.arbiter_identifier]
         else:

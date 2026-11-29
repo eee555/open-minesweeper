@@ -115,18 +115,9 @@ class IdentifierBindingOut(Schema):
 
 
 class HistoryScoreIn(Schema):
-    bt1st: MySQLPositiveInteger
-    bt10th: MySQLPositiveInteger
-    bt10sum: MySQLPositiveInteger
-    it1st: MySQLPositiveInteger
-    it5th: MySQLPositiveInteger
-    it5sum: MySQLPositiveInteger
-    et1st: MySQLPositiveInteger
-    et3th: MySQLPositiveInteger
-    et3sum: MySQLPositiveInteger
-    bt_videos: list[tuple[int, MySQLPositiveInteger]] | None = Field(None, min_length=10, max_length=10)
-    it_videos: list[tuple[int, MySQLPositiveInteger]] | None = Field(None, min_length=5, max_length=5)
-    et_videos: list[tuple[int, MySQLPositiveInteger]] | None = Field(None, min_length=3, max_length=3)
+    bt_videos: list[MySQLPositiveInteger] = Field(min_length=10, max_length=10)
+    it_videos: list[MySQLPositiveInteger] = Field(min_length=5, max_length=5)
+    et_videos: list[MySQLPositiveInteger] = Field(min_length=3, max_length=3)
 
 
 class HistoryUserScoreIn(HistoryScoreIn):

@@ -104,7 +104,7 @@ defineSlots<{
 }>();
 const state = computed(() => props.tournament.getDisplayState(globalNow.value));
 const showLiveData = computed(() => state.value === TournamentState.Ongoing || state.value === TournamentState.Finished);
-const showPreparingParticipants = computed(() => state.value === TournamentState.Preparing && props.tournament.subclass === TournamentSubclass.GSC);
+const showPreparingParticipants = computed(() => state.value === TournamentState.Preparing && [TournamentSubclass.GSC, TournamentSubclass.MiniGSC].includes(props.tournament.subclass));
 const participant = computed<TParticipant | undefined>(() => props.participants[props.index]);
 const uploadParticipant = shallowRef<TParticipant>();
 const uploadBusy = ref(false);

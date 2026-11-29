@@ -43,6 +43,11 @@ interface GSCTournamentData {
     token: string;
 }
 
+interface MiniGSCTournamentData {
+    order: number;
+    token: string;
+}
+
 interface WeeklyTournamentData {
     year: number;
     week: number;
@@ -54,7 +59,7 @@ interface WeeklyEffTournamentData {
     week: number;
 }
 
-type TournamentData = GSCTournamentData | WeeklyTournamentData | WeeklyEffTournamentData | Record<string, never>;
+type TournamentData = GSCTournamentData | MiniGSCTournamentData | WeeklyTournamentData | WeeklyEffTournamentData | Record<string, never>;
 
 export interface TournamentInfo {
     [key: string]: unknown;
@@ -127,6 +132,11 @@ export class Tournament {
         return this.data as GSCTournamentData;
     }
 
+    public get minigscData(): MiniGSCTournamentData | undefined {
+        if (this.subclass !== TournamentSubclass.MiniGSC) return undefined;
+        return this.data as MiniGSCTournamentData;
+    }
+
     public get weeklyData(): WeeklyTournamentData | undefined {
         if (this.subclass !== TournamentSubclass.Weekly) return undefined;
         return this.data as WeeklyTournamentData;
@@ -194,6 +204,12 @@ export class Tournament {
                     zh: `第${this.gscData?.order ?? ''}届金羊杯`,
                     en: `GSC#${this.gscData?.order ?? ''}`,
                     es: `Copa de la Oveja de Oro n.º ${this.gscData?.order ?? ''}`,
+                };
+            case TournamentSubclass.MiniGSC:
+                return {
+                    zh: `第${this.minigscData?.order ?? ''}届小金羊杯`,
+                    en: `MiniGSC#${this.minigscData?.order ?? ''}`,
+                    es: `Mini Copa de la Oveja de Oro n.º ${this.minigscData?.order ?? ''}`,
                 };
             case TournamentSubclass.Weekly: {
                 const prefix = weeklyFormatNames[this.weeklyData?.tournament_format ?? WeeklyTournamentFormat.Classic];

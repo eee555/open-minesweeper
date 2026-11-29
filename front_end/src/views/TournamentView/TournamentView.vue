@@ -5,6 +5,7 @@
         </ElTabPane>
     </ElTabs>
     <GSCApp v-else-if="tournament?.subclass === TournamentSubclass.GSC" :tournament="tournament" />
+    <MiniGSCApp v-else-if="tournament?.subclass === TournamentSubclass.MiniGSC" :tournament="tournament" />
     <WeeklyApp v-else-if="tournament?.subclass === TournamentSubclass.Weekly" :tournament="tournament" />
     <WeeklyEffApp v-else-if="tournament?.subclass === TournamentSubclass.WeeklyEff" :tournament="tournament" />
     <TournamentDetail v-else-if="tournament" :tournament="tournament" />
@@ -19,6 +20,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
 import GSCApp from './gsc/App.vue';
+import MiniGSCApp from './minigsc/App.vue';
 import TournamentDetail from './TournamentDetail.vue';
 import TournamentList from './TournamentList.vue';
 import WeeklyApp from './weekly/App.vue';

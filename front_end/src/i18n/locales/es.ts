@@ -380,6 +380,11 @@ export default {
         },
         realTimeScore: 'Puntuación en tiempo real',
     },
+    minigsc: {
+        publicize: 'Publicar resultado en el sitio del organizador',
+        publicizeHint: 'Solo afecta al sitio del organizador; este sitio no cambia.',
+        ordinal: ({ named }: MessageContext) => `${named('n')}.º`,
+    },
     home: {
         news: 'Noticias',
         latestScore: 'Últimas repeticiones',
