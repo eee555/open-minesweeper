@@ -59,6 +59,10 @@ class PublicizeOut(Schema):
     publicize_result: bool
 
 
+class MiniGSCVideoOut(VideoBaseOut):
+    original_hash: str | None = None
+
+
 MiniGSCInfoOut = create_schema(
     MiniGSCTournament,
     fields=['id', 'order', 'start_time', 'end_time', 'state'],
@@ -352,7 +356,7 @@ def get_participant_publicize(request: HttpRequest, tournament_id: int):
     return [PublicizeOut(user_id=user_id, publicize_result=publicize_by_user.get(user_id, False)) for user_id in user_ids]
 
 
-@router.get('/videos', response=list[VideoBaseOut])
+@router.get('/videos', response=list[MiniGSCVideoOut])
 @decorate_view(MiniGSC_admin_required, ratelimit(key='user', rate='60/m', block=True))
 def get_minigsc_videos(request: HttpRequest, tournament_id: int, since: datetime):
     """

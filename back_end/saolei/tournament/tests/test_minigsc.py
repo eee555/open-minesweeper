@@ -101,6 +101,7 @@ class TestMiniGSC(TournamentTestCaseBase):
         recent_video = self.create_video()
         self.mini.videos.add(old_video, recent_video)
         VideoModel.objects.filter(pk=old_video.pk).update(upload_time=timezone.now() - timedelta(hours=2))
+        VideoModel.objects.filter(pk=recent_video.pk).update(original_hash='a' * 24)
         params = {
             'tournament_id': self.mini.id,
             'since': (timezone.now() - timedelta(hours=1)).isoformat(),
@@ -112,9 +113,11 @@ class TestMiniGSC(TournamentTestCaseBase):
         with patch.object(MiniGSC_Defaults, 'HOST_ID', host.id):
             response = self.client.get('/api/tournament/minigsc/videos', params)
         self.assertEqual(response.status_code, 200)
-        video_ids = [item['id'] for item in response.json()]
+        videos = response.json()
+        video_ids = [item['id'] for item in videos]
         self.assertIn(recent_video.pk, video_ids)
         self.assertNotIn(old_video.pk, video_ids)
+        self.assertEqual(videos[0]['original_hash'], 'a' * 24)
 
     def test_award_uses_independent_score_fields(self):
         self._create_participant()
