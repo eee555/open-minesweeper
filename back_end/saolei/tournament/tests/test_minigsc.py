@@ -78,7 +78,8 @@ class TestMiniGSC(TournamentTestCaseBase):
         self.assertEqual(participant.t18, sum(beginner_times[:10]) + sum(intermediate_times[:5]) + sum(expert_times[:3]))
 
     def test_publicize_flag_is_redis_only_and_public(self):
-        self._create_participant()
+        participant = self._create_participant()
+        self.mini_cache.update_participant(participant)
         self.client.force_login(self.user)
 
         response = self.client.post('/api/tournament/minigsc/participant/publicize', {

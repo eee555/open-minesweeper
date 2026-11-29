@@ -209,6 +209,9 @@ class TournamentCache:
             return []
         return CachedNormalParticipant.schema().loads(data, many=True)
 
+    def has_participant(self, user_id: int, tournament_id: int) -> bool:
+        return any(participant.tournament == tournament_id for participant in self.get_participant_list(user_id))
+
     def set_participant_list(self, user_id: int, participants: list[CachedNormalParticipant]):
         if participants:
             cache.hset(NORMAL_PARTICIPANT_CACHE_KEY, user_id, CachedNormalParticipant.schema().dumps(participants, many=True))

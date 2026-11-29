@@ -332,7 +332,7 @@ def set_participant_publicize(request: HttpRequest, data: PublicizeIn = Form(...
     tournament = get_object_or_404(MiniGSCTournament, tournament_ptr_id=data.tournament_id)
     if not tournament.is_ongoing():
         return HttpResponseForbidden()
-    if not MiniGSCParticipant.objects.filter(tournament=tournament, user=request.user).exists():
+    if not tournament_cache.has_participant(request.user.id, tournament.id):
         return HttpResponseForbidden()
     tournament_cache.set_minigsc_publicize(tournament.id, request.user.id, data.publicize_result)
     return {'type': 'success'}
