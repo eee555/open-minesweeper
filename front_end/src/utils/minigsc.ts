@@ -20,6 +20,12 @@ export function miniGSCScoreProp(level: MiniGSCLevel, index: number): string {
     return `${level}${index + 1}`;
 }
 
+function normalizeScores(videos: ScorePair[] | undefined, count: number, defaultScore: number): ScorePair[] {
+    if (!videos || videos.length === 0) return Array.from({ length: count }, (): ScorePair => [0, defaultScore]);
+    if (videos.length !== count) throw new Error(`MiniGSC scores must have ${count} entries, got ${videos.length}`);
+    return videos;
+}
+
 export class MiniGSCParticipant extends TournamentParticipant {
     public bt_videos: ScorePair[] = [];
     public it_videos: ScorePair[] = [];
@@ -46,6 +52,9 @@ export class MiniGSCParticipant extends TournamentParticipant {
     public constructor(init: Partial<MiniGSCParticipant> = {}) {
         super(init);
         Object.assign(this, init);
+        this.bt_videos = normalizeScores(this.bt_videos, MiniGSCCounts.b, MiniGSCDefaults.bt);
+        this.it_videos = normalizeScores(this.it_videos, MiniGSCCounts.i, MiniGSCDefaults.it);
+        this.et_videos = normalizeScores(this.et_videos, MiniGSCCounts.e, MiniGSCDefaults.et);
         this.b1 = this.score('b', 0);
         this.b2 = this.score('b', 1);
         this.b3 = this.score('b', 2);

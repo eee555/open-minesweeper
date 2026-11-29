@@ -27,6 +27,11 @@ describe('MiniGSCParticipant', () => {
         expect(participant.sum).toBe(10 * MiniGSCDefaults.bt + 5 * MiniGSCDefaults.it + 3 * MiniGSCDefaults.et);
     });
 
+    it('rejects partial score arrays instead of padding them', () => {
+        expect(() => new MiniGSCParticipant({ bt_videos: [[1, 1000]] })).toThrow(/10 entries/);
+        expect(() => new MiniGSCParticipant({ it_videos: [] })).not.toThrow();
+    });
+
     it('derives all 18 scores and sums from video records', () => {
         const bt_videos = Array.from({ length: 10 }, (_, index): [number, number] => [index + 1, 1000 + index]);
         const it_videos = Array.from({ length: 5 }, (_, index): [number, number] => [index + 100, 2000 + index]);
