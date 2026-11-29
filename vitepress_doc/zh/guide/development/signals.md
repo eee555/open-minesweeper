@@ -182,7 +182,7 @@ flowchart LR
 
 GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许默认或手工成绩改善 best；匿名参赛者不调度参赛缓存更新。已颁奖 GSC 创建 participant 时不自动回填录像，由代传 service 显式关联，普通报名和周赛不变。补录接口的调用顺序和手工成绩规则见 [GSC 历史录像补录](./gsc-history-import.md)。
 
-小金羊杯复用 GSC 的比赛/参赛者缓存与 TournamentUser 补齐信号，但 best 保存和删除由 `tournament.minigsc.signals` 单独监听 `MiniGSCParticipant`，只写 `minigsc_best`，不影响 `gsc_best`。成绩取 10B+5I+3E，`t18` 是持久化 generated field；按比赛结束时间撤回积分时按 `minigsc` 分类扣减 `minigsc_total`。公开成绩选择不走信号，仅在比赛期间写入 Redis 比赛缓存。
+小金羊杯复用 GSC 的比赛/参赛者缓存与 TournamentUser 补齐信号，但 best 保存和删除由 `tournament.minigsc.signals` 单独监听 `MiniGSCParticipant`，只写 `minigsc_best`，不影响 `gsc_best`。成绩取 10B+5I+3E，`t18` 是持久化 generated field，三个 JSON 字段保存完整录像 ID 与成绩；按比赛结束时间撤回积分时按 `minigsc` 分类扣减 `minigsc_total`。公开成绩选择不走信号，仅在比赛期间写入 Redis 比赛缓存。
 
 效率打卡赛的 Tournament/Participant 保存信号同样绑定公共缓存更新与 TournamentUser 补齐接收器；只保留父类的缓存删除和积分撤回接收器，避免重复撤分。`weekly_eff.signals` 单独维护原始浮点 best 与对应年/周：数据库在当前事务内保存，Redis 在提交后发布；无历史成绩时三个字段一起清空，移除 best zset 成员。已颁奖取消资格由同一 worker 执行 participant 删除，仍触发这些信号，不删除录像文件；重试已删除记录不重复扣分。
 

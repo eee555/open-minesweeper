@@ -28,9 +28,9 @@ from videomanager.services import find_identical_video, set_import_upload_time
 from videomanager.utils import calculate_original_hash
 
 MINIGSC_SCORE_FIELDS = [
-    'bt1st', 'bt10th', 'bt10sum',
-    'it1st', 'it5th', 'it5sum',
-    'et1st', 'et3th', 'et3sum',
+    'bt1st', 'bt10th', 'bt10sum', 'bt_videos',
+    'it1st', 'it5th', 'it5sum', 'it_videos',
+    'et1st', 'et3th', 'et3sum', 'et_videos',
 ]
 
 logger = logging.getLogger('tournament')
@@ -42,6 +42,7 @@ MINIGSC_LEVEL_RULES = {
         'first': 'bt1st',
         'edge': 'bt10th',
         'total': 'bt10sum',
+        'videos': 'bt_videos',
         'default': MiniGSC_Defaults.BT,
         'bv_min': MiniGSC_Defaults.B_BV_MIN,
         'count': 10,
@@ -50,6 +51,7 @@ MINIGSC_LEVEL_RULES = {
         'first': 'it1st',
         'edge': 'it5th',
         'total': 'it5sum',
+        'videos': 'it_videos',
         'default': MiniGSC_Defaults.IT,
         'bv_min': MiniGSC_Defaults.I_BV_MIN,
         'count': 5,
@@ -58,6 +60,7 @@ MINIGSC_LEVEL_RULES = {
         'first': 'et1st',
         'edge': 'et3th',
         'total': 'et3sum',
+        'videos': 'et_videos',
         'default': MiniGSC_Defaults.ET,
         'bv_min': MiniGSC_Defaults.E_BV_MIN,
         'count': 3,
@@ -94,15 +97,18 @@ def restart_minigsc_task(db_task: DBTaskResult, args: list, kwargs: dict):
     return new_db_task
 
 
-def _apply_minigsc_scores(participant: MiniGSCParticipant, times_by_level):
+def _apply_minigsc_scores(participant: MiniGSCParticipant, records_by_level):
     for level, rule in MINIGSC_LEVEL_RULES.items():
-        times = sorted(times_by_level.get(level, []))[:rule['count']]
-        default = rule['default']
         count = rule['count']
+        default = rule['default']
+        records = sorted(records_by_level.get(level, []), key=lambda item: item[1])[:count]
+        records += [(0, default)] * (count - len(records))
+        times = [record[1] for record in records]
 
         setattr(participant, rule['first'], times[0] if times else default)
         setattr(participant, rule['edge'], times[count - 1] if len(times) >= count else default)
         setattr(participant, rule['total'], sum(times) + (count - len(times)) * default)
+        setattr(participant, rule['videos'], records)
 
 
 def refresh_minigsc_scores(tournament: MiniGSCTournament, *, batch_size=1000):
@@ -119,7 +125,7 @@ def refresh_minigsc_scores(tournament: MiniGSCTournament, *, batch_size=1000):
         for participant in participants
         if participant.user_id is not None
     }
-    times_by_user_id = defaultdict(lambda: defaultdict(list))
+    records_by_user_id = defaultdict(lambda: defaultdict(list))
 
     for level, rule in MINIGSC_LEVEL_RULES.items():
         matched_video_count = 0
@@ -134,13 +140,13 @@ def refresh_minigsc_scores(tournament: MiniGSCTournament, *, batch_size=1000):
                 ),
             )
             .filter(minigsc_row_number__lte=rule['count'])
-            .values_list('player_id', 'timems')
+            .values_list('player_id', 'id', 'timems')
         )
 
-        for player_id, timems in ranked_videos.iterator(chunk_size=batch_size):
+        for player_id, video_id, timems in ranked_videos.iterator(chunk_size=batch_size):
             if player_id not in participants_by_user_id:
                 continue
-            times_by_user_id[player_id][level].append(timems)
+            records_by_user_id[player_id][level].append((video_id, timems))
             matched_video_count += 1
         logger.info(
             f'MiniGSC#{tournament.order} {level} 成绩录像读取完成，'
@@ -148,7 +154,7 @@ def refresh_minigsc_scores(tournament: MiniGSCTournament, *, batch_size=1000):
         )
 
     for participant in participants:
-        _apply_minigsc_scores(participant, times_by_user_id.get(participant.user_id, {}))
+        _apply_minigsc_scores(participant, records_by_user_id.get(participant.user_id, {}))
 
     MiniGSCParticipant.objects.bulk_update(participants, MINIGSC_SCORE_FIELDS, batch_size=batch_size)
 
@@ -274,7 +280,23 @@ def import_minigsc_history_scores(tournament: MiniGSCTournament, rows, *, anonym
         if MiniGSCParticipant.objects.filter(tournament=tournament, user_id__in=identities).exists():
             raise ExceptionToResponse('participant', 'registered', status_code=409)
     for row in rows:
-        fields = row.model_dump(include=set(MINIGSC_SCORE_FIELDS))
+        fields = row.model_dump(include=set(MINIGSC_SCORE_FIELDS), exclude_none=True)
+        for rule in MINIGSC_LEVEL_RULES.values():
+            video_field = rule['videos']
+            if video_field in fields:
+                records = sorted(fields[video_field], key=lambda item: item[1])
+                times = [record[1] for record in records]
+                fields[rule['first']] = times[0]
+                fields[rule['edge']] = times[-1]
+                fields[rule['total']] = sum(times)
+            else:
+                count = rule['count']
+                default = rule['default']
+                fields[video_field] = [
+                    (0, fields.get(rule['first'], default)),
+                    *[(0, default)] * (count - 2),
+                    (0, fields.get(rule['edge'], default)),
+                ]
         if anonymous:
             fields['arbiter_identifier'] = identifiers[row.arbiter_identifier]
         else:

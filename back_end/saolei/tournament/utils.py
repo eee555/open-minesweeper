@@ -5,6 +5,8 @@ from typing import Any
 
 from django.utils import timezone
 
+from config.tournaments import MiniGSC_Defaults
+
 MAX_TOURNAMENT_BEST = 9223372036854775807
 TOURNAMENT_SCORE_HALF_LIFE = timedelta(days=365 * 2)
 TOURNAMENT_FINISH_DELAY = timedelta(hours=1)
@@ -32,6 +34,18 @@ def insert_to_id_value_list_asc(list_asc: list[tuple[int, Any]], video_id: int, 
             break
     list_asc.insert(insert_index, (video_id, value))
     list_asc.pop()
+
+
+def default_minigsc_bt():
+    return [(0, MiniGSC_Defaults.BT)] * 10
+
+
+def default_minigsc_it():
+    return [(0, MiniGSC_Defaults.IT)] * 5
+
+
+def default_minigsc_et():
+    return [(0, MiniGSC_Defaults.ET)] * 3
 
 
 def default_weekly_classic_et():

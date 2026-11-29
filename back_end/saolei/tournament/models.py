@@ -12,6 +12,9 @@ from config.text_choices import Tournament_TextChoices
 from config.tournaments import GSC_Defaults, MiniGSC_Defaults
 from identifier.models import Identifier
 from tournament.utils import (
+    default_minigsc_bt,
+    default_minigsc_et,
+    default_minigsc_it,
     default_weekly_classic_et,
     default_weekly_classic_it,
     generate_random_token,
@@ -381,14 +384,17 @@ class MiniGSCParticipant(TournamentParticipant):
     bt1st = models.PositiveIntegerField(default=MiniGSC_Defaults.BT)
     bt10th = models.PositiveIntegerField(default=MiniGSC_Defaults.BT)
     bt10sum = models.PositiveIntegerField(default=MiniGSC_Defaults.BT * 10)
+    bt_videos = models.JSONField(default=default_minigsc_bt)
 
     it1st = models.PositiveIntegerField(default=MiniGSC_Defaults.IT)
     it5th = models.PositiveIntegerField(default=MiniGSC_Defaults.IT)
     it5sum = models.PositiveIntegerField(default=MiniGSC_Defaults.IT * 5)
+    it_videos = models.JSONField(default=default_minigsc_it)
 
     et1st = models.PositiveIntegerField(default=MiniGSC_Defaults.ET)
     et3th = models.PositiveIntegerField(default=MiniGSC_Defaults.ET)
     et3sum = models.PositiveIntegerField(default=MiniGSC_Defaults.ET * 3)
+    et_videos = models.JSONField(default=default_minigsc_et)
 
     t18 = models.GeneratedField(
         expression=models.F('et3sum') + models.F('it5sum') + models.F('bt10sum'),

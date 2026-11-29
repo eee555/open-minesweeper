@@ -76,6 +76,30 @@ class TestMiniGSC(TournamentTestCaseBase):
         self.assertEqual(participant.et3th, expert_times[2])
         self.assertEqual(participant.et3sum, sum(expert_times[:3]))
         self.assertEqual(participant.t18, sum(beginner_times[:10]) + sum(intermediate_times[:5]) + sum(expert_times[:3]))
+        self.assertEqual(participant.bt_videos, [[video.pk, timems] for video, timems in zip(videos[:10], beginner_times[:10])])
+        self.assertEqual(participant.it_videos, [[video.pk, timems] for video, timems in zip(videos[11:16], intermediate_times[:5])])
+        self.assertEqual(participant.et_videos, [[video.pk, timems] for video, timems in zip(videos[17:20], expert_times[:3])])
+
+    def test_results_api_returns_18_ids_and_scores_without_sums(self):
+        participant = self._create_participant()
+        participant.bt_videos = [[1, 1000 + index] for index in range(10)]
+        participant.it_videos = [[2, 2000 + index] for index in range(5)]
+        participant.et_videos = [[3, 3000 + index] for index in range(3)]
+        participant.save(update_fields=['bt_videos', 'it_videos', 'et_videos'])
+        self.mini.state = Tournament_TextChoices.State.AWARDED
+        self.mini.save(update_fields=['state'])
+
+        response = self.client.get('/api/tournament/minigsc/results', {'tournament_id': self.mini.id})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()), 1)
+        result = response.json()[0]
+        self.assertEqual(result['user_id'], self.user.id)
+        self.assertEqual(result['bt_videos'], participant.bt_videos)
+        self.assertEqual(result['it_videos'], participant.it_videos)
+        self.assertEqual(result['et_videos'], participant.et_videos)
+        self.assertNotIn('bt10sum', result)
+        self.assertNotIn('t18', result)
 
     def test_publicize_flag_is_redis_only_and_public(self):
         participant = self._create_participant()

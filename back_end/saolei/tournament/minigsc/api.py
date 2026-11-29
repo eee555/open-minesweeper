@@ -27,7 +27,7 @@ from utils.response import HttpResponseConflict, identity_access_required_respon
 from utils.schema import DBTaskOut, MySQLPositiveInteger
 from videomanager.schema import VideoBaseOut
 from .decorators import MiniGSC_admin_required
-from .services import bind_minigsc_history_identifier, get_minigsc_scores, import_minigsc_history_scores, prepare_minigsc_history_videos, upload_minigsc_history_video
+from .services import bind_minigsc_history_identifier, import_minigsc_history_scores, prepare_minigsc_history_videos, upload_minigsc_history_video
 from .tasks import helper_minigsc_finish_tournament
 
 router = Router()
@@ -93,6 +93,13 @@ MiniGSCScoreOut = create_schema(
 )
 
 
+class MiniGSCResultOut(Schema):
+    user_id: int
+    bt_videos: list[list[int]]
+    it_videos: list[list[int]]
+    et_videos: list[list[int]]
+
+
 class HistoryPrepareIn(Schema):
     order: PositiveInt
     user_id: PositiveInt
@@ -117,6 +124,9 @@ class HistoryScoreIn(Schema):
     et1st: MySQLPositiveInteger
     et3th: MySQLPositiveInteger
     et3sum: MySQLPositiveInteger
+    bt_videos: list[tuple[int, MySQLPositiveInteger]] | None = Field(None, min_length=10, max_length=10)
+    it_videos: list[tuple[int, MySQLPositiveInteger]] | None = Field(None, min_length=5, max_length=5)
+    et_videos: list[tuple[int, MySQLPositiveInteger]] | None = Field(None, min_length=3, max_length=3)
 
 
 class HistoryUserScoreIn(HistoryScoreIn):
@@ -259,12 +269,20 @@ def get_minigsc_tournament(request: HttpRequest, order: int):
     return get_object_or_404(MiniGSCTournament, order=order)
 
 
-@router.get('/results', response=list[MiniGSCScoreOut])
+@router.get('/results', response=list[MiniGSCResultOut])
 def get_results(request: HttpRequest, tournament_id: int):
     tournament = get_object_or_404(MiniGSCTournament, tournament_ptr_id=tournament_id)
     if tournament.state != Tournament_TextChoices.State.AWARDED:
         return HttpResponseForbidden()
-    return list(get_minigsc_scores(tournament))
+    return [
+        MiniGSCResultOut(
+            user_id=participant.user_id or 0,
+            bt_videos=participant.bt_videos,
+            it_videos=participant.it_videos,
+            et_videos=participant.et_videos,
+        )
+        for participant in MiniGSCParticipant.objects.filter(tournament=tournament).order_by('rank', 'id')
+    ]
 
 
 @router.post('/participant')

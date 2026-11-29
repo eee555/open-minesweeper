@@ -798,7 +798,7 @@ GSC、竞速及效率 finish 任务先补齐用户汇总，再清理无录像参
 
 GSC 历史补录不新增缓存，管理接口不画入公共 API 图。创建参赛者仍执行默认 TournamentUser 创建及 best 更新；匿名选手不写用户积分 zset。标识绑定、录像创建或提前上传时间仍通过原信号维护队列和排行，HTTP 准入锁覆盖准备、单标识绑定与上传请求的事务及提交回调。列表的 `has_videos` 使用相关 EXISTS 子查询，GSC 结果标识使用 `select_related('arbiter_identifier')`，不逐人读取用户表。完整流程见 [GSC 历史录像补录](./gsc-history-import.md)。
 
-小金羊杯（MiniGSC）沿用 GSC 的报名、标识绑定、补录和结算流程，但使用独立模型、独立积分与历史最佳字段（`minigsc_total` / `minigsc_best`），不写 `gsc_total` / `gsc_best`。成绩取 10B+5I+3E，`t18` 是数据库持久化 generated field 并建立索引；比赛积分 300，标识为 `k` 加四位数字。主办方按时间游标取本场录像的接口只向小金羊杯主办方或管理员开放；参赛者是否公开成绩只在比赛期间写入 `tournament:minigsc:publicize:{tournament_id}`，不增加数据库字段。写入接口只从 `tournament:normal:participants` 判断参赛者是否存在，不查参赛者表；公开读取接口直接查库枚举该届参赛者，非高频路径以简化逻辑。
+小金羊杯（MiniGSC）沿用 GSC 的报名、标识绑定、补录和结算流程，但使用独立模型、独立积分与历史最佳字段（`minigsc_total` / `minigsc_best`），不写 `gsc_total` / `gsc_best`。成绩取 10B+5I+3E，`t18` 是数据库持久化 generated field 并建立索引；`bt_videos` / `it_videos` / `et_videos` 三个 JSON 字段保存完整的 `[录像ID, 毫秒成绩]` 列表，缺项用 `(0, 默认值)` 占位。求和字段仍保留用于排名，但赛后公开成绩接口只返回每名用户的 18 条 ID+成绩，不返回求和字段。比赛积分 300，标识为 `k` 加四位数字。主办方按时间游标取本场录像的接口只向小金羊杯主办方或管理员开放；参赛者是否公开成绩只在比赛期间写入 `tournament:minigsc:publicize:{tournament_id}`，不增加数据库字段。写入接口只从 `tournament:normal:participants` 判断参赛者是否存在，不查参赛者表；公开读取接口直接查库枚举该届参赛者，非高频路径以简化逻辑。
 
 participant 删除时，`revoke_rank_score_on_participant_delete` 在删除事务内锁定并更新 TournamentUser，提交后仅刷新受影响的积分 zset；扣至 0 的成员移除，年度锚点不变。数据库回滚时不发布撤分缓存。衰减及分类扣分规则见[信号触发关系](./signals.md#signal-function-map)。
 
