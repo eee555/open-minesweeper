@@ -687,7 +687,7 @@ describe('Weekly tournament', () => {
         });
     });
 
-    it('keeps hardcore NG NF live and awarded scores consistent', () => {
+    it('keeps strict NG NF live and awarded scores consistent', () => {
         let tournamentId = 0;
         let token = '';
         const now = new Date();

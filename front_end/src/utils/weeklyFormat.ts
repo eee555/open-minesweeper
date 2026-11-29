@@ -9,8 +9,8 @@ export type WeeklyTournamentFormat = typeof WeeklyTournamentFormat[keyof typeof 
 export const weeklyFormatNames = {
     c: { zh: '经典', en: 'Classic', es: 'Clásico' },
     n: { zh: 'NF', en: 'NF', es: 'NF' },
-    q: { zh: '强无猜', en: 'Hardcore NG', es: 'Sin adivinar estricto' },
-    f: { zh: '强无猜NF', en: 'Hardcore NG NF', es: 'Sin adivinar estricto NF' },
+    q: { zh: '强无猜', en: 'Strict NG', es: 'Sin azar estricto' },
+    f: { zh: '强无猜NF', en: 'Strict NG NF', es: 'Sin azar estricto NF' },
 } as const;
 
 export function matchesWeeklyFormat(video: Pick<VideoAbstract, 'mode' | 'right_ce'>, format: WeeklyTournamentFormat): boolean {
