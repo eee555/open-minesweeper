@@ -146,7 +146,7 @@ const i18nMessages = {
             collection: 'Establece PBs en más intervalos de Bvs para aumentar el conteo de Bvs; los Bvs frecuentes contribuyen más a la probabilidad de Bvs; los PBs más rápidos mejoran el ASB. Los intervalos faltantes se cuentan como cero, así que no necesitas todos los Bvs.',
             skill_tt: 'La habilidad pondera los Bvs de tus PBs mediante frecuencias fijas de Bvs, con Bvs faltantes contados como cero. Cualquier nuevo PB con peso positivo y Bvs positivos mejora la habilidad, y mejorar un PB existente mejora la habilidad al reducir el tiempo típico del segmento.',
             saolei: 'Sube un replay con tiempo más bajo o Bvs más altos que tu mejor resultado personal. Mínimo 3BV: Principiante (Tiempo 2, Bvs 4), Intermedio (30), Experto (100). Mejorar un récord de nivel actualiza automáticamente su tiempo o suma de Bvs; no se necesita un replay separado de puntuación total.',
-            strict_ng: 'Sube replays estrictos de NG con un 3BV no nulo y un tiempo más bajo o Bvs más altos que tu mejor resultado personal; en Principiante se requiere 3BV ≥ 2, mientras que en Intermedio y Experto no hay límite inferior. Mejorar un récord de nivel actualiza automáticamente su tiempo o suma de Bvs; no se necesita un replay separado de puntuación total.',
+            strict_ng: 'Sube replays en modo sin azar estricto con un 3BV no nulo y un tiempo más bajo o Bvs más altos que tu mejor resultado personal; en Principiante se requiere 3BV ≥ 2, mientras que en Intermedio y Experto no hay límite inferior. Mejorar un récord de nivel actualiza automáticamente su tiempo o suma de Bvs; no se necesita un replay separado de puntuación total.',
         },
         label: {
             lsf: 'LSF',
@@ -164,7 +164,7 @@ const i18nMessages = {
             collection: 'Conteo de Bvs, probabilidad de Bvs y ASB sumados sobre los PBs que posees en cada nivel. La categoría ordinaria incluye replays de NF; el NF requiere además cero clics efectivos a la derecha.',
             skill_tt: 'Habilidad y Tiempo Típico calculados a partir de tus PBs y frecuencias fijas de Bvs. Mayor habilidad es mejor; menor tiempo típico es mejor. Los segmentos de habilidad cero usan 999.999 segundos.',
             saolei: '@:mode.std solo en modo Estándar. @:level.b @:prop.time requiere @:prop.bv ≥ 2. @:level.b @:prop.bvs requiere @:prop.bv ≥ 4. @:level.i requiere @:prop.bv ≥ 30. @:level.e requiere @:prop.bv ≥ 100.',
-            strict_ng: 'Solo en modo estricto de NG. El 3BV debe estar presente y tener al menos 2 en Principiante; en Intermedio y Experto no hay límite inferior. La clasificación ordinaria incluye replays de NF.',
+            strict_ng: 'Solo en modo sin azar estricto. El 3BV debe estar presente y tener al menos 2 en Principiante; en Intermedio y Experto no hay límite inferior. La clasificación ordinaria incluye replays de NF.',
         },
     } },
 };

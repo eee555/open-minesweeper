@@ -182,6 +182,8 @@ flowchart LR
 
 GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许默认或手工成绩改善 best；匿名参赛者不调度参赛缓存更新。已颁奖 GSC 创建 participant 时不自动回填录像，由代传 service 显式关联，普通报名和周赛不变。补录接口的调用顺序和手工成绩规则见 [GSC 历史录像补录](./gsc-history-import.md)。
 
+小金羊杯复用 GSC 的比赛/参赛者缓存与 TournamentUser 补齐信号，但 best 保存和删除由 `tournament.minigsc.signals` 单独监听 `MiniGSCParticipant`，只写 `minigsc_best`，不影响 `gsc_best`。成绩取 10B+5I+3E，`t18` 是持久化 generated field，三个 JSON 字段保存完整录像 ID 与成绩；按比赛结束时间撤回积分时按 `minigsc` 分类扣减 `minigsc_total`。公开成绩选择不走信号，仅在比赛期间写入 Redis 比赛缓存。
+
 效率打卡赛的 Tournament/Participant 保存信号同样绑定公共缓存更新与 TournamentUser 补齐接收器；只保留父类的缓存删除和积分撤回接收器，避免重复撤分。`weekly_eff.signals` 单独维护原始浮点 best 与对应年/周：数据库在当前事务内保存，Redis 在提交后发布；无历史成绩时三个字段一起清空，移除 best zset 成员。已颁奖取消资格由同一 worker 执行 participant 删除，仍触发这些信号，不删除录像文件；重试已删除记录不重复扣分。
 
 效率 best 保存信号仅在成绩字段相关且比赛已颁奖时查询用户汇总、定向比赛子类；普通报名只由公共创建信号补齐 `TournamentUser`，不重复做 best 查询。删除效率赛 participant 时，若用户汇总缺失则先补建默认行，再从剩余已颁奖成绩重建 best；补建不恢复已丢失的历史积分。
@@ -229,7 +231,7 @@ GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许
 
 补录匹配及关联规则保持不变，比赛关联增删、清空和比赛删除均不立即调整统计；比赛公开也不直接改变统计。此后增删、大小或归属修改按录像当前比赛归属处理，允许统计产生临时偏差，统一由 `refresh_video_counts` 全量重算修复，不保存历史分类标记。重算通过 `EXISTS` 检查比赛关系，将比赛标记及任意比赛关联合并判断，每批事务仅写入用户统计，避免同一录像多比赛关联重复累计。绕过信号的批量导入或更新也通过重算命令补齐。上传额度计算规则保持不变，写入合并到 `update_video_count_on_video_save`。
 
-`Tournament` / `GSCTournament` / `WeeklyTournament` 的保存信号分别绑定到同一个 `update_cache_on_tournament_save` 接收器。`TournamentParticipant` / `GSCParticipant` / `WeeklyParticipant` 的保存信号分别绑定到同一个 `update_cache_on_participant_save` 接收器。缓存删除信号只保留父类接收器；多表继承删除子类时会继续触发父表删除。历史最好成绩依赖子类 participant 的成绩字段，因此由 `GSCParticipant` / `WeeklyParticipant` 的保存和删除信号单独处理：保存时只比较当前 participant 与原 best，删除时才重算该用户历史 best。best 信号更新的是 `TournamentUser` 数据库汇总字段，需要和 participant 变更保持事务一致，因此不使用 `transaction.on_commit`。
+`Tournament` / `GSCTournament` / `MiniGSCTournament` / `WeeklyTournament` 的保存信号分别绑定到同一个 `update_cache_on_tournament_save` 接收器。`TournamentParticipant` / `GSCParticipant` / `MiniGSCParticipant` / `WeeklyParticipant` 的保存信号分别绑定到同一个 `update_cache_on_participant_save` 接收器。缓存删除信号只保留父类接收器；多表继承删除子类时会继续触发父表删除。历史最好成绩依赖子类 participant 的成绩字段，因此由 `GSCParticipant` / `WeeklyParticipant` 的保存和删除信号单独处理：保存时只比较当前 participant 与原 best，删除时才重算该用户历史 best。best 信号更新的是 `TournamentUser` 数据库汇总字段，需要和 participant 变更保持事务一致，因此不使用 `transaction.on_commit`。
 
 `revoke_rank_score_on_participant_delete` 仅监听父类 `TournamentParticipant.post_delete`，实例、QuerySet 和比赛级联删除都会执行一次，不重复绑定子类。匿名参赛者和 `rank_score=0` 跳过。其他记录在删除事务内锁定既有 `TournamentUser`，调用 `add_score(-rank_score, tournament.end_time, category=...)` 撤回已发积分；当前积分按比赛结束时间衰减到该用户保留的 `last_updated`，历史总分与所属 GSC/竞速赛制/效率分类总分扣除未衰减原值，竞速同时扣除 `weekly_total`。数据库扣分不使用 `on_commit`，回滚会连同删除一起撤销；仅 Redis 积分排行在提交后刷新，仍使用既有年度锚点。保留 TournamentUser，不自动重排剩余选手；需要重排并修正其积分时运行 `refresh_tournament_scores`。有已发积分却缺少 TournamentUser 属于数据完整性错误，不静默跳过或补建零分账户。
 

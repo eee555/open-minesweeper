@@ -141,6 +141,7 @@ export default defineConfig({
                                 { text: '勋章图片', link: '/zh/guide/development/medal-art' },
                                 { text: '数据爬取指南', link: '/zh/guide/development/data-crawling' },
                                 { text: 'GSC 历史录像补录', link: '/zh/guide/development/gsc-history-import' },
+                                { text: '小金羊杯主办方接口', link: '/zh/guide/development/minigsc-api' },
                                 { text: '后端管理命令', link: '/zh/guide/development/management-commands' },
                                 { text: '小游戏回放格式', link: '/zh/guide/development/minigame-replay-format' },
                             ],

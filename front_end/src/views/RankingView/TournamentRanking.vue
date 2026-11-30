@@ -16,7 +16,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 
-const rankingNames = ['overall', 'gsc', 'weekly', 'weekly_eff'] as const;
+const rankingNames = ['overall', 'gsc', 'minigsc', 'weekly', 'weekly_eff'] as const;
 const route = useRoute();
 const router = useRouter();
 const selectedRankingName = computed<typeof rankingNames[number]>({
@@ -27,13 +27,13 @@ const selectedRankingName = computed<typeof rankingNames[number]>({
 });
 const i18nMessages = {
     'zh-cn': { local: {
-        ranking: '比赛排行榜', overall: '总榜', gsc: 'GSC', weekly: '竞速打卡赛', weekly_eff: '效率打卡赛',
+        ranking: '比赛排行榜', overall: '总榜', gsc: 'GSC', minigsc: '小金羊杯', weekly: '竞速打卡赛', weekly_eff: '效率打卡赛',
     } },
     en: { local: {
-        ranking: 'Tournament ranking', overall: 'Overall', gsc: 'GSC', weekly: 'Speed Weekly', weekly_eff: 'Efficiency Weekly',
+        ranking: 'Tournament ranking', overall: 'Overall', gsc: 'GSC', minigsc: 'MiniGSC', weekly: 'Speed Weekly', weekly_eff: 'Efficiency Weekly',
     } },
     es: { local: {
-        ranking: 'Clasificación de torneo', overall: 'General', gsc: 'GSC', weekly: 'Velocidad Semanal', weekly_eff: 'Eficiencia Semanal',
+        ranking: 'Clasificación de torneo', overall: 'General', gsc: 'GSC', minigsc: 'Mini Copa de la Oveja de Oro', weekly: 'Velocidad Semanal', weekly_eff: 'Eficiencia Semanal',
     } },
 };
 const { t } = useI18n({ messages: i18nMessages });

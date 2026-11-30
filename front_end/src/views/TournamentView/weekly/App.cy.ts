@@ -187,7 +187,7 @@ describe('<Weekly App />', () => {
         });
     });
 
-    it('passes the selected hardcore NG NF format to the uploader filter', () => {
+    it('passes the selected strict NG NF format to the uploader filter', () => {
         mountWeekly({ loginStatus: LoginStatus.IsLogin, registered: true, tournament: weeklyTournament(WeeklyTournamentFormat.QWCNF) });
         cy.wait('@participantVideos');
         cy.get<ComponentWrapper<typeof App>>('@vue').then((wrapper) => {

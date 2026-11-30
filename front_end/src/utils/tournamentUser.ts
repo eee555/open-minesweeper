@@ -32,6 +32,10 @@ export function decodeGSCBest(value: number): GSCBest | undefined {
     };
 }
 
+export function decodeMiniGSCBest(value: number): GSCBest | undefined {
+    return decodeGSCBest(value);
+}
+
 export function decodeWeeklyClassicBest(value: number): WeeklyClassicBest | undefined {
     if (!Number.isSafeInteger(value)) return undefined;
     const tournament = value % 100000;

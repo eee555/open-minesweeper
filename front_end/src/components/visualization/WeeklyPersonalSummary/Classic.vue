@@ -31,31 +31,32 @@ import { matchesWeeklyFormat, WeeklyTournamentFormat } from '@/utils/weeklyForma
 const props = defineProps({
     videos: { type: Array<VideoAbstract>, default: () => [] },
     tournamentFormat: { type: String as PropType<WeeklyTournamentFormat>, default: WeeklyTournamentFormat.Classic },
+    sumBy: { type: Function as PropType<(video: VideoAbstract) => number>, default: (video: VideoAbstract) => video.timems },
 });
 
 const { t } = useI18n();
 
 function bestVideos(videos: VideoAbstract[], level: 'i' | 'e') {
     const limit = level === 'i' ? 60000 : 240000;
-    const filtered = videos.filter((video) => video.state === MS_State.Official && video.level === level && video.timems < limit && matchesWeeklyFormat(video, props.tournamentFormat));
-    const sorted = filtered.sort((v1, v2) => v1.timems - v2.timems);
+    const filtered = videos.filter((video) => video.state === MS_State.Official && video.level === level && props.sumBy(video) < limit && matchesWeeklyFormat(video, props.tournamentFormat));
+    const sorted = filtered.sort((v1, v2) => props.sumBy(v1) - props.sumBy(v2));
     if (level === 'i') return sorted.slice(0, 5);
     return sorted.slice(0, 2);
 }
 
-function getCellText(video: VideoAbstract | undefined, defaultTime: number): string {
-    return video?.displayStat('time') ?? String(defaultTime);
+function getCellText(video: VideoAbstract | undefined, defaultScore: number): string {
+    return video ? ms_to_s(props.sumBy(video)) : String(defaultScore);
 }
 
-function getCellValue(video: VideoAbstract | undefined, defaultTime: number): number {
-    return video?.time ?? defaultTime;
+function getCellValue(video: VideoAbstract | undefined, defaultScore: number): number {
+    return video ? props.sumBy(video) / 1000 : defaultScore;
 }
 
 const bestI = computed(() => bestVideos(props.videos, 'i'));
 const bestE = computed(() => bestVideos(props.videos, 'e'));
 
-const iSum = computed(() => bestI.value.reduce((sum, video) => sum + video.timems, 0) + 60000 * (5 - bestI.value.length));
-const eSum = computed(() => bestE.value.reduce((sum, video) => sum + video.timems, 0) + 240000 * (2 - bestE.value.length));
+const iSum = computed(() => bestI.value.reduce((sum, video) => sum + props.sumBy(video), 0) + 60000 * (5 - bestI.value.length));
+const eSum = computed(() => bestE.value.reduce((sum, video) => sum + props.sumBy(video), 0) + 240000 * (2 - bestE.value.length));
 </script>
 
 <style lang="less" scoped>
