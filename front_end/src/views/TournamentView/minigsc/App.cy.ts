@@ -111,14 +111,15 @@ describe('<MiniGSC App />', () => {
             body: { type: 'success', object: 'videomodel', category: 'upload', data: { id: 901, state: MS_State.Official } },
         }).as('upload');
 
+        const directory = new FakeDirectoryHandle();
+        setDirectoryPicker(directory);
+
         mountApp(tournament);
         cy.wait('@participantList');
         cy.wait('@participantVideos');
         cy.get('[data-cy=tournament-data-tabs] #tab-personal').click();
         cy.get('[data-cy=minigsc-video-personal-summary]').should('contain.text', '240.000');
 
-        const directory = new FakeDirectoryHandle();
-        setDirectoryPicker(directory);
         setPollInterval(1);
         cy.contains('button', 'Select folder').click();
         cy.contains('.el-dialog button', 'Upload new replays only').click();
