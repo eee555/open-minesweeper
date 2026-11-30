@@ -7,7 +7,7 @@ from config.text_choices import MS_TextChoices, Tournament_TextChoices
 from tournament.weekly.utils import WEEKLY_SCORE_CATEGORIES
 from videomanager.models import VideoModel
 from .cache import TournamentCache
-from .models import GSCParticipant, GSCTournament, Tournament, TournamentParticipant, TournamentUser, WeeklyEffParticipant, WeeklyEffTournament, WeeklyParticipant, WeeklyTournament
+from .models import GSCParticipant, GSCTournament, MiniGSCParticipant, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser, WeeklyEffParticipant, WeeklyEffTournament, WeeklyParticipant, WeeklyTournament
 from .services import (
     add_existing_videos_to_participant_tournament,
     checkin_with_arbiter,
@@ -62,6 +62,7 @@ def update_cache_on_tournament_delete(sender, instance: Tournament, **kwargs):
 
 
 @receiver(post_save, sender=GSCTournament, dispatch_uid='tournament.update_cache_on_gsc_save')
+@receiver(post_save, sender=MiniGSCTournament, dispatch_uid='tournament.update_cache_on_minigsc_save')
 @receiver(post_save, sender=WeeklyEffTournament, dispatch_uid='tournament.update_cache_on_weekly_eff_save')
 @receiver(post_save, sender=WeeklyTournament, dispatch_uid='tournament.update_cache_on_weekly_save')
 @receiver(post_save, sender=Tournament, dispatch_uid='tournament.update_cache_on_tournament_save')
@@ -70,6 +71,7 @@ def update_cache_on_tournament_save(sender, instance: Tournament, **kwargs):
 
 
 @receiver(post_save, sender=GSCParticipant, dispatch_uid='tournament.update_cache_on_gsc_participant_save')
+@receiver(post_save, sender=MiniGSCParticipant, dispatch_uid='tournament.update_cache_on_minigsc_participant_save')
 @receiver(post_save, sender=WeeklyEffParticipant, dispatch_uid='tournament.update_cache_on_weekly_eff_participant_save')
 @receiver(post_save, sender=WeeklyParticipant, dispatch_uid='tournament.update_cache_on_weekly_participant_save')
 @receiver(post_save, sender=TournamentParticipant, dispatch_uid='tournament.update_cache_on_participant_save')
@@ -83,6 +85,7 @@ def update_cache_on_participant_save(sender, instance, created: bool, update_fie
 
 
 @receiver(post_save, sender=GSCParticipant, dispatch_uid='tournament.ensure_tournament_user_on_gsc_participant_create')
+@receiver(post_save, sender=MiniGSCParticipant, dispatch_uid='tournament.ensure_tournament_user_on_minigsc_participant_create')
 @receiver(post_save, sender=WeeklyEffParticipant, dispatch_uid='tournament.ensure_tournament_user_on_weekly_eff_participant_create')
 @receiver(post_save, sender=WeeklyParticipant, dispatch_uid='tournament.ensure_tournament_user_on_weekly_participant_create')
 @receiver(post_save, sender=TournamentParticipant, dispatch_uid='tournament.ensure_tournament_user_on_participant_create')
@@ -111,6 +114,9 @@ def revoke_rank_score_on_participant_delete(sender, instance: TournamentParticip
     if tournament.subclass == Tournament_TextChoices.Subclass.GSC:
         category = 'gsc'
         fields.append('gsc_total')
+    elif tournament.subclass == Tournament_TextChoices.Subclass.MINIGSC:
+        category = 'minigsc'
+        fields.append('minigsc_total')
     elif tournament.subclass == Tournament_TextChoices.Subclass.WEEKLY_EFF:
         category = 'weekly_eff'
         fields.append('weekly_eff_total')

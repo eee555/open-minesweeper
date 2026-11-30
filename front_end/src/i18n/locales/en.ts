@@ -378,6 +378,11 @@ export default {
         },
         realTimeScore: 'Real-Time Score',
     },
+    minigsc: {
+        publicize: 'Publicize result on organizer site',
+        publicizeHint: 'Only affects the organizer website; this site is unchanged.',
+        ordinal: ({ named }: MessageContext) => ordinal(Number(named('n'))),
+    },
     home: {
         news: 'News',
         latestScore: 'Latest',

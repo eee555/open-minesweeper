@@ -377,6 +377,11 @@ export default {
         },
         realTimeScore: '即时成绩',
     },
+    minigsc: {
+        publicize: '在主办方网站公开成绩',
+        publicizeHint: '仅影响主办方网站上的展示，不影响本站。',
+        ordinal: ({ named }: MessageContext) => `第${named('n')}`,
+    },
     home: {
         news: '新闻',
         latestScore: '最新录像',

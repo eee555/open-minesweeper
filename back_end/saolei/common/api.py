@@ -25,6 +25,7 @@ from monitor.schema import TaskCountsOut
 from monitor.services import get_task_summary
 from speedranking.top.cache import TopRankingCache
 from tournament.gsc.services import restart_gsc_task
+from tournament.minigsc.services import restart_minigsc_task
 from userprofile.decorators import banned_blocked, login_required_error, staff_required
 from userprofile.utils import has_identity_access
 from utils.response import identity_access_required_response
@@ -49,6 +50,7 @@ WORKER_STATE_UNKNOWN = 'unknown'
 TASK_RESTART_SERVICES = [
     restart_accountlink_task,
     restart_gsc_task,
+    restart_minigsc_task,
 ]
 
 

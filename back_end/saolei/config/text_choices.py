@@ -89,6 +89,7 @@ class Medal_TextChoices:
 class Tournament_TextChoices:
     class Subclass(TextChoices):
         GSC = 'g', ('GSC比赛')
+        MINIGSC = 'm', ('小金羊杯')
         WEEKLY = 'w', ('竞速打卡赛')
         WEEKLY_EFF = 'e', ('效率打卡赛')
 
