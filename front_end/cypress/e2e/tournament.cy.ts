@@ -892,7 +892,7 @@ describe('Efficiency Weekly tournament', () => {
         cy.contains('[data-cy=tournament-data-tabs] .el-tabs__item', '即时成绩').click();
         cy.get('[data-cy=personal-score-refresh]').click();
         cy.wait('@effVideos');
-        cy.get('[data-cy=weekly-eff-personal-total]').should('contain.text', '547.500');
+        cy.contains('总计：547.500').should('be.visible');
         cy.then(() => cy.dangerzonePost('finish_weekly_eff_tournament', { id: tournamentId }));
         cy.intercept('GET', '**/api/tournament/weekly-eff/results*').as('effResults');
         cy.reload();
