@@ -1,9 +1,5 @@
 # tournament TODO
 
-## 自定义比赛
-
-TODO：完善 `GeneralTournament` / `GeneralParticipant` 的创建审核、两种报名窗口、`row_type` / `row_data` 类型化排行、成绩刷新及颁奖冻结；Tournament 父类增加 `live_update` 控制主办方取数。首版沿用现有录像隐藏机制，`hide_live` / `allow_hide_live` 及相关公开功能暂缓，后续需与录像可见性联合设计。需求草案与待确认项见 [自定义比赛完善计划](./GENERAL_TOURNAMENT_PLAN.md)。
-
 ## 竞速打卡赛模式扩展
 
 TODO：按[竞速赛制首次上线步骤](../../../vitepress_doc/zh/guide/development/management-commands.md#weekly-formats-deployment)完成生产迁移、用户汇总刷新及缓存重建，并由用户运行相关 Cypress 组件/E2E 测试。
