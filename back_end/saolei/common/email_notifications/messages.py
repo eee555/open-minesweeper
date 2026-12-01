@@ -1,28 +1,28 @@
+"""English source strings for Django gettext; translations live in common/locale."""
+
+from django.utils.translation import gettext_lazy as _
+
 from userprofile.utils import EmailNotificationType
 
-MESSAGES = {
-    'zh-cn': {
-        'review': '查看后台待办', 'settings': '邮件通知设置', 'objects': '待处理对象',
-        EmailNotificationType.STAFF_MEDIA_REVIEW: '作品待审核',
-        EmailNotificationType.STAFF_VIDEO_FROZEN: '录像已冻结',
-        EmailNotificationType.STAFF_VIDEO_PLAIN: '录像需要审核',
-        EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: '账号关联申请待审核',
-        EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: '新标识自动审核未通过',
-    },
-    'en': {
-        'review': 'Review pending items', 'settings': 'Email notification settings', 'objects': 'Pending objects',
-        EmailNotificationType.STAFF_MEDIA_REVIEW: 'Media awaiting review',
-        EmailNotificationType.STAFF_VIDEO_FROZEN: 'Video frozen',
-        EmailNotificationType.STAFF_VIDEO_PLAIN: 'Video awaiting review',
-        EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: 'Account link awaiting review',
-        EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: 'New identifier failed automatic review',
-    },
-    'es': {
-        'review': 'Revisar elementos pendientes', 'settings': 'Configuración de notificaciones por correo', 'objects': 'Objetos pendientes',
-        EmailNotificationType.STAFF_MEDIA_REVIEW: 'Obra pendiente de revisión',
-        EmailNotificationType.STAFF_VIDEO_FROZEN: 'Vídeo congelado',
-        EmailNotificationType.STAFF_VIDEO_PLAIN: 'Vídeo pendiente de revisión',
-        EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: 'Vinculación de cuenta pendiente de revisión',
-        EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: 'Nuevo identificador rechazado en la revisión automática',
-    },
+SUBJECTS = {
+    EmailNotificationType.STAFF_MEDIA_REVIEW: _('Media awaiting review'),
+    EmailNotificationType.STAFF_VIDEO_FROZEN: _('Video frozen'),
+    EmailNotificationType.STAFF_VIDEO_PLAIN: _('Video awaiting review'),
+    EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: _('Account link awaiting review'),
+    EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: _('New identifier failed automatic review'),
+}
+LANGUAGE_NAMES = {'zh-cn': _('Simplified Chinese'), 'en': _('English'), 'es': _('Spanish')}
+FORMAT_NAMES = {
+    'B_v': _('Bilibili video'), 'B_a': _('Bilibili article'),
+    'c_p': _('Saolei post'), 'g_r': _('GitHub repository'),
+}
+PLATFORM_NAMES = {'q': _('QQ'), 'c': _('Saolei.wang'), 'x': _('95 Classic')}
+LEVEL_NAMES = {
+    'b': _('Beginner'), 'i': _('Intermediate'), 'e': _('Expert'),
+    'c8_8_40': _('8×8 / 40 mines'), 'c16_16_100': _('16×16 / 100 mines'),
+    'c16_30_150': _('16×30 / 150 mines'), 'c24_30_200': _('24×30 / 200 mines'),
+}
+MODE_NAMES = {
+    '00': _('Standard'), '01': _('UPK'), '04': _('Win7'), '05': _('Speed NG'), '06': _('Strict NG'),
+    '07': _('Weak NG'), '08': _('Quasi NG'), '09': _('Strict guessing'), '10': _('Lucky'), '11': _('Recursive Chord'),
 }

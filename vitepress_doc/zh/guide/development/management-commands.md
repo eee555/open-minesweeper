@@ -1,10 +1,24 @@
 # 后端自定义管理命令
 
-本文档记录自定义 Django 管理命令及本地数据初始化入口。均在 `back_end/saolei` 目录下执行，管理命令的完整参数可通过 `--help` 查看：
+本文档记录自定义 Django 管理命令及本地数据初始化入口。除单独注明外，均在 `back_end/saolei` 目录下执行，管理命令的完整参数可通过 `--help` 查看：
 
 ```bash
 python manage.py <command> --help
 ```
+
+## 邮件翻译目录
+
+邮件使用 Django 原生 i18n。先安装完整 GNU gettext 工具（Debian/Ubuntu：`sudo apt-get install gettext`；Windows 按 [Django 官方说明](https://docs.djangoproject.com/en/6.1/topics/i18n/translation/#gettext-on-windows)安装并将 bin 目录加入当前终端 PATH），需包含 `xgettext`、`msgmerge`、`msguniq`、`msgattrib` 和 `msgfmt`。
+
+从 `back_end/saolei/common` 执行内置命令，可避免扫描虚拟环境和无关资源：
+
+```bash
+python ../manage.py makemessages -l zh_Hans -l es
+# 编辑 locale 中的 .po 译文后：
+python ../manage.py compilemessages
+```
+
+英文为源文案，简体中文和西班牙语目录分别是 `common/locale/zh_Hans` 和 `common/locale/es`。只提交 UTF-8 无 BOM 的 `.po`，不提交生成的 `.mo`；修改译文后须编译并重启 worker。CI 与生产 `start.sh` 已在测试或启动前编译，编译失败不继续启动。通知运行约定见仓库 `back_end/saolei/common/email_notifications/README.md`。
 
 ## 录像分享预览
 

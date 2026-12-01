@@ -1,12 +1,14 @@
 from contextlib import contextmanager
 from email import policy
 from email.parser import BytesParser
+from html import escape
 from unittest.mock import patch
 
 from django.core import mail
 from django.db import transaction
 from django.test import override_settings, TestCase
 from django.utils import timezone
+from django.utils.translation import get_language, override
 from django_tasks_db.models import DBTaskResult
 
 from accountlink.models import AccountLinkQueue, Platform
@@ -20,10 +22,28 @@ from userprofile.models import EmailSentQuota, UserProfile
 from userprofile.utils import EmailNotificationType
 from videomanager.models import ExpandVideoModel, VideoModel
 from .email_notifications.mail import NotificationEmail
-from .email_notifications.messages import MESSAGES
+from .email_notifications.services import DISPLAY_LIMIT, notification_objects
 from .email_notifications.tasks import enqueue_notification, task_send_staff_notification
 
 TASK = 'common.email_notifications.tasks.task_send_staff_notification'
+
+EXPECTED_EMAIL_TEXT = {
+    'zh-cn': {
+        'subjects': ['作品待审核', '录像已冻结', '录像需要审核', '账号关联申请待审核', '新标识自动审核未通过'],
+        'level': '初级', 'mode': '标准', 'format': 'Bilibili 视频', 'language': '西班牙语', 'objects': '待处理对象',
+        'more': '仅展示前 {count} 项，其余请查看后台待办。',
+    },
+    'en': {
+        'subjects': ['Media awaiting review', 'Video frozen', 'Video awaiting review', 'Account link awaiting review', 'New identifier failed automatic review'],
+        'level': 'Beginner', 'mode': 'Standard', 'format': 'Bilibili video', 'language': 'Spanish', 'objects': 'Pending objects',
+        'more': 'Showing the first {count} items. Review the remaining items on the website.',
+    },
+    'es': {
+        'subjects': ['Obra pendiente de revisión', 'Vídeo congelado', 'Vídeo pendiente de revisión', 'Vinculación de cuenta pendiente de revisión', 'Nuevo identificador rechazado en la revisión automática'],
+        'level': 'Principiante', 'mode': 'Estándar', 'format': 'Vídeo de Bilibili', 'language': 'Español', 'objects': 'Objetos pendientes',
+        'more': 'Se muestran los primeros {count} elementos. Revisa los restantes en el sitio web.',
+    },
+}
 
 
 @contextmanager
@@ -129,20 +149,6 @@ class StaffEmailNotificationTests(TestCase):
             self.assertEqual(task_send_staff_notification.call('staff_account_link_review', [link.pk]), 0)
         send.assert_not_called()
 
-    def test_each_of_the_five_types_sends_mail(self):
-        with self.captureOnCommitCallbacks(execute=False):
-            media = self.media()
-            frozen = self.video(MS_TextChoices.State.FROZEN)
-            plain = self.video(MS_TextChoices.State.PLAIN)
-            link = AccountLinkQueue.objects.create(userprofile=self.owner, platform=Platform.QQ, identifier='123')
-            identifier = Identifier.objects.create(identifier='mail-unsafe', safe=False)
-        for kind, source in zip(EmailNotificationType, (media, frozen, plain, link, identifier), strict=True):
-            with self.subTest(kind=kind):
-                self.assertEqual(task_send_staff_notification.call(kind.value, [source.pk]), 1)
-        self.assertEqual(len(mail.outbox), 5)
-        self.assertEqual(EmailSentQuota.objects.get().count, 5)
-        self.assertTrue(all(message.to == [self.staff.email] for message in mail.outbox))
-
     def test_send_time_state_role_and_subscription_are_respected(self):
         with self.captureOnCommitCallbacks(execute=False):
             media = self.media()
@@ -194,26 +200,144 @@ class StaffEmailNotificationTests(TestCase):
         self.assertEqual([message.subject for message in mail.outbox], ['作品待审核', 'Obra pendiente de revisión', 'Media awaiting review'])
         self.assertEqual(EmailSentQuota.objects.get().count, 3)
 
-    def test_single_language_text_and_html_survive_serialization(self):
-        for language, text in MESSAGES.items():
-            for kind in EmailNotificationType:
+    def test_worker_sends_all_five_types_with_localized_details_and_mime(self):
+        self.owner.realname = '公开姓名'
+        self.owner.firstname = 'Public'
+        self.owner.lastname = 'Name'
+        self.owner.save(update_fields=['_realname', '_firstname', '_lastname'])
+        with self.captureOnCommitCallbacks(execute=False):
+            media = self.media()
+            frozen = self.video(MS_TextChoices.State.FROZEN)
+            plain = self.video(MS_TextChoices.State.PLAIN)
+            link = AccountLinkQueue.objects.create(userprofile=self.owner, platform=Platform.QQ, identifier='123456789')
+            identifier = Identifier.objects.create(identifier='<script>标识 & text</script>', safe=False)
+        media.title = '作品 <title> & 内容'
+        media.language = 'es'
+        media.save(update_fields=['title', 'language'])
+        frozen.video.freeze_reason = '需要复核 <reason> & details\n第二行'
+        frozen.video.save(update_fields=['freeze_reason'])
+        sources = {
+            EmailNotificationType.STAFF_MEDIA_REVIEW: (media, '/staff/media', [media.title, media.suffix]),
+            EmailNotificationType.STAFF_VIDEO_FROZEN: (frozen, '/staff/videomodel', ['1.000 s', 'mail-video', frozen.video.freeze_reason]),
+            EmailNotificationType.STAFF_VIDEO_PLAIN: (plain, '/staff/videomodel', ['1.000 s', 'mail-video']),
+            EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: (link, '/staff/accountlink', ['123456789', 'QQ']),
+            EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: (identifier, '/staff/identifier', [identifier.identifier]),
+        }
+        for language, text in EXPECTED_EMAIL_TEXT.items():
+            UserProfile.objects.filter(pk=self.staff.pk).update(language=language)
+            for index, (kind, (source, review_path, expected_details)) in enumerate(sources.items()):
                 with self.subTest(language=language, kind=kind):
-                    self.staff.language = language
-                    message = NotificationEmail(kind, [42], '/staff/media', self.staff)
+                    self.assertEqual(task_send_staff_notification.call(kind.value, [source.pk]), 1)
+                    message = mail.outbox[-1]
                     parsed = BytesParser(policy=policy.default).parsebytes(message.message(policy=policy.SMTP).as_bytes())
                     self.assertEqual(parsed.get_content_type(), 'multipart/alternative')
                     self.assertEqual(parsed['Content-Language'], language)
-                    self.assertEqual(parsed['Subject'], text[kind])
+                    self.assertEqual(parsed['Subject'], text['subjects'][index])
                     self.assertEqual(parsed['To'], self.staff.email)
                     self.assertEqual(parsed['From'], 'mail@example.com')
                     self.assertEqual([part.get_content_type() for part in parsed.iter_parts()], ['text/plain', 'text/html'])
                     for part in parsed.iter_parts():
-                        body = part.get_content()
-                        self.assertIn(text[kind], body)
-                        self.assertIn('#42', body)
-                        self.assertIn('/#/staff/media', body)
+                        body = part.get_content().replace('\r\n', '\n')
+                        self.assertIn(text['subjects'][index], body)
+                        self.assertIn(f'#{source.pk}', body)
+                        self.assertIn(f'/#{review_path}', body)
                         self.assertIn(f'/#/player/{self.staff.pk}/settings', body)
-                        for other_language, other_text in MESSAGES.items():
+                        details = list(expected_details)
+                        if kind != EmailNotificationType.STAFF_IDENTIFIER_UNSAFE:
+                            details.extend([self.owner.username, f'#{self.owner.pk}', '公开姓名', 'Public Name', f'/#/player/{self.owner.pk}'])
+                        if kind in (EmailNotificationType.STAFF_VIDEO_FROZEN, EmailNotificationType.STAFF_VIDEO_PLAIN):
+                            details.extend([text['level'], text['mode'], '3BV', 'evf', f'/#/video/{source.pk}'])
+                        if kind == EmailNotificationType.STAFF_MEDIA_REVIEW:
+                            details.extend([text['format'], text['language'], 'UTC'])
+                        for value in details:
+                            expected = escape(value) if part.get_content_type() == 'text/html' else value
+                            self.assertIn(expected, body)
+                        for other_language, other_text in EXPECTED_EMAIL_TEXT.items():
                             if other_language != language:
-                                self.assertNotIn(other_text[kind], body)
+                                self.assertNotIn(other_text['subjects'][index], body)
                     self.assertIn(f'lang="{language}"', parsed.get_body(preferencelist=('html',)).get_content())
+        self.assertEqual(len(mail.outbox), 15)
+        self.assertEqual(EmailSentQuota.objects.get().count, 15)
+
+    def test_worker_reads_current_work_and_user_details(self):
+        with self.captureOnCommitCallbacks(execute=False):
+            media = self.media()
+        Media.objects.filter(pk=media.pk).update(title='Current work title')
+        UserProfile.objects.filter(pk=self.owner.pk).update(username='current-owner', _realname='Current Name')
+        self.assertEqual(task_send_staff_notification.call('staff_media_review', [media.pk]), 1)
+        for content in (mail.outbox[0].body, mail.outbox[0].alternatives[0].content):
+            self.assertIn('Current work title', content)
+            self.assertIn('current-owner', content)
+            self.assertIn('Current Name', content)
+
+    def test_hidden_names_are_not_included_in_mail(self):
+        UserProfile.objects.filter(pk=self.owner.pk).update(
+            _realname='Private Real Name', _firstname='PrivateFirst', _lastname='PrivateLast', verified=True, hide_realname=True,
+        )
+        with self.captureOnCommitCallbacks(execute=False):
+            media = self.media()
+        self.assertEqual(task_send_staff_notification.call('staff_media_review', [media.pk]), 1)
+        for content in (mail.outbox[0].body, mail.outbox[0].alternatives[0].content):
+            self.assertIn(self.owner.username, content)
+            self.assertIn(f'#{self.owner.pk}', content)
+            for private_name in ('Private Real Name', 'PrivateFirst', 'PrivateLast'):
+                self.assertNotIn(private_name, content)
+            self.assertNotIn(self.owner.email, content)
+
+    def test_details_are_bounded_and_do_not_query_per_object_or_recipient(self):
+        Identifier.objects.bulk_create([
+            Identifier(identifier=f'mail-batch-{index}', userms=self.owner.userms, safe=False) for index in range(DISPLAY_LIMIT + 1)
+        ])
+        queryset = Identifier.objects.filter(identifier__startswith='mail-batch-').order_by('pk')
+        kind = EmailNotificationType.STAFF_IDENTIFIER_UNSAFE
+        objects = notification_objects(queryset, kind)
+        self.assertEqual(len(objects), DISPLAY_LIMIT)
+        omitted = queryset.last()
+        with self.assertNumQueries(0):
+            for language, text in EXPECTED_EMAIL_TEXT.items():
+                self.staff.language = language
+                message = NotificationEmail(kind, objects, '/staff/identifier', self.staff, total=DISPLAY_LIMIT + 1)
+                for content in (message.body, message.alternatives[0].content):
+                    self.assertIn(f'{text["objects"]}: {DISPLAY_LIMIT + 1}', content)
+                    self.assertIn(text['more'].format(count=DISPLAY_LIMIT), content)
+                    self.assertIn(self.owner.username, content)
+                    self.assertIn('mail-batch-0', content)
+                    self.assertNotIn(omitted.identifier, content)
+
+    def test_missing_work_title_language_and_video_bv_are_readable(self):
+        with self.captureOnCommitCallbacks(execute=False):
+            media = self.media()
+            video = self.video(MS_TextChoices.State.PLAIN)
+        VideoModel.objects.filter(pk=video.pk).update(bv=None)
+        self.assertEqual(task_send_staff_notification.call('staff_media_review', [media.pk]), 1)
+        self.assertEqual(task_send_staff_notification.call('staff_video_plain', [video.pk]), 1)
+        self.assertIn('Work title: No title yet', mail.outbox[0].body)
+        self.assertIn('Content language: Unknown', mail.outbox[0].body)
+        self.assertIn('3BV: Unknown', mail.outbox[1].body)
+
+    def test_rendering_keeps_recipient_language_and_restores_caller_on_success_or_error(self):
+        with self.captureOnCommitCallbacks(execute=False):
+            media = self.media()
+        objects = notification_objects(Media.objects.filter(pk=media.pk), EmailNotificationType.STAFF_MEDIA_REVIEW)
+        self.staff.language = 'zh-cn'
+        with override('es'):
+            message = NotificationEmail(EmailNotificationType.STAFF_MEDIA_REVIEW, objects, '/staff/media', self.staff, total=1)
+            self.assertEqual(get_language(), 'es')
+            with patch('common.email_notifications.mail.render_to_string', side_effect=ValueError('template failed')):
+                with self.assertRaises(ValueError):
+                    NotificationEmail(EmailNotificationType.STAFF_MEDIA_REVIEW, objects, '/staff/media', self.staff, total=1)
+            self.assertEqual(get_language(), 'es')
+        with override('en'):
+            parsed = BytesParser(policy=policy.default).parsebytes(message.message().as_bytes())
+            self.assertEqual(parsed['Subject'], '作品待审核')
+            self.assertIn('作品标题: 暂无标题', parsed.get_body(preferencelist=('plain',)).get_content())
+            self.assertIn('作品标题', parsed.get_body(preferencelist=('html',)).get_content())
+
+    def test_spanish_truncation_uses_native_singular_form(self):
+        with self.captureOnCommitCallbacks(execute=False):
+            media = self.media()
+        objects = notification_objects(Media.objects.filter(pk=media.pk), EmailNotificationType.STAFF_MEDIA_REVIEW)
+        self.staff.language = 'es'
+        message = NotificationEmail(EmailNotificationType.STAFF_MEDIA_REVIEW, objects, '/staff/media', self.staff, total=2)
+        self.assertIn('Se muestra el primer 1 elemento.', message.body)
+        self.assertNotIn('Se muestran los primeros', message.body)

@@ -1,0 +1,248 @@
+# Staff notification translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: Open Minesweeper\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-01 13:06+0100\n"
+"PO-Revision-Date: 2026-12-01 00:00+0000\n"
+"Last-Translator: Open Minesweeper contributors\n"
+"Language-Team: es\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: .\email_notifications\mail.py:30
+#, python-format
+msgid "Showing the first %(count)d item. Review the remaining items on the website."
+msgid_plural "Showing the first %(count)d items. Review the remaining items on the website."
+msgstr[0] "Se muestra el primer %(count)d elemento. Revisa los restantes en el sitio web."
+msgstr[1] "Se muestran los primeros %(count)d elementos. Revisa los restantes en el sitio web."
+
+#: .\email_notifications\messages.py:8
+msgid "Media awaiting review"
+msgstr "Obra pendiente de revisión"
+
+#: .\email_notifications\messages.py:9
+msgid "Video frozen"
+msgstr "Vídeo congelado"
+
+#: .\email_notifications\messages.py:10
+msgid "Video awaiting review"
+msgstr "Vídeo pendiente de revisión"
+
+#: .\email_notifications\messages.py:11
+msgid "Account link awaiting review"
+msgstr "Vinculación de cuenta pendiente de revisión"
+
+#: .\email_notifications\messages.py:12
+msgid "New identifier failed automatic review"
+msgstr "Nuevo identificador rechazado en la revisión automática"
+
+#: .\email_notifications\messages.py:14
+msgid "Simplified Chinese"
+msgstr "Chino simplificado"
+
+#: .\email_notifications\messages.py:14
+msgid "English"
+msgstr "Inglés"
+
+#: .\email_notifications\messages.py:14
+msgid "Spanish"
+msgstr "Español"
+
+#: .\email_notifications\messages.py:16
+msgid "Bilibili video"
+msgstr "Vídeo de Bilibili"
+
+#: .\email_notifications\messages.py:16
+msgid "Bilibili article"
+msgstr "Artículo de Bilibili"
+
+#: .\email_notifications\messages.py:17
+msgid "Saolei post"
+msgstr "Publicación de Saolei"
+
+#: .\email_notifications\messages.py:17
+msgid "GitHub repository"
+msgstr "Repositorio de GitHub"
+
+#: .\email_notifications\messages.py:19
+msgid "QQ"
+msgstr "QQ"
+
+#: .\email_notifications\messages.py:19
+msgid "Saolei.wang"
+msgstr "Saolei.wang"
+
+#: .\email_notifications\messages.py:19
+msgid "95 Classic"
+msgstr "95 Classic"
+
+#: .\email_notifications\messages.py:21
+msgid "Beginner"
+msgstr "Principiante"
+
+#: .\email_notifications\messages.py:21
+msgid "Intermediate"
+msgstr "Intermedio"
+
+#: .\email_notifications\messages.py:21
+msgid "Expert"
+msgstr "Experto"
+
+#: .\email_notifications\messages.py:22
+msgid "8×8 / 40 mines"
+msgstr "8×8 / 40 minas"
+
+#: .\email_notifications\messages.py:22
+msgid "16×16 / 100 mines"
+msgstr "16×16 / 100 minas"
+
+#: .\email_notifications\messages.py:23
+msgid "16×30 / 150 mines"
+msgstr "16×30 / 150 minas"
+
+#: .\email_notifications\messages.py:23
+msgid "24×30 / 200 mines"
+msgstr "24×30 / 200 minas"
+
+#: .\email_notifications\messages.py:26
+msgid "Standard"
+msgstr "Estándar"
+
+#: .\email_notifications\messages.py:26
+msgid "UPK"
+msgstr "UPK"
+
+#: .\email_notifications\messages.py:26
+msgid "Win7"
+msgstr "Win7"
+
+#: .\email_notifications\messages.py:26
+msgid "Speed NG"
+msgstr "Sin azar rápido"
+
+#: .\email_notifications\messages.py:26
+msgid "Strict NG"
+msgstr "Sin azar estricto"
+
+#: .\email_notifications\messages.py:27
+msgid "Weak NG"
+msgstr "Sin azar débil"
+
+#: .\email_notifications\messages.py:27
+msgid "Quasi NG"
+msgstr "Sin azar aproximado"
+
+#: .\email_notifications\messages.py:27
+msgid "Strict guessing"
+msgstr "Adivinación estricta"
+
+#: .\email_notifications\messages.py:27
+msgid "Lucky"
+msgstr "Suerte"
+
+#: .\email_notifications\messages.py:27
+msgid "Recursive Chord"
+msgstr "Apertura simultánea recursiva"
+
+#: .\email_notifications\services.py:48
+msgid "Work title"
+msgstr "Título de la obra"
+
+#: .\email_notifications\services.py:48
+msgid "No title yet"
+msgstr "Sin título todavía"
+
+#: .\email_notifications\services.py:49
+msgid "Work type"
+msgstr "Tipo de obra"
+
+#: .\email_notifications\services.py:50
+msgid "Source ID"
+msgstr "ID de origen"
+
+#: .\email_notifications\services.py:51
+msgid "Content language"
+msgstr "Idioma del contenido"
+
+#: .\email_notifications\services.py:51 .\email_notifications\services.py:66
+msgid "Unknown"
+msgstr "Desconocido"
+
+#: .\email_notifications\services.py:52
+msgid "Published at"
+msgstr "Fecha de publicación"
+
+#: .\email_notifications\services.py:53
+msgid "Submitted at"
+msgstr "Fecha de envío"
+
+#: .\email_notifications\services.py:56
+msgid "Platform to link"
+msgstr "Plataforma a vincular"
+
+#: .\email_notifications\services.py:57
+msgid "Target account"
+msgstr "Cuenta de destino"
+
+#: .\email_notifications\services.py:60 .\email_notifications\services.py:68
+msgid "Identifier text"
+msgstr "Texto del identificador"
+
+#: .\email_notifications\services.py:63
+msgid "Level"
+msgstr "Nivel"
+
+#: .\email_notifications\services.py:64
+msgid "Mode"
+msgstr "Modo"
+
+#: .\email_notifications\services.py:65
+msgid "Time"
+msgstr "Tiempo"
+
+#: .\email_notifications\services.py:66
+msgid "3BV"
+msgstr "3BV"
+
+#: .\email_notifications\services.py:67
+msgid "Replay software"
+msgstr "Software de la grabación"
+
+#: .\email_notifications\services.py:69
+msgid "Uploaded at"
+msgstr "Fecha de subida"
+
+#: .\email_notifications\services.py:71
+msgid "Freeze reason"
+msgstr "Motivo de congelación"
+
+#: .\email_notifications\services.py:72
+msgid "View replay"
+msgstr "Ver grabación"
+
+#: .\email_notifications\services.py:74
+msgid "User"
+msgstr "Usuario"
+
+#: .\email_notifications\services.py:81
+msgid "Public name"
+msgstr "Nombre público"
+
+#: .\templates\common\email_notification.html:5
+#: .\templates\common\email_notification.txt:2
+msgid "Pending objects"
+msgstr "Objetos pendientes"
+
+#: .\templates\common\email_notification.html:18
+#: .\templates\common\email_notification.txt:9
+msgid "Review pending items"
+msgstr "Revisar elementos pendientes"
+
+#: .\templates\common\email_notification.html:19
+#: .\templates\common\email_notification.txt:10
+msgid "Email notification settings"
+msgstr "Configuración de notificaciones por correo"

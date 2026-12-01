@@ -1,4 +1,6 @@
 #!/bin/bash
+# Compile gettext catalogs before starting the website and background workers.
+(cd common && python3 ../manage.py compilemessages) || exit 1
 rm -rf /root/saolei/static
 # 搜集静态文件到/root/saolei/static，按照setting的配置，只有dist
 echo "开始搜集静态文件，大约20秒..."

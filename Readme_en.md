@@ -29,6 +29,20 @@ This project can be developed on Windows and deployed on Linux. Install Python, 
 
 Backend:
 
+Email localization uses Django's native i18n and requires the complete GNU gettext tools in development and production. See [catalog maintenance](vitepress_doc/zh/guide/development/management-commands.md#邮件翻译目录) for installation and compilation.
+
+1. Configure GNU gettext on Windows:
+
+   On the [Windows download page recommended by Django](https://mlocati.github.io/articles/gettext-iconv-windows.html), select **64-bit, Static, ZIP**. Extract it to a location such as `C:\Tools\gettext`, with the tools under `C:\Tools\gettext\bin`.
+
+   Add that `bin` directory to your user `Path` environment variable and reopen the terminal. Alternatively, configure only the current PowerShell session and verify the tools:
+
+   ```powershell
+   $env:Path = 'C:\Tools\gettext\bin;' + $env:Path
+   Get-Command xgettext, msgmerge, msguniq, msgattrib, msgfmt
+   xgettext --version
+   ```
+
 1. Enter the backend directory and create a virtual environment; if `.venv` already exists, there is no need to recreate it:
 
    ```powershell
@@ -61,6 +75,14 @@ Backend:
    .\.venv\Scripts\python.exe manage.py makemigrations
    .\.venv\Scripts\python.exe manage.py migrate userprofile
    .\.venv\Scripts\python.exe manage.py migrate
+   ```
+
+1. Compile the email translation catalogs. From the current backend directory, enter `common`, compile, and return:
+
+   ```powershell
+   Push-Location common
+   ..\.venv\Scripts\python.exe ..\manage.py compilemessages
+   Pop-Location
    ```
 
 1. Start the development backend:

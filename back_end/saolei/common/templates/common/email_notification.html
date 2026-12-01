@@ -1,10 +1,21 @@
-<!doctype html>
+{% load i18n %}<!doctype html>
 <html lang="{{ language }}">
-<body>
+<body style="font-family: sans-serif; line-height: 1.5;">
     <h1>{{ title }}</h1>
-    <p>{{ objects_label }}: {{ count }}</p>
-    <p>{% for object_id in object_ids %}#{{ object_id }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
-    <p><a href="{{ review_url }}">{{ review_label }}</a></p>
-    <p><a href="{{ settings_url }}">{{ settings_label }}</a></p>
+    <p>{% translate "Pending objects" %}: {{ count }}</p>
+    {% for item in items %}
+    <h2>#{{ item.id }}</h2>
+    <table style="border-collapse: collapse;">
+        {% for field in item.fields %}
+        <tr>
+            <th scope="row" style="text-align: left; vertical-align: top; padding: 4px 12px 4px 0;">{{ field.label }}</th>
+            <td style="white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 0;">{% if field.url %}<a href="{{ field.url }}">{{ field.value }}</a>{% else %}{{ field.value }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endfor %}
+    {% if more %}<p>{{ more }}</p>{% endif %}
+    <p><a href="{{ review_url }}">{% translate "Review pending items" %}</a></p>
+    <p><a href="{{ settings_url }}">{% translate "Email notification settings" %}</a></p>
 </body>
 </html>
