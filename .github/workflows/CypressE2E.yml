@@ -57,6 +57,8 @@ jobs:
 
       - name: Install backend dependencies
         run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext
           cd back_end/saolei
           python -m pip download --no-deps --dest wheels -r requirements-wheels.txt
           pip install --find-links wheels -r requirements.txt
@@ -67,6 +69,7 @@ jobs:
       - name: Set up backend
         run: |
           cd back_end/saolei
+          (cd common && python ../manage.py compilemessages)
           python manage.py makemigrations
           python manage.py migrate
           E2E_TEST=True python manage.py runserver 127.0.0.1:8000 --noreload > backend.log 2>&1 &

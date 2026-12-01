@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{{ title }}
+{% translate "Pending objects" %}: {{ count }}
+{% for item in items %}
+#{{ item.id }}
+{% for field in item.fields %}{{ field.label }}: {{ field.value }}{% if field.url %} ({{ field.url }}){% endif %}
+{% endfor %}{% endfor %}{% if more %}
+{{ more }}
+{% endif %}
+{% translate "Review pending items" %}: {{ review_url }}
+{% translate "Email notification settings" %}: {{ settings_url }}
+{% endautoescape %}
