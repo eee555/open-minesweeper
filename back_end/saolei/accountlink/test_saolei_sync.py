@@ -248,6 +248,75 @@ class SaoleiStageTests(TestCase):
             for index in range(1, count + 1)
         ])
 
+    def test_command_skips_opted_out_accounts_in_every_scope_and_phase(self):
+        from io import StringIO
+
+        self.sources(1, import_rejected=True)
+        AccountSaolei.objects.filter(pk=self.account.pk).update(auto_sync=False)
+        for scope in [{'all_linked': True}, {'account_id': [101]}]:
+            for phase in ['all', 'metadata', 'videos']:
+                with self.subTest(scope=scope, phase=phase), patch('accountlink.management.commands.sync_saolei_api.saolei_client') as client:
+                    stdout = StringIO()
+                    call_command('sync_saolei_api', **scope, phase=phase, full=phase != 'videos', stdout=stdout, stderr=StringIO())
+                    client.assert_not_called()
+                    self.assertIn('已关闭自动同步', stdout.getvalue())
+        self.account.refresh_from_db()
+        self.assertFalse(self.account.auto_sync)
+        self.assertEqual(self.account.video_sync_cursor, 0)
+        self.assertFalse(VideoModel.objects.exists())
+        self.assertIsNone(self.account.videos.get().import_video_id)
+        self.assertTrue(self.account.videos.get().import_rejected)
+
+    @override_settings(STORAGES={'default': {'BACKEND': 'django.core.files.storage.InMemoryStorage'}})
+    def test_command_can_explicitly_ignore_auto_sync_in_both_scopes(self):
+        from io import StringIO
+
+        AccountSaolei.objects.filter(pk=self.account.pk).update(auto_sync=False)
+        for scope in [{'all_linked': True}, {'account_id': [101]}]:
+            with self.subTest(scope=scope):
+                self.account.videos.all().delete()
+                self.sources(1)
+                self.remote.reset_mock()
+                with patch('accountlink.management.commands.sync_saolei_api.saolei_client', return_value=nullcontext(self.remote)):
+                    call_command('sync_saolei_api', '--ignore-auto-sync', **scope, phase='videos', stdout=StringIO(), stderr=StringIO())
+                self.remote.download_videos.assert_called_once_with([1])
+                self.assertIsNotNone(self.account.videos.get().import_video_id)
+                self.account.refresh_from_db()
+                self.assertFalse(self.account.auto_sync)
+
+    def test_command_rechecks_opt_out_before_account_metadata(self):
+        from io import StringIO
+
+        def disable_before_metadata():
+            AccountSaolei.objects.filter(pk=self.account.pk).update(auto_sync=False)
+            return SimpleNamespace(max_video_id=101)
+
+        self.remote.stats.side_effect = disable_before_metadata
+        with patch('accountlink.management.commands.sync_saolei_api.saolei_client', return_value=nullcontext(self.remote)):
+            call_command('sync_saolei_api', all_linked=True, stdout=StringIO(), stderr=StringIO())
+        self.remote.user_info.assert_not_called()
+        self.remote.video_list.assert_not_called()
+        self.remote.video_info.assert_not_called()
+        self.remote.download_videos.assert_not_called()
+
+    @override_settings(STORAGES={'default': {'BACKEND': 'django.core.files.storage.InMemoryStorage'}})
+    def test_command_stops_later_downloads_after_opt_out(self):
+        from io import StringIO
+
+        self.sources(2)
+
+        def disable_during_download(ids):
+            AccountSaolei.objects.filter(pk=self.account.pk).update(auto_sync=False)
+            return [VideoFile(FIXTURE.read_bytes(), FIXTURE.name)]
+
+        self.remote.download_videos.side_effect = disable_during_download
+        with patch('accountlink.management.commands.sync_saolei_api.saolei_client', return_value=nullcontext(self.remote)):
+            call_command('sync_saolei_api', all_linked=True, phase='videos', stdout=StringIO(), stderr=StringIO())
+        self.remote.download_videos.assert_called_once_with([1])
+        self.assertIsNotNone(SaoleiApiVideo.objects.get(remote_id=1).import_video_id)
+        self.assertIsNone(SaoleiApiVideo.objects.get(remote_id=2).import_video_id)
+        self.assertFalse(SaoleiApiVideo.objects.filter(import_rejected=True).exists())
+
     def test_metadata_phase_batches_101_details_without_downloading_files(self):
         from io import StringIO
 
