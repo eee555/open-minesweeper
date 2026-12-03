@@ -23,11 +23,11 @@
         <GitHubUser username="putianyi889" />
         <GitHubUser username="eee555" />
         <GitHubUser username="Threeeee" />
+        <GitHubUser username="LockhartANR" />
+        <GitHubUser username="Corday-nkusky" />
         <GitHubUser username="ljzloser" />
         <GitHubUser username="hwatson381" />
-        <GitHubUser username="LockhartANR" />
         <GitHubUser username="hgraceb" />
-        <GitHubUser username="Corday-nkusky" />
         <GitHubUser username="xiean-cn" />
         <GitHubUser username="shenjia" />
         <GitHubUser username="trixyz28" />
