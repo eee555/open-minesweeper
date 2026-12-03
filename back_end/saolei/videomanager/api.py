@@ -323,7 +323,7 @@ def delete_video_admin(request: HttpRequest, data: VideoDeleteIn):
     Delete one video using a JSON object, e.g. {"id": 123}. The ID must be a positive integer.
     A missing video returns deleted=false, allowing a caller to reconcile a previous uncertain response.
     Database deletion is atomic. Clients may send multiple requests sequentially and stop on any error.
-    Existing deletion signals clean up expansions, files and rankings. The newest queue retains its snapshots.
+    Existing deletion signals clean up expansions, files and rankings, and publish the changed video ID.
 
     Warning: tournament videos become unavailable, but saved tournament results are not recalculated.
     Later explicit recalculation follows each tournament type and score source. Affected tournament IDs
