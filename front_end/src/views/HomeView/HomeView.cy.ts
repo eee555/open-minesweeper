@@ -1,7 +1,6 @@
 import $axios from '@/http';
 import i18n from '@/i18n';
 import { serviceConfig } from '@/services/store';
-import { videoInfoDownloads } from '@/services/videoInfoService';
 import { local } from '@/store';
 import { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { hashRouter, installHashHistoryCleanup } from '@cy/support/hashHistory';
@@ -243,8 +242,6 @@ describe('HomeView components', () => {
     });
 
     it('refreshes incrementally, replaces repeated IDs and removes deleted videos', () => {
-        cy.clock().invoke('restore');
-        cy.clock(fixedNow, ['Date', 'setTimeout', 'clearTimeout']);
         let refreshCount = 0;
         const fixtures = [
             { id: 101, ...JSON.parse(latestUpdatesResponse[101]) as Record<string, unknown> },
@@ -266,21 +263,14 @@ describe('HomeView components', () => {
         }).as('videoUpdates');
         mountHomeView();
         cy.wait('@newestQueue');
-        cy.wrap(null).should(() => {
-            expect(videoInfoDownloads.value).not.to.be.empty;
-        });
-        cy.tick(5000);
+        cy.wait('@parsedVideoInfo');
         cy.get('#pane-newest table').extractTableData().should((table) => {
             expect(table.slice(1)).to.have.length(2);
         });
 
-        cy.tick(5000);
-        cy.get('#tab-newest button').click();
+        cy.get('#tab-newest button', { timeout: 6000 }).should('be.enabled').click();
         cy.wait('@videoUpdates').its('request.query').should('deep.equal', { since: String(fixedNow) });
-        cy.wrap(null).should(() => {
-            expect(videoInfoDownloads.value).not.to.be.empty;
-        });
-        cy.tick(5000);
+        cy.wait('@parsedVideoInfo');
         cy.get('#pane-newest table').extractTableData().should((table) => {
             const rows = table.slice(1);
             expect(rows).to.have.length(3);
@@ -290,13 +280,9 @@ describe('HomeView components', () => {
         });
         cy.get('#pane-newest a[href="#/player/11"]').should('have.length', 1);
 
-        cy.tick(5000);
-        cy.get('#tab-newest button').click();
+        cy.get('#tab-newest button', { timeout: 6000 }).should('be.enabled').click();
         cy.wait('@videoUpdates').its('request.query').should('deep.equal', { since: String(fixedNow + 1000) });
-        cy.wrap(null).should(() => {
-            expect(videoInfoDownloads.value).not.to.be.empty;
-        });
-        cy.tick(5000);
+        cy.wait('@parsedVideoInfo');
         cy.get('#pane-newest table').extractTableData().should((table) => {
             const rows = table.slice(1);
             expect(rows).to.have.length(2);
@@ -305,13 +291,9 @@ describe('HomeView components', () => {
         });
         cy.get('#pane-newest a[href="#/player/13"]').should('have.length', 1);
 
-        cy.tick(5000);
-        cy.get('#tab-newest button').click();
+        cy.get('#tab-newest button', { timeout: 6000 }).should('be.enabled').click();
         cy.wait('@videoUpdates').its('request.query').should('deep.equal', { since: String(fixedNow + 2000) });
-        cy.wrap(null).should(() => {
-            expect(videoInfoDownloads.value).not.to.be.empty;
-        });
-        cy.tick(5000);
+        cy.wait('@parsedVideoInfo');
         cy.get('#pane-newest table').extractTableData().should((table) => {
             expect(table.slice(1)).to.have.length(2);
         });
