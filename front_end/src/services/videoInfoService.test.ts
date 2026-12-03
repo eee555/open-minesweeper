@@ -121,6 +121,42 @@ describe('parsed video cache', () => {
         expect(get.mock.calls).toHaveLength(2);
     });
 
+    it('invalidates cached changed IDs and rebuilds only the rows still available', async () => {
+        await fetchVideoInfos([publicRow(1), publicRow(2)]);
+        const db = await getDatabase();
+        await db.put(VIDEO_INFO_STORE_NAME, { id: 2, scope: 'user:7', data: parsed(2) });
+        get.mockResolvedValueOnce({ data: [{ ...parsed(1), timems: 2000, ongoing_tournament: false }] });
+        const refreshed = await fetchVideoInfos([publicRow(1), publicRow(2)], undefined, { refresh: true, skipMissing: true });
+        expect(refreshed).toMatchObject([{ id: 1, timems: 2000 }]);
+        expect(await db.get(VIDEO_INFO_STORE_NAME, ['public', 1])).toMatchObject({ data: { timems: 2000 } });
+        expect(await db.get(VIDEO_INFO_STORE_NAME, ['public', 2])).toBeUndefined();
+        expect(await db.get(VIDEO_INFO_STORE_NAME, ['user:7', 2])).toBeUndefined();
+        expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not treat a failed refresh request as missing rows', async () => {
+        await fetchVideoInfos([publicRow(1)]);
+        get.mockRejectedValueOnce(new Error('network'));
+        await expect(fetchVideoInfos([publicRow(1)], undefined, { refresh: true, skipMissing: true })).rejects.toThrow('network');
+        expect(await fetchVideoInfos([publicRow(1)], undefined, { refresh: true, skipMissing: true })).toMatchObject([{ id: 1 }]);
+    });
+
+    it('does not reuse a lookup that was already in flight before invalidation', async () => {
+        const response = Promise.withResolvers<{ data: (ParsedVideoInfo & { ongoing_tournament: boolean })[] }>();
+        get.mockImplementationOnce(() => response.promise);
+        const original = fetchVideoInfo(1);
+        await vi.waitFor(() => {
+            expect(get).toHaveBeenCalledOnce();
+        });
+        const refreshed = fetchVideoInfos([publicRow(1)], undefined, { refresh: true, skipMissing: true });
+        get.mockResolvedValueOnce({ data: [] });
+        response.resolve({ data: [{ ...parsed(1), ongoing_tournament: false }] });
+        expect(await original).toMatchObject({ id: 1 });
+        expect(await refreshed).toEqual([]);
+        expect(get).toHaveBeenCalledTimes(2);
+        expect(await (await getDatabase()).get(VIDEO_INFO_STORE_NAME, ['public', 1])).toBeUndefined();
+    });
+
     it('classifies ID-only private results before caching and only reads the current user scope', async () => {
         get.mockResolvedValue({ data: [{ ...parsed(3), ongoing_tournament: true }] });
         await fetchVideoInfo(3);

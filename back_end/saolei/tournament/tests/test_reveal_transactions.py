@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -21,7 +21,10 @@ class TournamentRevealTransactionTests(TransactionTestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.enterContext(override_settings(TOP_RANKING_LOCK_PATH=Path(directory.name) / 'top.sqlite3'))
-        self.queue_redis = self.enterContext(patch('videomanager.cache.cache'))
+        self.updates_redis = self.enterContext(patch('videomanager.cache.cache'))
+        self.updates_pipe = self.updates_redis.pipeline.return_value.__enter__.return_value
+        self.updates_pipe.zrevrange.return_value = []
+        self.updates_redis.transaction.side_effect = lambda publish, *keys: publish(self.updates_pipe)
         self.pluck_redis = self.enterContext(patch('customranking.cache.PLuckRankingCache.pipeline')).return_value.__enter__.return_value
         self.enterContext(patch('customranking.services.read_records', side_effect=dict.fromkeys))
         self.speed_refresh = self.enterContext(patch('speedranking.services._update_videos'))
@@ -53,15 +56,18 @@ class TournamentRevealTransactionTests(TransactionTestCase):
         self.video.refresh_from_db()
         self.assertFalse(self.video.ongoing_tournament)
 
-    def assert_queue_contains(self, *video_ids):
-        self.queue_redis.hset.assert_called_once()
-        self.assertEqual(set(self.queue_redis.hset.call_args.kwargs['mapping']), set(video_ids))
+    def assert_updates_contain(self, *video_ids):
+        self.updates_redis.transaction.assert_called_once()
+        self.updates_pipe.zadd.assert_called_once()
+        self.updates_pipe.hset.assert_called_once()
+        self.assertEqual({int(video_id) for video_id in self.updates_pipe.zadd.call_args.args[1]}, set(video_ids))
+        self.assertEqual({int(video_id) for video_id in self.updates_pipe.hset.call_args.kwargs['mapping']}, set(video_ids))
 
     def test_outer_rollback_does_not_publish_cache_or_enqueue_medals(self):
         with self.assertRaisesMessage(RuntimeError, 'rollback reveal'):
             with transaction.atomic():
                 self.assertEqual(reveal_videos_for_tournament(self.tournament), 1)
-                self.queue_redis.hset.assert_not_called()
+                self.updates_redis.transaction.assert_not_called()
                 self.pluck_redis.zadd.assert_not_called()
                 self.pluck_redis.hset.assert_not_called()
                 self.assertEqual(self.ready_medal_players(), [])
@@ -69,7 +75,7 @@ class TournamentRevealTransactionTests(TransactionTestCase):
         self.video.refresh_from_db()
         self.assertTrue(self.video.ongoing_tournament)
         self.assertEqual(self.ready_medal_players(), [])
-        self.queue_redis.hset.assert_not_called()
+        self.updates_redis.transaction.assert_not_called()
         self.pluck_redis.zadd.assert_not_called()
         self.pluck_redis.hset.assert_not_called()
         self.speed_refresh.assert_not_called()
@@ -81,17 +87,17 @@ class TournamentRevealTransactionTests(TransactionTestCase):
         def check_committed(*args, **kwargs):
             queue_transaction_states.append(connection.in_atomic_block)
 
-        self.queue_redis.hset.side_effect = check_committed
+        self.updates_pipe.hset.side_effect = check_committed
         with transaction.atomic():
             self.assertEqual(reveal_videos_for_tournament(self.tournament), 1)
-            self.queue_redis.hset.assert_not_called()
+            self.updates_redis.transaction.assert_not_called()
             self.pluck_redis.hset.assert_not_called()
             self.speed_refresh.assert_not_called()
             self.eff_refresh.assert_not_called()
             self.assertEqual(self.ready_medal_players(), [])
         self.assert_public()
         self.assertEqual(queue_transaction_states, [False])
-        self.assert_queue_contains(self.video.pk)
+        self.assert_updates_contain(self.video.pk)
         self.pluck_redis.zadd.assert_called_once()
         self.pluck_redis.hset.assert_called_once()
         self.speed_refresh.assert_called_once()
@@ -104,18 +110,18 @@ class TournamentRevealTransactionTests(TransactionTestCase):
             self.assertEqual(reveal_videos_for_tournament(self.tournament), 1)
         self.assertIn('custom ranking cache unavailable', '\n'.join(logs.output))
         self.assert_public()
-        self.assert_queue_contains(self.video.pk)
+        self.assert_updates_contain(self.video.pk)
         self.pluck_redis.zadd.assert_called_once()
         self.pluck_redis.hset.assert_called_once()
         self.speed_refresh.assert_called_once()
         self.eff_refresh.assert_called_once()
         self.assertEqual(self.ready_medal_players(), [self.user.pk])
 
-    def test_queue_cache_timeout_does_not_skip_rankings_or_medals(self):
-        self.queue_redis.hset.side_effect = RedisTimeoutError('newest queue unavailable')
-        with self.assertLogs('django.db.backends.base', level='ERROR') as logs:
+    def test_update_cache_timeout_does_not_skip_rankings_or_medals(self):
+        self.updates_redis.transaction.side_effect = RedisTimeoutError('video updates unavailable')
+        with self.assertLogs('videomanager', level='ERROR') as logs:
             self.assertEqual(reveal_videos_for_tournament(self.tournament), 1)
-        self.assertIn('newest queue unavailable', '\n'.join(logs.output))
+        self.assertIn('video updates unavailable', '\n'.join(logs.output))
         self.assert_public()
         self.pluck_redis.hset.assert_called_once()
         self.speed_refresh.assert_called_once()
@@ -128,7 +134,7 @@ class TournamentRevealTransactionTests(TransactionTestCase):
             self.assertEqual(reveal_videos_for_tournament(self.tournament), 1)
         self.assertIn('speed ranking cache unavailable', '\n'.join(logs.output))
         self.assert_public()
-        self.assert_queue_contains(self.video.pk)
+        self.assert_updates_contain(self.video.pk)
         self.pluck_redis.hset.assert_called_once()
         self.eff_refresh.assert_called_once()
         self.assertEqual(self.ready_medal_players(), [self.user.pk])
@@ -148,7 +154,7 @@ class TournamentRevealTransactionTests(TransactionTestCase):
         self.assert_public()
         other_video.refresh_from_db()
         self.assertFalse(other_video.ongoing_tournament)
-        self.assert_queue_contains(self.video.pk, other_video.pk)
+        self.assert_updates_contain(self.video.pk, other_video.pk)
         self.pluck_redis.hset.assert_called_once()
         self.assertEqual(set(self.pluck_redis.hset.call_args.kwargs['mapping']), {str(self.user.pk), str(other.pk)})
         self.speed_refresh.assert_called_once()

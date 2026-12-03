@@ -12,11 +12,11 @@ Este documento explica cómo obtener datos estructurados de repeticiones públic
 Ambas estrategias se aplican según el contexto: para crear el primer conjunto de datos local o para sincronizar posteriormente:
 
 - **Extracción completa**: usar `infobulk` para obtener resúmenes, y obtener métricas detalladas según necesidad mediante `detailbulk`.
-- **Extracción incremental**: usar `abstractbulk` para actualizar la información del sitio web, y completar los campos de análisis faltantes mediante `staticdetailbatch`.
+- **Extracción incremental (recomendada)**: usar `updates` para obtener los cambios desde un cursor y actualizar los campos de análisis de esas repeticiones mediante `staticdetailbatch`.
 
 ### Acuerdos sobre interfaces y solicitudes
 
-Todos los siguientes interfaces devuelven un array JSON, sin barra final en la ruta.
+Las interfaces devuelven JSON y sus rutas no llevan barra final. `updates` y `updates/latest` devuelven un objeto `{next_since, items}`; las demás interfaces de datos de la tabla devuelven arrays.
 
 Los navegadores pueden acceder a estas interfaces públicas mediante solicitudes GET anónimas desde cualquier origen, sin incluir credenciales de dominio cruzado. El CORS en producción está gestionado por Nginx mediante una lista blanca de APIs públicas existente, permitiendo solo solicitudes GET de dominio cruzado; las solicitudes preflight siguen usando OPTIONS; otros APIs no se abren así.
 
@@ -26,10 +26,12 @@ Los navegadores pueden acceder a estas interfaces públicas mediante solicitudes
 | `GET /api/video/detailbulk` | `first`、`count` | 500 IDs consecutivos | Datos más detallados del video, incluyendo clics, estadísticas de partida y tamaño de archivo, etc. | 252 KiB / 40 KiB | Una vez por segundo por IP |
 | `GET /api/video/abstractbulk` | `first`、`count` | 10000 IDs consecutivos | `id`、`player`、`upload_time`、`state` | 825 KiB / 86 KiB | Una vez por 2 segundos por IP |
 | `GET /api/video/staticdetailbatch` | `ids`, números enteros positivos separados por comas | 100 IDs | Campos estables extraídos del archivo de video, incluyendo software, dificultad, tiempo, clics, estadísticas de partida y identificadores internos, etc. | 48 KiB / 7.2 KiB | Cinco veces por segundo por IP |
+| `GET /api/video/updates` (recomendada para incrementos) | `since`, marca de tiempo Unix en milisegundos | Todos los cambios conservados, sin paginación ni truncamiento | `{next_since, items}`; cada elemento incluye `id` y los metadatos disponibles `player`, `upload_time`, `state` y `ongoing_tournament`; si se eliminó la repetición o faltan sus metadatos, solo incluye `id` | Depende del número de cambios | Una vez cada 2 segundos por IP |
+| `GET /api/video/updates/latest` | Ninguno | Las 1000 modificaciones más recientes, incluidas las eliminaciones | La misma estructura, en orden de modificación descendente; permite obtener el cursor inicial | Depende del número de elementos | Cinco veces por segundo por IP |
 
 Tamaño de respuesta calculado a partir de un snapshot de datos locales públicos, campos actuales y nivel de compresión gzip de Django (nivel 6), asumiendo que se devuelven todos los registros completos, sin incluir encabezados HTTP; `1 KiB = 1024` bytes. El cliente debe enviar `Accept-Encoding: gzip`, y la distribución de datos afecta la tasa real de compresión.
 
-El límite de velocidad se determina según el acceso secuencial, con un ancho de banda promedio de aproximadamente **0.5 Mb/s** comprimido (62.5 KB/s, o alrededor de 61 KiB/s) por IP. Cada interfaz establece su propia frecuencia de solicitud: según muestras completas en la tabla, el ancho de banda para llamar continuamente a `abstractbulk`, `infobulk`, `detailbulk` y `staticdetailbatch` es aproximadamente de 0.35, 0.51, 0.33 y 0.29 Mb/s respectivamente, donde `infobulk` se toma por segundo completo, ligeramente por encima del objetivo. El servidor mantiene el límite basado en el número de solicitudes y ventana de tiempo, y el ancho de banda real varía según el tamaño de respuesta.
+Los límites de las interfaces por intervalos y de campos de análisis se calcularon para un acceso secuencial de aproximadamente **0.5 Mb/s** de gzip por IP: 62.5 KB/s, o unos 61 KiB/s. Según las muestras de lotes completos de la tabla, llamar continuamente a `abstractbulk`, `infobulk`, `detailbulk` y `staticdetailbatch` consume aproximadamente 0.35, 0.51, 0.33 y 0.29 Mb/s, respectivamente. El tamaño de `updates` depende del número de cambios conservados. Cada interfaz aplica la frecuencia de solicitudes indicada en la tabla; el ancho de banda real varía según la respuesta.
 
 El rango de IDs de los tres primeros servicios es `[first, first + count)`:
 
@@ -39,19 +41,22 @@ El rango de IDs de los tres primeros servicios es `[first, first + count)`:
 
 La tarea de extracción debe tener previamente definidos los IDs de inicio y fin para esta ronda, y la última carga debe reducirse en `count` para evitar salir del rango de tareas. Estos interfaces no devuelven el total de la página, el ID máximo ni el cursor de actualización. Un array vacío solo indica que en este rango actualmente no hay grabaciones públicas disponibles; no debe considerarse como indicio de finalización de la escaneo.
 
-Se recomienda realizar peticiones secuenciales: `abstractbulk` debe esperar al menos 2 segundos tras cada respuesta, `infobulk` y `detailbulk` al menos 1 segundo; `staticdetailbatch` puede programarse con intervalos de 0.25 segundos. En caso de recibir un código 429 o fallo de petición, se realizarán intentos limitados y se conservará el progreso actual del rango, sin considerar el fallo como resultado nulo. La unidad de `timems` es milisegundos; los indicadores vacíos (`null`) deben conservarse como valores desconocidos y no convertirse en 0.
+Se recomienda realizar peticiones secuenciales: esperar al menos 2 segundos tras cada respuesta de `updates` o `abstractbulk`, y al menos 1 segundo para `infobulk` y `detailbulk`; `staticdetailbatch` puede programarse con intervalos de 0.25 segundos. Ante un 429, un 503 o una petición fallida, reintentar un número limitado de veces conservando el intervalo o cursor actual, sin tratar el fallo como una respuesta vacía. La unidad de `timems` es milisegundos; los valores `null` deben conservarse como desconocidos y no convertirse en 0.
 
 ### Extracción completa: infobulk y detailbulk
 
 Al crear un conjunto de datos local por primera vez o al necesitar reconstruir completamente los datos, se deben leer por rangos de IDs consecutivos:
 
-1. Dividir en intervalos de hasta 2000 IDs, obtener mediante `infobulk` los índices y resúmenes de las grabaciones y guardarlos por `id`.
-2. Si se necesitan datos detallados como clics o estadísticas de situación, dividir en intervalos de hasta 500 IDs y completar los registros locales mediante `detailbulk`.
-3. Registrar el progreso solo tras un éxito en cada lote; en caso de error, continuar desde el intervalo no completado.
+1. Antes de empezar, pedir `/api/video/updates/latest` y guardar su `next_since` como punto de partida para la sincronización posterior. Sus 1000 elementos no sustituyen la extracción completa.
+2. Dividir en intervalos de hasta 2000 IDs, obtener mediante `infobulk` los índices y resúmenes de las grabaciones y guardarlos por `id`.
+3. Si se necesitan datos detallados como clics o estadísticas de situación, dividir en intervalos de hasta 500 IDs y completar los registros locales mediante `detailbulk`.
+4. Registrar el progreso solo después de guardar correctamente cada lote; al terminar, iniciar la sincronización incremental desde el cursor guardado en el primer paso.
 
 Ejemplo de petición:
 
 ```http
+GET /api/video/updates/latest
+
 GET /api/video/infobulk?first=1&count=2000
 GET /api/video/infobulk?first=2001&count=2000
 
@@ -63,31 +68,48 @@ Si el conjunto de datos objetivo siempre requiere indicadores detallados, se pue
 
 Al descargar una instantánea de datos públicos para el entorno de prueba local, se puede utilizar el `dangerzone.download_public_data` existente. Los puntos de entrada y el modo de retransmisión interrumpida se describen en [Instantánea de datos públicos local ](./management-commands.md#本地公开数据快照).
 
-### Extracción incremental: abstractbulk y staticdetailbatch
+### Extracción incremental: updates y staticdetailbatch
 
-Una vez exista un conjunto de datos local, se deben dividir los datos en dos partes: la información del sitio, que cambia con la aprobación, el enlace de identificación y otros procesos de negocio, y los campos de análisis, que normalmente son estables y no requieren descarga repetida en cada ronda.
+Una vez exista un conjunto de datos local, se recomienda usar `/api/video/updates?since=...` para obtener los cambios sin recorrer todos los IDs históricos en cada ronda. `since` es el último cursor del servidor procesado correctamente, expresado en milisegundos Unix; no se calcula con el reloj del cliente.
 
-1. Pedir mediante `abstractbulk` con un rango de hasta 10000 IDs, y actualizar localmente los campos `player`, `upload_time` y `state` por `id`.
-2. Seleccionar entre los IDs devueltos en esta respuesta aquellos que no están registrados localmente o que faltan campos de análisis objetivo. Solo el resumen no indica que todos los campos de análisis estén completos.
-3. Eliminar duplicados de los IDs pendientes de completar, y procesarlos en lotes de hasta 100, obteniendo mediante `/api/video/staticdetailbatch?ids=...` los campos de análisis y combinándolos localmente por `id`.
-4. Para las grabaciones ya completamente analizadas, solo se actualizarán los datos de metadatos, sin realizar nuevas peticiones para campos de análisis.
+1. Pedir `updates` y leer `next_since` e `items`. Los elementos están ordenados por modificación ascendente, con un solo cambio final por ID en cada respuesta; no incluyen un campo `updated_at` individual.
+2. Primero eliminar los registros locales y la caché de análisis de todos los IDs modificados; después reconstruir las repeticiones cuyos metadatos y detalles sigan disponibles. Los elementos que solo contienen `id` también deben invalidar los datos locales anteriores.
+3. Obtener datos de análisis nuevos mediante `staticdetailbatch`, en lotes de hasta 100 IDs modificados únicos, y combinarlos con `player`, `upload_time`, `state` y los demás metadatos disponibles. Las repeticiones eliminadas no aparecen en la respuesta de detalles y se omiten al reconstruir. Un nuevo análisis o un cambio de identificadores también publica cambios: no basta con completar IDs nuevos o campos faltantes ni con reutilizar la caché anterior.
+4. Guardar `next_since` como cursor para la siguiente petición solo después de procesar y guardar todo el lote. Si falla, conservar el cursor anterior y sobrescribir por ID al reintentar.
 
 Ejemplo de petición:
 
 ```http
-GET /api/video/abstractbulk?first=1&count=10000
-GET /api/video/abstractbulk?first=10001&count=10000
+GET /api/video/updates?since=1735689600000
 
-GET /api/video/staticdetailbatch?ids=42,105,8301
+GET /api/video/staticdetailbatch?ids=42,105
 ```
 
-La respuesta de análisis en lote no garantiza el orden de las peticiones originales; es necesario usar el `id` para correlacionar. Los IDs ausentes o sin acceso no se devuelven; el estado público puede cambiar entre dos peticiones, por lo que las grabaciones sin datos de análisis se mantienen para reintentar posteriormente y no se marcan como completadas.
+Ejemplo de respuesta incremental:
 
-**La sincronización incremental aún requiere escanear rangos históricos de IDs.** Solo comenzar desde el ID máximo local, lo que impide detectar cambios de aprobación o de pertenencia en grabaciones antiguas, y también omite las competencias que antes no estaban públicas pero ahora sí lo están. `abstractbulk` no tiene un parámetro de filtrado para devolver solo cambios, por lo tanto, esta actualización incremental solo complementa los datos de análisis faltantes, no solo consulta IDs nuevos.
+```json
+{
+  "next_since": 1735689601000,
+  "items": [
+    { "id": 42, "player": 7, "upload_time": "2025-01-01T00:00:00Z", "state": "c", "ongoing_tournament": false },
+    { "id": 105 }
+  ]
+}
+```
 
-Para mantener el conjunto actual de grabaciones públicas, usar los IDs devueltos por `abstractbulk` en el rango exitoso de esta escaneo como referencia, y marcar como no visibles localmente aquellos que ya no aparezcan en este rango. El interfaz no puede distinguir si una grabación ha sido eliminada o simplemente no está pública; los rangos fallidos no permiten eliminar los registros.
+La siguiente petición usa `since=1735689601000`. **El límite `since` es inclusivo: un mismo ID puede aparecer en varias peticiones. Hay que eliminar primero los registros anteriores y reconstruirlos por ID, sin añadir duplicados.** Aunque `items` sea `[]`, se debe continuar con el `next_since` devuelto por el servidor. Que un ID no aparezca en una respuesta incremental no significa que se haya eliminado.
 
-Al modificar la definición o el cálculo de los campos de análisis, se debe reconstruir localmente el conjunto de datos afectado según la nueva definición, y no se puede actualizar solo los nuevos IDs para los resultados de análisis históricos.
+Las respuestas de `staticdetailbatch` se relacionan por `id`, no por posición. Los IDs inexistentes o sin acceso se omiten; su visibilidad puede cambiar entre peticiones, por lo que pueden marcarse como no disponibles. Una petición fallida no demuestra que falte un ID y no debe marcarse como completada.
+
+#### Ventana de retención y comprobación completa
+
+`updates` conserva los cambios de las últimas 24 horas y, como mínimo, las 1000 modificaciones más recientes, incluidas las eliminaciones. Puede conservar cambios más antiguos si hay poca actividad, pero no se debe depender de ello para ampliar el intervalo de sincronización. Si la extracción completa tarda mucho, seguir consultando y guardando los cambios durante el proceso y aplicarlos al terminar.
+
+El índice es temporal y registra cambios en la medida de lo posible: no garantiza recuperar modificaciones anteriores a su puesta en marcha, a un vaciado o a un fallo de caché. Tras más de 24 horas sin sincronizar, con un cursor desconocido o para comprobar el conjunto público actual, realizar una comprobación completa. Las 1000 entradas de `updates/latest` tampoco recuperan todo el historial.
+
+Para esa comprobación, recorrer `abstractbulk` en intervalos de hasta 10000 IDs y completar los campos de análisis según sea necesario. Solo en intervalos procesados correctamente se pueden marcar como no visibles los IDs locales que ya no se devuelven. Las modificaciones de grabaciones no públicas no aparecen en el índice, por lo que una respuesta incremental no permite verificar todo el conjunto público. Recorrer únicamente IDs posteriores al máximo local tampoco verifica cambios antiguos de revisión, pertenencia o visibilidad.
+
+Si cambia la definición o el cálculo de los campos de análisis, reconstruir los datos locales afectados; no se debe suponer que todas las repeticiones antiguas recibirán una nueva notificación de cambio.
 
 ### Descargar archivos de grabación
 

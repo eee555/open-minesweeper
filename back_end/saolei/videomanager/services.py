@@ -12,11 +12,10 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django_apscheduler import util
 
 from config.text_choices import MS_TextChoices
 from utils.ranking_lock import ranking_access
-from .cache import newest_cache
+from .cache import serialize_video_update, video_updates_cache
 from .config import TARGET_COMPRESSION_FORMAT
 from .events import video_storage_changed
 from .files import compress_original, original_file, validate_compression_target
@@ -28,6 +27,12 @@ logger = logging.getLogger('videomanager')
 
 class VideoUnfreezeError(ValueError):
     pass
+
+
+def publish_video_updates(video_ids, *, using=None):
+    """Publish current public videos after commit; deleted videos are published by their delete signal."""
+    videos = VideoModel.objects.using(using).filter(pk__in=video_ids, ongoing_tournament=False).only('id', 'state', 'upload_time', 'player_id')
+    video_updates_cache.add_bulk(serialize_video_update(video) for video in videos)
 
 
 @ranking_access(operation='videomanager.freeze_video')
@@ -151,11 +156,6 @@ def set_import_upload_time(video: VideoModel, upload_time: datetime | None, *, c
     if upload_time is not None and (created or upload_time < video.upload_time):
         video.upload_time = upload_time
         video.save(update_fields=['upload_time'])
-
-
-@util.close_old_connections
-def delete_newest_queue():
-    return newest_cache.trim()
 
 
 def _query_value(field, value):

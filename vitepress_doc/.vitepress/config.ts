@@ -316,6 +316,7 @@ export default defineConfig({
                         {
                             text: 'Development',
                             items: [
+                                { text: 'Data Crawling Guide', link: '/en/guide/development/data-crawling' },
                                 { text: 'Minigame Replay Format', link: '/en/guide/development/minigame-replay-format' },
                             ],
                         },

@@ -4,11 +4,11 @@ from django.core.management.base import BaseCommand
 
 from config.customranking import CUSTOM_PLUCK_LEVELS
 from customranking.cache import get_custom_pluck_detail_key
-from videomanager.cache import cache, newest_cache
+from videomanager.cache import cache
 
 
 class Command(BaseCommand):
-    help = 'Remove redundant video fields from known Redis hashes without changing newest-queue membership.'
+    help = 'Compact custom pluck metadata and remove retired video queue keys.'
 
     def add_arguments(self, parser):
         parser.add_argument('--dry-run', action='store_true')
@@ -22,8 +22,7 @@ class Command(BaseCommand):
             end
             return 0
         """)
-        definitions = [(newest_cache.key, ('state', 'time', 'player_id'))]
-        definitions.extend((get_custom_pluck_detail_key(level), ('video_id', 'timems', 'upload_time')) for level in sorted(CUSTOM_PLUCK_LEVELS))
+        definitions = [(get_custom_pluck_detail_key(level), ('video_id', 'timems', 'upload_time')) for level in sorted(CUSTOM_PLUCK_LEVELS)]
         changed = 0
         for key, fields in definitions:
             before = cache.memory_usage(key, samples=5) or 0
@@ -39,5 +38,5 @@ class Command(BaseCommand):
             after = cache.memory_usage(key, samples=5) or 0
             self.stdout.write(f'{key}: changed={count}, bytes={before}->{after}')
         if not options['dry_run']:
-            cache.delete('freeze_queue', 'review_queue')
+            cache.delete('newest_queue', 'freeze_queue', 'review_queue')
         self.stdout.write(self.style.SUCCESS(f'Entries compacted: {changed}; dry_run={options["dry_run"]}'))

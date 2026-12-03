@@ -24,7 +24,7 @@ class VideoFreezeTests(TestCase):
         configuration.enable()
         self.addCleanup(configuration.disable)
         self.mocks = {}
-        for target in ['speedranking.services._sync_video', 'effranking.services._sync_video', 'videomanager.cache.cache']:
+        for target in ['speedranking.services._sync_video', 'effranking.services._sync_video', 'videomanager.cache.video_updates_cache.add_bulk']:
             replacement = patch(target)
             self.mocks[target] = replacement.start()
             self.addCleanup(replacement.stop)
@@ -74,7 +74,8 @@ class VideoFreezeTests(TestCase):
         self.assertEqual(self.video.video.freeze_reason, reason.strip())
         self.assertEqual(self.video.upload_time, upload_time)
         self.assertEqual(path.read_bytes(), b'fixture')
-        self.mocks['videomanager.cache.cache'].hdel.assert_called_with('newest_queue', self.video.pk)
+        published = list(self.mocks['videomanager.cache.video_updates_cache.add_bulk'].call_args.args[0])
+        self.assertEqual(published[0]['state'], MS_TextChoices.State.FROZEN)
         self.mocks['speedranking.services._sync_video'].assert_called_once_with(self.video.pk, self.owner.pk)
         self.mocks['effranking.services._sync_video'].assert_called_once()
         details = self.client.get(f'/api/video/admin/detail/{self.video.pk}')
@@ -163,7 +164,7 @@ class VideoUnfreezeTests(TestCase):
         configuration.enable()
         self.addCleanup(configuration.disable)
         self.mocks = {}
-        for target in ['speedranking.services._sync_video', 'effranking.services._sync_video', 'videomanager.cache.cache']:
+        for target in ['speedranking.services._sync_video', 'effranking.services._sync_video', 'videomanager.cache.video_updates_cache.add_bulk']:
             replacement = patch(target)
             self.mocks[target] = replacement.start()
             self.addCleanup(replacement.stop)
@@ -221,7 +222,8 @@ class VideoUnfreezeTests(TestCase):
         self.video.video.refresh_from_db()
         self.assertEqual(self.video.state, target)
         self.assertEqual(self.video.video.freeze_reason, '')
-        self.assertTrue(any(call.args[0] == 'newest_queue' for call in self.mocks['videomanager.cache.cache'].hset.call_args_list))
+        published = list(self.mocks['videomanager.cache.video_updates_cache.add_bulk'].call_args.args[0])
+        self.assertEqual(published[0]['state'], target)
         self.mocks['speedranking.services._sync_video'].assert_called_once_with(self.video.pk, self.owner.pk)
         self.mocks['effranking.services._sync_video'].assert_called_once()
         details = self.client.get(f'/api/video/admin/detail/{self.video.pk}')

@@ -1,4 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor
+﻿from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, nullcontext
 from datetime import timedelta
 import json
@@ -28,7 +28,7 @@ from .utils import NOVICE_LEVELS, NOVICE_REVIEW
 
 OFFICIAL, IDENTIFIER = MS_TextChoices.State.OFFICIAL, MS_TextChoices.State.IDENTIFIER
 RANK_DEPENDENCIES = [
-    'newest_cache.update_bulk', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks',
+    'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks',
     'remove_videos_from_speed_ranks', 'remove_videos_from_custom_pluck_ranks', 'remove_videos_from_eff_ranks',
 ]
 RANDOM_LEVELS = {'b': (20000, 2500, 10, 40), 'i': (120000, 18000, 50, 120), 'e': (300000, 55000, 100, 250)}

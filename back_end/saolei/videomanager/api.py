@@ -1,4 +1,3 @@
-import json
 import logging
 from typing import Annotated
 from urllib.parse import quote, urlencode
@@ -12,21 +11,22 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import cache_control
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django_ratelimit.decorators import ratelimit
-from ninja import Field, Form, NinjaAPI, Query, Router, Schema
+from ninja import Field, NinjaAPI, Query, Router, Schema
 from ninja.decorators import decorate_view
 from ninja.errors import HttpError
 from ninja.orm import create_schema
 from ninja.security import django_auth, django_auth_superuser
 from pydantic import StrictInt, StringConstraints
+from redis.exceptions import RedisError
 
 from config.text_choices import MS_TextChoices
 from userprofile.decorators import staff_required
 from userprofile.models import UserProfile
-from .cache import cache, newest_cache
+from .cache import video_updates_cache
 from .config import SHARE_PREVIEW_SITE_URL, SHARE_PREVIEW_VERSION
 from .files import original_file
 from .models import ExpandVideoModel, VideoModel
-from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoMetadataOut, VideoQueryOut
+from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
 from .services import delete_video_by_id, freeze_video_by_id, query_videos, unfreeze_video_by_id, VideoUnfreezeError
 from .share_preview import ensure_preview, preview_board
 from .share_preview_text import parse_preview_stats, preview_text
@@ -164,32 +164,57 @@ def get_video_abstract_bulk(request, first: int, count: int):
     return VideoModel.objects.filter(id__gte=first, id__lt=first + count, ongoing_tournament=False).only(*PUBLIC_VIDEO_METADATA_FIELDS)
 
 
-@router.get('/newest_queue', response=list[VideoMetadataOut])
-@decorate_view(ratelimit(key='ip', rate='5/s'))
-def get_newest_queue(request):
+@router.get('/updates', response=VideoUpdatesOut, exclude_none=True, exclude_unset=True)
+@decorate_view(ratelimit(group='video-updates', key='ip', rate='1/2s', block=True), cache_control(no_store=True))
+def get_video_updates(request, since: Annotated[int, Query(ge=0, le=2**53 - 1)]):
     """
-    - ratelimit(key='ip', rate='5/s')
+    - ratelimit(group='video-updates', key='ip', rate='1/2s', block=True)
+    - cache_control(no_store=True)
 
-    Read public queue metadata directly from the cached snapshot, without querying videos.
+    Retained public video changes, ordered by modification time ascending, with current dynamic metadata.
+    since is an inclusive Unix timestamp in milliseconds. Each ID appears once, at its latest update.
+    Returns {next_since, items}; reuse next_since as since, deduplicating items by ID.
+    next_since is the largest timestamp read, or the supplied since when nothing was read.
+    Missing public IDs remain as ID-only entries. Remove changed IDs locally, then rebuild available videos.
+    Hourly cleanup retains the last 24 hours and at least the latest 1000 changes, including deletions.
+    Unpublished videos are excluded for every caller, including owners and staff.
+    This best-effort index starts empty and cannot recover changes lost during Redis failures.
     """
-    videos = []
-    for video_id, raw in cache.hgetall(newest_cache.key).items():
-        cached = json.loads(raw)
-        videos.append({
-            'id': int(video_id), 'player_id': cached['player_id'], 'upload_time': cached['time'],
-            'state': cached['state'], 'ongoing_tournament': False,
-        })
-    return videos
+    try:
+        updates = video_updates_cache.since(since)
+    except RedisError:
+        logger.exception('Failed to read recent video updates')
+        raise HttpError(503, 'Video updates are temporarily unavailable.') from None
+    return _public_video_updates(updates, since=since)
 
 
-@router.post('/newest_queue/remove', response={204: None})
-@decorate_view(staff_required)
-def remove_newest_queue_video(request, video_id: int = Form(..., alias='id')):  # noqa: B008
+def _public_video_updates(updates, *, since=0):
+    next_since = max((row['updated_at'] for row in updates), default=since)
+    items = []
+    if updates:
+        visibility = dict(VideoModel.objects.filter(pk__in=[row['id'] for row in updates]).values_list('pk', 'ongoing_tournament'))
+        items = [row if row['id'] in visibility else {'id': row['id']} for row in updates if not visibility.get(row['id'], False)]
+    return {'next_since': next_since, 'items': items}
+
+
+@router.get('/updates/latest', response=VideoUpdatesOut, exclude_none=True, exclude_unset=True)
+@decorate_view(ratelimit(group='video-updates-latest', key='ip', rate='5/s', block=True), cache_control(no_store=True))
+def get_latest_video_updates(request):
     """
-    - staff_required
+    - ratelimit(group='video-updates-latest', key='ip', rate='5/s', block=True)
+    - cache_control(no_store=True)
+
+    Latest 1000 retained changes, newest first. Deletions occupy places and are not backfilled.
+    Returns {next_since, items}; use next_since with /updates to refresh incrementally.
+    An empty index returns next_since=0. Individual items omit modification timestamps.
+    Missing videos are ID-only entries; rebuild available videos after invalidating changed IDs locally.
+    Unpublished videos are filtered for all callers, including owners and staff.
     """
-    cache.hdel(newest_cache.key, video_id)
-    return 204, None
+    try:
+        return _public_video_updates(video_updates_cache.latest())
+    except RedisError:
+        logger.exception('Failed to read latest video updates')
+        raise HttpError(503, 'Video updates are temporarily unavailable.') from None
 
 
 @router.get('/query', response=VideoQueryOut)
@@ -298,7 +323,7 @@ def delete_video_admin(request: HttpRequest, data: VideoDeleteIn):
     Delete one video using a JSON object, e.g. {"id": 123}. The ID must be a positive integer.
     A missing video returns deleted=false, allowing a caller to reconcile a previous uncertain response.
     Database deletion is atomic. Clients may send multiple requests sequentially and stop on any error.
-    Existing deletion signals clean up expansions, files and rankings. The newest queue retains its snapshots.
+    Existing deletion signals clean up expansions, files and rankings, and publish the changed video ID.
 
     Warning: tournament videos become unavailable, but saved tournament results are not recalculated.
     Later explicit recalculation follows each tournament type and score source. Affected tournament IDs

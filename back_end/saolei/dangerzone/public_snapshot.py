@@ -15,8 +15,8 @@ from msuser.models import UserMS
 from msuser.services import update_video_count_limit_from_videos
 from tournament.models import WeeklyTournament
 from userprofile.models import UserProfile
-from videomanager.cache import add_videos_to_state_queues_bulk
 from videomanager.models import ExpandVideoModel, MAX_TIMEMS, VideoModel
+from videomanager.services import publish_video_updates
 from .cache import get_local_snapshot_cache, reset_local_snapshot_cache
 from .utils import snapshot_pages, validate_snapshot
 
@@ -158,7 +158,7 @@ def initialize_local_data(root, admin_password, user_password, *, stdout, create
     call_command('rebuild_eff_ranks', ranking_name='path', stdout=stdout)
     add_videos_to_custom_pluck_ranks(VideoModel.objects.all())
     for rows in snapshot_pages(root, manifest, 'videos'):
-        add_videos_to_state_queues_bulk(VideoModel.objects.filter(id__in=[row['id'] for row in rows]).select_related('player', 'video'))
+        publish_video_updates([row['id'] for row in rows])
     if create_weekly:
         tournament = create_local_weekly_tournament()
         stdout.write(f'Weekly tournament: id={tournament.id}, start={tournament.start_time}, end={tournament.end_time}\n')

@@ -22,7 +22,7 @@ from speedranking.strict_ng.cache import SpeedRankingCache as StrictNgRankingCac
 from speedranking.strict_ng.utils import RANK_STATS as STRICT_NG_RANK_STATS, RANKING_NAMES as STRICT_NG_RANKING_NAMES
 from speedranking.top.cache import TopRankingCache
 from tournament.cache import TOURNAMENT_USER_CACHE_KEYS, TOURNAMENT_USER_SCORE_CURRENT_TIME_KEY
-from videomanager.cache import newest_cache
+from videomanager.cache import video_updates_cache
 from .server_metrics import check_deadline, CollectionError
 
 logger = logging.getLogger(__name__)
@@ -69,7 +69,8 @@ def _known_memory_keys(ranking, fields, player_ids):
         yield 'other_rankings', key
     for key in PBDerivedCache().keys():
         yield 'pb_rankings', key
-    yield 'latest_videos', newest_cache.key
+    yield 'latest_videos', video_updates_cache.key
+    yield 'latest_videos', video_updates_cache.metadata_key
     for player_id in player_ids:
         yield 'pb_rankings', ranking.player_key(player_id)
 
