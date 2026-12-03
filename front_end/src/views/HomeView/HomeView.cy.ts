@@ -270,7 +270,9 @@ describe('HomeView components', () => {
             expect(videoInfoDownloads.value).not.to.be.empty;
         });
         cy.tick(5000);
-        cy.get('#pane-newest table').getTable().should('have.length', 2);
+        cy.get('#pane-newest table').extractTableData().should((table) => {
+            expect(table.slice(1)).to.have.length(2);
+        });
 
         cy.tick(5000);
         cy.get('#tab-newest button').click();
@@ -279,7 +281,8 @@ describe('HomeView components', () => {
             expect(videoInfoDownloads.value).not.to.be.empty;
         });
         cy.tick(5000);
-        cy.get('#pane-newest table').getTable().should((rows) => {
+        cy.get('#pane-newest table').extractTableData().should((table) => {
+            const rows = table.slice(1);
             expect(rows).to.have.length(3);
             expect(JSON.stringify(rows[0])).to.contain('4.444');
             expect(JSON.stringify(rows[1])).to.contain('59.987');
@@ -294,7 +297,8 @@ describe('HomeView components', () => {
             expect(videoInfoDownloads.value).not.to.be.empty;
         });
         cy.tick(5000);
-        cy.get('#pane-newest table').getTable().should((rows) => {
+        cy.get('#pane-newest table').extractTableData().should((table) => {
+            const rows = table.slice(1);
             expect(rows).to.have.length(2);
             expect(JSON.stringify(rows[0])).to.contain('4.444');
             expect(JSON.stringify(rows[1])).to.contain('40.234');
@@ -308,7 +312,9 @@ describe('HomeView components', () => {
             expect(videoInfoDownloads.value).not.to.be.empty;
         });
         cy.tick(5000);
-        cy.get('#pane-newest table').getTable().should('have.length', 2);
+        cy.get('#pane-newest table').extractTableData().should((table) => {
+            expect(table.slice(1)).to.have.length(2);
+        });
         cy.get('@newestQueue.all').should('have.length', 1);
     });
 
