@@ -96,6 +96,7 @@ const acknowledgements = [
     { text: 'wyw雨' },
     { text: '·77ャ' },
     { text: 'When' },
+    { text: 'Coco' },
 ];
 
 /* 本地化 Localization */
