@@ -38,7 +38,7 @@ function parsedVideoRows(rows: Record<string, unknown>[]) {
 }
 
 /** Split existing replay fixtures into the same metadata/parsed-field responses as production. */
-export function mockVideoInfo(rows: Record<string, unknown>[], metadataAlias = 'videoMetadata'): (VideoMetadata & { player__id?: number; player__realname?: string })[] {
+export function mockVideoInfo(rows: Record<string, unknown>[], metadataAlias = 'videoMetadata', isAvailable: (id: number) => boolean = () => true): (VideoMetadata & { player__id?: number; player__realname?: string })[] {
     cy.then(async () => {
         await (await getDatabase()).clear(VIDEO_INFO_STORE_NAME);
     });
@@ -54,11 +54,11 @@ export function mockVideoInfo(rows: Record<string, unknown>[], metadataAlias = '
     cy.intercept('GET', '**/api/video/abstractbulk*', (request) => {
         const first = Math.max(1, Number(request.query.first));
         const count = Math.max(1, Math.min(10000, Number(request.query.count)));
-        request.reply({ body: videos.filter((row) => !row.ongoing_tournament && row.id >= first && row.id < first + count).map((row) => ({ id: row.id, player: row.player, upload_time: row.upload_time, state: row.state })) });
+        request.reply({ body: videos.filter((row) => !row.ongoing_tournament && row.id >= first && row.id < first + count && isAvailable(row.id)).map((row) => ({ id: row.id, player: row.player, upload_time: row.upload_time, state: row.state })) });
     }).as(metadataAlias);
     cy.intercept('GET', '**/api/video/staticdetailbatch*', (request) => {
         const ids = String(request.query.ids).split(',').map(Number);
-        request.reply({ body: parsed.filter((row) => ids.includes(row.id)) });
+        request.reply({ body: parsed.filter((row) => ids.includes(row.id) && isAvailable(row.id)) });
     }).as('parsedVideoInfo');
     return videos;
 }

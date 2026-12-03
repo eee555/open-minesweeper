@@ -260,7 +260,7 @@ describe('Personal Profile', () => {
     });
 
     it('Navigate from homepage', () => {
-        cy.intercept({ method: 'GET', pathname: '/api/video/newest_queue' }).as('newestQueue');
+        cy.intercept({ method: 'GET', pathname: '/api/video/updates/latest' }).as('newestQueue');
         cy.visit('/');
         cy.wait('@newestQueue').its('response.statusCode').should('eq', 200);
 

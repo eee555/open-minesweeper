@@ -218,7 +218,7 @@ python manage.py rebuild_minigame_ranks --ranking-key left-click-b-50-v1
 
 ### `compact_video_cache`
 
-精简 `newest_queue` 与四种自定义 pluck 榜详情 Hash 的重复展示字段，并删除已停止维护的 `freeze_queue`、`review_queue`。不扫描 Redis keyspace，也不重建最新队列成员；并发修改或删除的成员不会被旧值覆盖或重新加入。
+精简四种自定义 pluck 榜详情 Hash 的重复展示字段，并删除已停止维护的 `newest_queue`、`freeze_queue`、`review_queue`。不扫描 Redis keyspace，不修改共享录像变更索引及动态快照；并发修改或删除的 pluck 成员不会被旧值覆盖或重新加入。
 
 ```bash
 python manage.py compact_video_cache --dry-run
@@ -584,15 +584,11 @@ python manage.py delete_legacy_speedranking_cache
 
 `--dry-run` 仅列出匹配的 key 并统计数量。
 
-### `delete_newest_queue`
+### 录像变更缓存清理
 
-位置：`videomanager/management/commands/delete_newest_queue.py`
+独立最新队列及 `delete_newest_queue` 命令已移除。`runapscheduler` 每小时整点直接执行 `common.apscheduler.cleanup_video_updates`，原子删除超过 24 小时且不属于全局最近 1000 条的索引和动态快照，不经过 Django Tasks。删除记录也占位；低活跃时最近 1000 条保留超过 24 小时，不足 1000 条时全部保留。
 
-裁剪 Redis 最新录像队列，读取 Hash 并在 Python 中按上传时间排序，保留最新 1000 条，上传时间相同时保留 ID 较大的录像。不再按 7 天期限删除；不足 1000 条时全部保留。写入时不裁剪，允许暂时超过上限，由后台任务每天 01:08 统一裁剪；也可运行本命令立即清理。
-
-```bash
-python manage.py delete_newest_queue
-```
+部署后重启后端和调度器。调度器启动时注销旧的每日清理任务；`compact_video_cache` 可清理遗留队列 key。
 
 ## 后台任务与定时任务
 
@@ -642,7 +638,7 @@ python manage.py refresh_monitor_snapshot
 | `sync_saolei_metadata_daily` | 每天 03:30（调度器时区，当前 UTC） | APScheduler 直接同步启用账号的资料和增量目录，每批最多 50 个 ID 补取详情及 URL；不下载文件、不创建 Django Task |
 | `import_saolei_hourly` | 每小时整点 | 入队一条低优先级 Django Task，按 `remote_id` 升序逐个下载启用账号的待导入录像，整轮最多尝试 100 条（含失败）；任何失败都标记来源并交由 `sync_saolei_api` 重试；上一轮未完成时不重复入队 |
 | `delete_old_job_executions` | 每天 00:03 | 清理超过 7 天的 APScheduler 执行记录 |
-| `delete_newest_queue` | 每天 01:08 | 按上传时间保留最新 1000 条，允许两次清理之间暂时超过上限 |
+| `cleanup_video_updates_hourly` | 每小时整点 | 直接执行 `common.apscheduler.cleanup_video_updates`，清理超过 24 小时且不属于最近 1000 条的录像变更索引和动态快照 |
 | `delete_overdue_emailverifyrecord` | 每周一 01:03 | 清理 1 小时以前的邮箱验证码 |
 | `delete_overdue_captcha` | 每周一 01:05 | 清理过期图形验证码 |
 | `delete_overdue_tasks` | 每周一 01:10（`settings.TIME_ZONE`，当前为 UTC） | 按 `config/common.py` 的保留期限分批清理成功的后台任务，删除总量不限 |

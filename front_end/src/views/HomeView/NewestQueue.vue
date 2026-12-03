@@ -13,7 +13,7 @@
                 <BaseIconRefresh />
             </BaseTextButton>
         </template>
-        <VideoList :videos="queue" :columns="columns" sortable paginator />
+        <VideoList v-model:sort-order="sortOrder" :videos="queue" :columns="columns" sortable paginator />
     </ElTabPane>
 </template>
 
@@ -28,7 +28,7 @@ import BaseTextButton from '@/components/common/BaseTextButton.vue';
 import { BaseIconRefresh, BaseIconTick } from '@/components/common/icon';
 import VideoList from '@/components/VideoList/App.vue';
 import { videoColumnStore } from '@/components/VideoList/columnStore';
-import { fetchNewestQueue } from '@/services/videoService';
+import { LatestVideoList } from '@/services/videoService';
 import type { VideoAbstract } from '@/utils/videoabstract';
 
 defineProps({
@@ -38,22 +38,31 @@ defineProps({
 const { t } = useI18n();
 
 const queue = ref<VideoAbstract[]>([]);
+const sortOrder = ref(0);
 const { columns } = videoColumnStore('mixed-players');
 
 const loadingStatus = ref(QueueRefreshStatus.Refreshing);
+const latestVideos = new LatestVideoList();
+let refreshing = false;
 
 onMounted(refresh);
 
 async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
+    let cooldownElapsed = false;
+    let succeeded = false;
     loadingStatus.value = QueueRefreshStatus.Refreshing;
     setTimeout(() => {
-        loadingStatus.value = QueueRefreshStatus.Available;
+        cooldownElapsed = true;
+        if (!refreshing) loadingStatus.value = QueueRefreshStatus.Available;
     }, 5000);
-    await fetchNewestQueue().then((data) => {
-        queue.value = data;
-    });
-    if (loadingStatus.value == QueueRefreshStatus.Refreshing) {
-        loadingStatus.value = QueueRefreshStatus.CoolingDown;
+    try {
+        queue.value = await latestVideos.refresh();
+        succeeded = true;
+    } finally {
+        refreshing = false;
+        loadingStatus.value = succeeded && !cooldownElapsed ? QueueRefreshStatus.CoolingDown : QueueRefreshStatus.Available;
     }
 }
 </script>

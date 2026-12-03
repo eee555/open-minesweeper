@@ -2,6 +2,8 @@
 
 录像的稳定文件数据由 `videoInfoService.ts` 按 ID 获取，使用现有 `idb` 数据库持久化。查询接口负责当前结果集合、权限、排序、分页和网站动态字段；前端批量补全解析字段，再构造页面使用的 `VideoAbstract`。录像二进制不缓存。
 
+增量重建通过 `fetchVideoInfos(rows, undefined, { refresh: true, skipMissing: true })` 绕过旧解析缓存，先失效本批 ID 再请求详情，正常缺失的条目直接跳过。失效在共享批次执行前进行，避免较早的在途请求重新写回旧值；刷新请求不复用失效前的在途读取。网络或会话错误继续抛出，不作为正常缺失处理；其他调用维持原来的缓存与缺失报错行为。
+
 `VideoPreviewLink` 默认在文字前显示软件图标，只从调用方或录像解析缓存取得 `software`；缓存未命中时通过 `fetchVideoInfo` 复用批量解析接口，不请求 `abstractbulk`。悬停或聚焦时才创建 Tippy 中的 `VideoAbstractDisplay`，由摘要组件按 ID 从解析缓存补全其余统计字段。上传时间、状态等动态字段仅在调用方已提供时显示。已有完整摘要的调用方传入 `video`，无需额外请求；`showSoftware`、`showTooltip` 可关闭重复的图标或提示框。摘要兼容部分字段、空数据和无效日期，未知统计显示 `—`。
 
 ## 字段组
@@ -22,7 +24,7 @@
 
 ## 接口结构对照
 
-以下均为 JSON 响应，实际路由没有结尾斜杠。仅包含录像列表的响应直接返回数组；有总数、排名等额外信息的响应保留对象。接口不携带缓存版本；录像缓存版本随前端代码维护。
+以下均为 JSON 响应，实际路由没有结尾斜杠。仅包含录像列表的响应直接返回数组；有总数、排名、游标等额外信息的响应保留对象。接口不携带缓存版本；录像缓存版本随前端代码维护。
 
 | 接口 | 修改前 | 修改后 |
 | --- | --- | --- |
@@ -31,8 +33,8 @@
 | `GET /video/get_software/?id=...` | `{msg: software}` | 已移除；软件字段通过 `fetchVideoInfo` 和录像缓存获取 |
 | `GET /api/userprofile/videolist?user_id=...` | `[U]` | `[M]` |
 | `GET /api/video/query` | `{count, videos: [Q]}` | 当前为 `{videos: [{id, upload_time, state, ongoing_tournament, player_id, player__realname}]}`；请求用 `filters` / `sorts` 两个 JSON 数组参数（一个字段一个条件，排序按数组顺序），最多返回前 1000 条、不返回总数，由前端分页；排序字段限已索引列，`iqg` 不直接开放（仅由 `stnb` 换算使用），旧参数与未知参数一律 400 |
-| 最新队列 | `GET /video/newest_queue/` → `{[id]: JSON字符串}`，字符串字段见 Redis 对照表 | `GET /api/video/newest_queue` → `[M]`；直接读取 Redis Hash 快照，将 field 映射为 `id`，`player_id`、`time` 映射为 `player`、`upload_time`，`ongoing_tournament` 为 `false`（队列只写入公开录像），不查询数据库 |
-| 从最新队列移除 | `POST /video/newest_queue/remove/`，表单 `{id}` | `POST /api/video/newest_queue/remove`，同样表单 `{id}`，成功返回 204；仍仅管理员可用 |
+| 首页最近变更 | 旧最新录像队列 | `GET /api/video/updates/latest` → `{next_since, items: [M 或 {id}]}`；首次按修改时间降序取最近 1000 条，已删除 ID 也占位，空缓存游标为 0。后续用 `next_since` 请求增量接口，先移除变化 ID 的旧条目和解析缓存，再重建、前移仍可获取的录像，保留最近 1000 个 ID，不补齐无法重建的名额。未变化录像沿用已加载的详情；详情正常缺失时跳过，网络失败不推进游标。 |
+| 增量爬取 | 无 | `GET /api/video/updates?since=...` → `{next_since, items: [M 或 {id}]}`；按修改时间升序返回全部保留变更，包含时间边界，调用方先移除再按 ID 重建，避免重复。`next_since` 取本次读取的最大更新时间，未读取到记录时沿用 `since`，条目不返回 `updated_at`。已删除或缺少动态快照的条目仅含 ID；动态信息无需另调 `abstractbulk`，静态信息仍用 `staticdetailbatch`。 |
 | `GET /api/video/review_queue` | `[B]` | `[M]`；继续从数据库查询待审录像 |
 | `GET /api/common/video/{id}/analyzer-info` | `{video: VideoModel全部字段, expanded_video: ExpandVideoModel全部字段, tournament_ids, filename, rankings}` | `{video: M, tournament_ids, filename, rankings}`；前端补全稳定字段，比赛关联和名次仍每次获取 |
 | `GET /api/customranking/pluck` | `{count, players: [{player_id, video_id, mode, pluck, timems, bv, upload_time}]}` | `{count, players: [{player_id, video_id, pluck, upload_time}]}`；`mode, timems, bv` 通过录像缓存补全 |
@@ -40,7 +42,7 @@
 | `GET /api/video/query_by_id` | 用户录像的自包含导出数组 | 保持原结构，现有 JSON/CSV 导出无需改变 |
 | 比赛录像列表、管理员原始模型详情、历史补录响应 | 既有 Schema | 保持原结构及独立查看规则；本轮不放宽比赛数据的访问权限 |
 
-批量解析接口 `staticdetailbatch` 允许读取公开录像；`ongoing_tournament=True` 的录像仅向录像本人返回，staff 身份不提供额外读取权限。原分析器和录像文件接口仍保留各自既有的访问规则。公共 CORS 路径补入 `staticdetailbatch` 与 `abstractbulk`，以便站外客户端补全录像数据。
+批量解析接口 `staticdetailbatch` 允许读取公开录像；`ongoing_tournament=True` 的录像仅向录像本人返回，staff 身份不提供额外读取权限。原分析器和录像文件接口仍保留各自既有的访问规则。公共 CORS 路径包含 `staticdetailbatch`、`abstractbulk`、`updates` 及 `updates/latest`，以便站外客户端补全录像数据。
 
 `abstractbulk`、`infobulk`、`detailbulk` 均使用 `first`、`count` 参数，查询范围为 `[first, first + count)`，只返回公开录像，登录本人或管理员时也不包含未公开录像。`first` 至少为 1，`count` 限制在 1 至各接口上限之间，超出上限时截断；不存在或未公开的 ID 不返回，也不会向后补足条数。`staticdetailbatch` 使用 `ids` 参数，上限为 100 个 ID。
 
@@ -68,7 +70,7 @@
 
 | key / 数据结构 | 修改前 | 修改后 |
 | --- | --- | --- |
-| `newest_queue` Hash，field 为录像 ID | JSON `{state, tournament, software, time, player_id, identifier, level, mode, timems, bv, cl, ce, right_ce}` | JSON `{state, time, player_id}`；接口直接读取缓存元信息；每天 01:08 按上传时间保留最新 1000 条，时间相同时保留 ID 较大的录像；允许暂时超过上限，不再按 7 天期限清理 |
+| `video:recent-updates` zset 与 `:metadata` Hash | 独立最新录像 Hash | 按修改时间索引并保存动态快照，原子批量维护。每小时清理超过 24 小时且不属于最近 1000 条的记录，删除也占位。旧 `newest_queue` 和管理员单独摘除入口已删除。 |
 | `freeze_queue` Hash | 与最新队列相同的完整 JSON，持续写入 | 停止维护；原读取函数没有有效路由，部署命令删除旧 key |
 | `review_queue` Hash | 与最新队列相同的完整 JSON，持续写入 | 停止维护；有效待审接口一直直接查询数据库，删除已无路由的旧审核函数及其读取依赖 |
 | `customranking:pluck:{level}:detail` Hash | JSON `{video_id, mode, timems, bv, upload_time}` | JSON `{video_id, timems, upload_time}` |

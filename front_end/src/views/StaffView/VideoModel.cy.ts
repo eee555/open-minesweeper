@@ -39,14 +39,16 @@ describe('staff video freezing', () => {
         cy.clearCookie('csrftoken');
         csrfInterceptor = installAdminCsrfInterceptor($axios, () => true);
         cy.intercept('GET', '/api/userprofile/admin/csrf', { csrf_token: 'staff-token' }).as('csrf');
-        cy.intercept('POST', '/api/video/newest_queue/remove', (request) => {
+        cy.intercept('POST', '**/video/set/', (request) => {
             expect(request.headers['x-csrftoken']).to.equal('staff-token');
             request.reply({ statusCode: 204, body: '' });
-        }).as('removeNewest');
+        }).as('saveField');
         loadVideo();
-        cy.contains('button', 'Remove from latest videos').click();
+        cy.get('select[aria-label="Field"]').select('state');
+        cy.get('select[aria-label="Field"]').parent().next().find('input').type('c');
+        cy.contains('button', 'Save').click();
         cy.wait('@csrf');
-        cy.wait('@removeNewest');
+        cy.wait('@saveField');
         cy.closeElNotifications();
     });
 

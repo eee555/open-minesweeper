@@ -12,7 +12,6 @@ from tournament.cache import TournamentCache
 from tournament.weekly.utils import WEEKLY_SCORE_CATEGORIES, WEEKLY_TOTAL_FIELDS
 from utils.exceptions import ExceptionToResponse
 from utils.ranking_lock import ranking_access
-from videomanager.cache import add_videos_to_state_queues_bulk
 from videomanager.events import videos_bulk_changed
 from videomanager.models import VideoModel
 from .models import (
@@ -312,10 +311,9 @@ def reveal_videos_for_tournament(tournament: Tournament):
         .select_related('player', 'player__userms', 'video')
     )
     player_ids = list(videos.order_by().values_list('player_id', flat=True).distinct())
-    videos_bulk_changed.send(sender=VideoModel, player_ids=player_ids)
+    videos_bulk_changed.send(sender=VideoModel, player_ids=player_ids, video_ids=video_ids)
     # Redis and custom-ranking save signals must only see committed reveals.
     # Keep each refresh independent so a failed cache cannot skip the others.
-    transaction.on_commit(lambda: add_videos_to_state_queues_bulk(videos), robust=True)
     transaction.on_commit(lambda: add_videos_to_speed_ranks(videos), robust=True)
     transaction.on_commit(lambda: add_videos_to_custom_pluck_ranks(videos), robust=True)
     transaction.on_commit(lambda: add_videos_to_eff_ranks(videos), robust=True)

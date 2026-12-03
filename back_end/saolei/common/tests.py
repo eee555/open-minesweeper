@@ -52,7 +52,7 @@ class APSchedulerRegistrationTests(TestCase):
         self.assertEqual(
             {job.id for job in scheduler.get_jobs()},
             {
-                'delete_newest_queue',
+                'cleanup_video_updates_hourly',
                 'delete_old_job_executions',
                 'delete_overdue_captcha',
                 'delete_overdue_emailverifyrecord',
@@ -95,21 +95,20 @@ class APSchedulerRegistrationTests(TestCase):
         self.assertEqual(job.trigger.get_next_fire_time(None, monday), monday)
         self.assertEqual(job.trigger.get_next_fire_time(monday, monday), monday + timedelta(days=7))
 
-    def test_newest_queue_cleanup_runs_daily_at_original_time(self):
+    def test_video_updates_cleanup_runs_directly_hourly(self):
         from apscheduler.schedulers.background import BackgroundScheduler
-        from common.apscheduler import register_jobs
-        from videomanager.services import delete_newest_queue
+        from common.apscheduler import cleanup_video_updates, register_jobs
 
         scheduler = BackgroundScheduler(timezone=datetime_timezone.utc)
         register_jobs(scheduler)
-        job = scheduler.get_job('delete_newest_queue')
+        job = scheduler.get_job('cleanup_video_updates_hourly')
         now = datetime(2026, 10, 22, 1, 7, tzinfo=job.trigger.timezone)
         first_run = job.trigger.get_next_fire_time(None, now)
 
-        self.assertEqual(job.func, delete_newest_queue)
+        self.assertEqual(job.func, cleanup_video_updates)
         self.assertEqual(job.max_instances, 1)
-        self.assertEqual(first_run, now.replace(minute=8))
-        self.assertEqual(job.trigger.get_next_fire_time(first_run, first_run), first_run + timedelta(days=1))
+        self.assertEqual(first_run, now.replace(hour=2, minute=0))
+        self.assertEqual(job.trigger.get_next_fire_time(first_run, first_run), first_run + timedelta(hours=1))
 
     def test_registration_removes_retired_jobs(self):
         from apscheduler.schedulers.background import BackgroundScheduler
@@ -125,7 +124,7 @@ class APSchedulerRegistrationTests(TestCase):
         self.assertFalse(DjangoJob.objects.filter(id='refresh_state_always').exists())
         self.assertFalse(DjangoJob.objects.filter(id='delete_freezed_video').exists())
         self.assertFalse(DjangoJob.objects.filter(id='sync_saolei_daily').exists())
-        self.assertTrue(DjangoJob.objects.filter(id='delete_newest_queue').exists())
+        self.assertFalse(DjangoJob.objects.filter(id='delete_newest_queue').exists())
 
     def test_score_reference_job_runs_annually_in_utc_and_checks_on_startup(self):
         from apscheduler.schedulers.background import BackgroundScheduler

@@ -1,15 +1,16 @@
 import $axios from '@/http';
 import i18n from '@/i18n';
 import { serviceConfig } from '@/services/store';
+import { videoInfoDownloads } from '@/services/videoInfoService';
 import { local } from '@/store';
 import { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { hashRouter, installHashHistoryCleanup } from '@cy/support/hashHistory';
-import { mockVideoInfo } from '@cy/support/videoInfo';
+import { mockVideoInfo, seedVideoInfoCache } from '@cy/support/videoInfo';
 
 const fixedNow = new Date('2026-07-22T12:00:00Z').getTime();
 const fullDay = 86400000;
 
-const newestQueueResponse = {
+const latestUpdatesResponse = {
     101: JSON.stringify({
         state: 'c',
         software: 'e',
@@ -153,9 +154,13 @@ function mountGlobal() {
 }
 
 function mockHomeQueueRequests() {
-    const newest = Object.entries(newestQueueResponse).map(([id, json]) => ({ id: Number(id), ...JSON.parse(json) as Record<string, unknown> }));
+    const newest = Object.entries(latestUpdatesResponse).map(([id, json]) => ({ id: Number(id), ...JSON.parse(json) as Record<string, unknown> }));
     const metadata = mockVideoInfo([...newest, ...reviewQueueResponse]);
-    cy.intercept({ method: 'GET', pathname: '/api/video/newest_queue' }, { body: metadata.slice(0, newest.length) }).as('newestQueue');
+    cy.intercept({ method: 'GET', pathname: '/api/video/updates/latest' }, { body: { next_since: fixedNow,
+        items: [
+            { id: 103 },
+            ...metadata.slice(0, newest.length),
+        ] } }).as('newestQueue');
     cy.intercept({ method: 'GET', pathname: '/api/video/review_queue' }, { body: metadata.slice(newest.length) }).as('reviewQueue');
     cy.intercept({ method: 'GET', pathname: '/api/tournament/get_list' }, { body: normalTournamentResponse() }).as('normalTournaments');
     cy.intercept({ method: 'GET', pathname: '/api/news/events' }, { body: newsEvents }).as('newsEvents');
@@ -219,7 +224,8 @@ describe('HomeView components', () => {
         cy.contains('table:visible', '9.876').should('be.visible');
     });
 
-    it('loads newest videos from the videomanager newest_queue endpoint', () => {
+    it('loads the latest modified videos and skips deleted records', () => {
+        seedVideoInfoCache([{ id: 103, timems: 12345 }]);
         mountHomeView();
 
         cy.wait('@newestQueue').its('request.query').should('deep.equal', {});
@@ -229,6 +235,81 @@ describe('HomeView components', () => {
         cy.contains('table:visible', '2.517').should('be.visible');
         cy.contains('table:visible', '40.234').should('be.visible');
         cy.contains('table:visible', '2.038').should('be.visible');
+        cy.get('#pane-newest table').getTable().should((rows) => {
+            expect(JSON.stringify(rows[0])).to.contain('59.987');
+            expect(JSON.stringify(rows[1])).to.contain('40.234');
+            expect(JSON.stringify(rows)).not.to.contain('12.345');
+        });
+    });
+
+    it('refreshes incrementally, replaces repeated IDs and removes deleted videos', () => {
+        cy.clock().invoke('restore');
+        cy.clock(fixedNow, ['Date', 'setTimeout', 'clearTimeout']);
+        let refreshCount = 0;
+        const fixtures = [
+            { id: 101, ...JSON.parse(latestUpdatesResponse[101]) as Record<string, unknown> },
+            { id: 102, ...JSON.parse(latestUpdatesResponse[102]) as Record<string, unknown> },
+            ...reviewQueueResponse,
+            { id: 104, timems: 4444 },
+        ];
+        mockVideoInfo(fixtures, 'videoMetadata', (id) => id !== 101 || refreshCount < 2);
+        seedVideoInfoCache(fixtures);
+        const changed = { id: 101, player: 11, upload_time: '2026-07-22T08:00:00Z', state: 'a', ongoing_tournament: false };
+        const added = { id: 104, player: 12, upload_time: '2026-07-22T07:00:00Z', state: 'c', ongoing_tournament: false };
+        const batches = [
+            { next_since: fixedNow + 1000, items: [changed, added] },
+            { next_since: fixedNow + 2000, items: [{ ...added, state: 'd', player: 13 }, { id: changed.id }] },
+            { next_since: fixedNow + 2000, items: [{ id: changed.id }] },
+        ];
+        cy.intercept({ method: 'GET', pathname: '/api/video/updates' }, (request) => {
+            request.reply({ body: batches[refreshCount++] });
+        }).as('videoUpdates');
+        mountHomeView();
+        cy.wait('@newestQueue');
+        cy.wrap(null).should(() => {
+            expect(videoInfoDownloads.value).not.to.be.empty;
+        });
+        cy.tick(5000);
+        cy.get('#pane-newest table').getTable().should('have.length', 2);
+
+        cy.tick(5000);
+        cy.get('#tab-newest button').click();
+        cy.wait('@videoUpdates').its('request.query').should('deep.equal', { since: String(fixedNow) });
+        cy.wrap(null).should(() => {
+            expect(videoInfoDownloads.value).not.to.be.empty;
+        });
+        cy.tick(5000);
+        cy.get('#pane-newest table').getTable().should((rows) => {
+            expect(rows).to.have.length(3);
+            expect(JSON.stringify(rows[0])).to.contain('4.444');
+            expect(JSON.stringify(rows[1])).to.contain('59.987');
+            expect(JSON.stringify(rows[2])).to.contain('40.234');
+        });
+        cy.get('#pane-newest a[href="#/player/11"]').should('have.length', 1);
+
+        cy.tick(5000);
+        cy.get('#tab-newest button').click();
+        cy.wait('@videoUpdates').its('request.query').should('deep.equal', { since: String(fixedNow + 1000) });
+        cy.wrap(null).should(() => {
+            expect(videoInfoDownloads.value).not.to.be.empty;
+        });
+        cy.tick(5000);
+        cy.get('#pane-newest table').getTable().should((rows) => {
+            expect(rows).to.have.length(2);
+            expect(JSON.stringify(rows[0])).to.contain('4.444');
+            expect(JSON.stringify(rows[1])).to.contain('40.234');
+        });
+        cy.get('#pane-newest a[href="#/player/13"]').should('have.length', 1);
+
+        cy.tick(5000);
+        cy.get('#tab-newest button').click();
+        cy.wait('@videoUpdates').its('request.query').should('deep.equal', { since: String(fixedNow + 2000) });
+        cy.wrap(null).should(() => {
+            expect(videoInfoDownloads.value).not.to.be.empty;
+        });
+        cy.tick(5000);
+        cy.get('#pane-newest table').getTable().should('have.length', 2);
+        cy.get('@newestQueue.all').should('have.length', 1);
     });
 
     it('loads normal tournaments with relative state times', () => {

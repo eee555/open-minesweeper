@@ -12,7 +12,7 @@ from accountlink.saolei.tasks import enqueue_saolei_hourly_import
 from monitor.services import publish_monitor_snapshot
 from tournament.cache import TournamentCache
 from userprofile.models import EmailVerifyRecord
-from videomanager.services import delete_newest_queue
+from videomanager.cache import video_updates_cache
 from .services import cleanup_expired_tasks
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,13 @@ def sync_saolei_daily_catalogue():
 @util.close_old_connections
 def queue_saolei_hourly_import():
     enqueue_saolei_hourly_import()
+
+
+@util.close_old_connections
+def cleanup_video_updates():
+    removed = video_updates_cache.trim()
+    logger.info('Recent video updates cleanup: removed=%s', removed)
+    return removed
 
 
 @util.close_old_connections
@@ -64,7 +71,7 @@ def refresh_tournament_score_reference():
 def register_jobs(scheduler):
     # Remove the persisted job before the job store restores its deleted callable.
     DjangoJob.objects.filter(id__in=[
-        'refresh_state_always', 'delete_freezed_video', 'sync_saolei_daily', 'refresh_media_hot_reference',
+        'refresh_state_always', 'delete_freezed_video', 'sync_saolei_daily', 'refresh_media_hot_reference', 'delete_newest_queue',
     ]).delete()
 
     scheduler.add_job(
@@ -76,6 +83,11 @@ def register_jobs(scheduler):
         queue_saolei_hourly_import,
         trigger=CronTrigger(minute=0, timezone=scheduler.timezone),
         id='import_saolei_hourly', misfire_grace_time=600, coalesce=True, max_instances=1, replace_existing=True,
+    )
+    scheduler.add_job(
+        cleanup_video_updates,
+        trigger=CronTrigger(minute=0, timezone=scheduler.timezone),
+        id='cleanup_video_updates_hourly', misfire_grace_time=600, coalesce=True, max_instances=1, replace_existing=True,
     )
 
     scheduler.add_job(
@@ -112,16 +124,6 @@ def register_jobs(scheduler):
         replace_existing=True,
     )
     logger.info("Added weekly job: 'delete_old_job_executions'.")
-
-    scheduler.add_job(
-        delete_newest_queue,
-        trigger=CronTrigger(day_of_week='*', hour='01', minute='08'),
-        id='delete_newest_queue',
-        misfire_grace_time=300,
-        max_instances=1,
-        replace_existing=True,
-    )
-    logger.info("Added job 'delete_newest_queue'.")
 
     scheduler.add_job(
         delete_overdue_emailverifyrecord,
