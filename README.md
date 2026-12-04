@@ -29,6 +29,20 @@
 
 后端：
 
+邮件本地化使用 Django 原生 i18n，开发和部署环境需要完整 GNU gettext 工具。安装与编译步骤见[翻译目录维护](vitepress_doc/zh/guide/development/management-commands.md#邮件翻译目录)。
+
+1. 在 Windows 上配置 GNU gettext：
+
+   从 [Django 推荐的 Windows 下载页](https://mlocati.github.io/articles/gettext-iconv-windows.html)选择 **64 位、Static、ZIP**，解压到例如 `C:\Tools\gettext`，确认工具位于 `C:\Tools\gettext\bin`。
+
+   将该 `bin` 目录加入用户环境变量 `Path`，然后重新打开终端。也可以只在当前 PowerShell 中临时配置并验证：
+
+   ```powershell
+   $env:Path = 'C:\Tools\gettext\bin;' + $env:Path
+   Get-Command xgettext, msgmerge, msguniq, msgattrib, msgfmt
+   xgettext --version
+   ```
+
 1. 进入后端目录并创建虚拟环境；已有 `.venv` 时无需重新创建：
 
    ```powershell
@@ -61,6 +75,14 @@
    .\.venv\Scripts\python.exe manage.py makemigrations
    .\.venv\Scripts\python.exe manage.py migrate userprofile
    .\.venv\Scripts\python.exe manage.py migrate
+   ```
+
+1. 编译邮件翻译目录。以下命令从当前后端目录切入 `common`，编译后返回：
+
+   ```powershell
+   Push-Location common
+   ..\.venv\Scripts\python.exe ..\manage.py compilemessages
+   Pop-Location
    ```
 
 1. 启动开发后端：

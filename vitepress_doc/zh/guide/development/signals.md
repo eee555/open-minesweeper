@@ -5,6 +5,16 @@ description: 开源扫雷网后端Django信号触发关系详解，包括录像�
 
 # 信号触发关系
 
+## 录像增量爬取索引
+
+`videomanager.signals.publish_video_updates_on_save` 监听 `VideoModel.post_save`：新建或公开字段实际变化时，注册 `transaction.on_commit(..., robust=True)`。旧值复用 `capture_video_update`；解析字段与输出 Schema 共享 `PARSED_VIDEO_FIELDS`，还覆盖玩家、扩展记录引用、上传时间、审核状态、比赛标记和 board。相同值保存、内部压缩维护及 fixture 的 `raw` 保存不发布。`capture_expansion_update` / `publish_expansion_update` 处理 `ExpandVideoModel` 的录像标识、比赛标识实际变化，不处理仅管理员可见的冻结原因。
+
+`publish_bulk_video_updates` 复用 `videos_bulk_changed` 的固定 `video_ids`，覆盖标识绑定、解绑及比赛公开。提交后重新查询这批录像的当前公开状态，原子批量写入 `video:recent-updates` 及动态快照 Hash；发布时间不倒退，不逐条往返 Redis。批量入口不传 ID 就无法记录该批变更，后续新增入口须遵守这个事件契约。
+
+`capture_deleted_video_visibility` 在 `pre_delete` 只读取删除前的可见性，避免删除后读取延迟字段；`publish_deleted_video_update` 在 `post_delete` 为公开录像注册提交后发布，只传 ID、刷新变更时间并以空 JSON 覆盖旧动态快照，不保存删除前的其他字段。实例删除、QuerySet 删除、扩展记录和用户级联删除均覆盖；隐藏录像不发布。API 再过滤当前隐藏录像，已不存在的录像仅返回 ID；客户端先移除变化 ID 的旧数据，再重建仍能获取元信息和详情的录像。
+
+回滚不写入索引；Redis 发布失败只记日志，不阻断其他回调或录像保存。每小时清理由 APScheduler 直接执行 `common.apscheduler.cleanup_video_updates`，不经过 Django Tasks；录像保存同样不新增异步任务。记录窗口、故障边界及接口参数见 [缓存结构](./cache.md)。
+
 ## 录像分享图片清理
 
 `videomanager.signals.delete_video_share_preview` 监听 `VideoModel.post_delete`，通过 `transaction.on_commit(..., robust=True)` 尽力删除当前绘图版本、当前 board/level 摘要对应的已知缩略图，并扣减 Redis 参考计数。事务回滚不删除图片；图片不存在、文件无法删除或 Redis 出错只记录/跳过，不阻断其他提交回调。缺少 board 或删除实例没有加载 board/level 时不回源查询，残留图片由后台按冷数据回收。
@@ -47,7 +57,7 @@ NF 是独立维度，由 `VideoModel.right_ce == 0` 判断，不再使用模式 
 
 录像删除时，`videomanager.signals.delete_video_expansion` 在当前事务内清理扩展记录；从扩展记录发起的删除沿用 Django 级联，避免重复处理。`customranking` 不再维护数据库纪录模型；录像保存、删除信号均注册 `on_commit(..., robust=True)` 回调，读取当前录像与 Redis 纪录，仅对失效的最佳录像查库补位。复用捕获的旧玩家、级别处理分类迁移，回滚不发布变化；错误记录日志，不阻断其他提交回调，不新增并发锁或自动重试。批量状态更新显式调用 `customranking.services` 的 add/remove 入口。
 
-最新录像队列明确保留现状：删除录像不清理 `newest_queue` 快照，查询仍可能返回已删除 ID，只由既有裁剪和管理员移除功能维护。录像状态或比赛状态变化时按既有规则加入或移除队列；仅修改 `upload_time`、`player_id` 等快照字段时只更新已在队列中的条目，不会让已存在或被移除的录像重新入队。
+首页通过 `/api/video/updates/latest` 读取共享缓存中最近修改的 1000 条，后续使用 `/updates?since=...` 增量刷新。前端先移除变化 ID 的旧条目和解析缓存，再重建仍能获取元信息及详情的录像，正常缺失直接跳过，ID 仍占位。每小时清理超过 24 小时且不属于最近 1000 条的索引和快照；低活跃时保留更早记录。独立最新队列和管理员摘除入口已删除。
 
 纪念账号补录与 GSC 分别编排导入流程，复用现有标识绑定、文件比较及 `set_import_upload_time`，沿用原有统计、排行、勋章和比赛标识维护链；`is_memorial`、`is_active=False` 不排除合法录像的计分。
 
@@ -79,7 +89,7 @@ flowchart LR
     video_pre_save --> checkin_video_before_create[比赛录像检测]
     checkin_video_before_create --> video_post_save
 
-    video_post_save --> refresh_state_queue_on_video_save[刷新状态队列]
+    video_post_save --> publish_video_updates_on_save[发布最近变更与动态快照]
     video_post_save --> update_video_count_on_video_save[更新用户录像统计与上传额度]
     video_post_save --> add_created_video_to_checked_tournaments[将比赛录像挂载到比赛]
     video_post_save --> refresh_custom_pluck_rank_on_video_save[刷新pluck纪录]
@@ -144,7 +154,7 @@ flowchart LR
 
     click capture_video_update "#signal-function-map" "保存前记录录像旧状态，用于保存后判断副作用"
     click checkin_video_before_create "#signal-function-map" "录像创建前，根据用户参赛缓存判断是否属于比赛录像"
-    click refresh_state_queue_on_video_save "#signal-function-map" "根据录像状态同步普通录像队列"
+    click publish_video_updates_on_save "#signal-function-map" "提交后发布最近变更及动态快照"
     click update_video_count_on_video_save "#signal-function-map" "一次用户统计 UPDATE 合并数量、空间及需要提升的上传额度，归属转移使用条件 UPDATE"
     click add_created_video_to_checked_tournaments "#signal-function-map" "录像创建后写入命中的比赛录像关系"
     click refresh_custom_pluck_rank_on_video_save "#signal-function-map" "录像保存后刷新自定义 pluck 排行"
@@ -197,7 +207,7 @@ GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许
 | 删除小游戏排行成绩 | `minigame.signals.delete_cached_score` |
 | 捕获字段旧值 | `capture_video_update` |
 | 比赛录像检测 | `checkin_video_before_create` |
-| 刷新状态队列 | `refresh_state_queue_on_video_save` |
+| 发布最近变更 | `publish_video_updates_on_save` |
 | 更新用户录像统计与上传额度 | `update_video_count_on_video_save` |
 | 删除用户录像统计 | `update_video_count_on_video_delete` |
 | 删除关联扫雷资料 | `userprofile.signals.delete_user_ms` |
@@ -239,7 +249,7 @@ GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许
 
 `medal.signals.invalidate_summary_on_evidence_delete`监听`VideoModel`及`TournamentParticipant`的`pre_delete`。在授予证据外键被`SET_NULL`前查询受影响玩家，按主键顺序取得玩家锁，并在同一删除事务内删除对应`PlayerMedalSummary`。事务提交后再删 `medal:display:v4:{user_id}`；删除回滚时摘要和状态键都还在。下次摘要读取补齐已置空的证据链接。自然进度和授予资格继续由既有后台评估处理；展示键删除不改变 `MedalScan`；下一次录像刷新仍增量处理受影响难度和证据，展示读取缺键时批量查摘要或授予回填，不回扫历史录像。
 
-标识绑定、解绑和比赛录像公开保留 `QuerySet.update()`，它们不会触发 `post_save`。业务入口通过 `videomanager.events.videos_bulk_changed` 发送受影响的 `player_ids`，可选附带单名玩家的 `video_ids`、是否有录像失去资格的 `lost_qualification` 及其难度 `lost_levels`，由勋章接收器去重，并为每名玩家注册独立的 `transaction.on_commit(..., robust=True)` 回调；事务回滚不入队，单名玩家入队失败会记录错误日志，不阻断其他玩家或缓存更新。比赛批量公开的最新队列及各排行也分别使用独立的 robust 提交回调，缓存与勋章入队互不依赖成功；这些回调暂不自动重试。入队函数在 MySQL 上以按「玩家 ID 加库名」命名的 `GET_LOCK` 串行化，在入队事务提交后释放，不锁玩家行，因此不等待正在运行的勋章评估；命名锁只在入队方之间竞争，正常持有毫秒级；等锁超过 `medal.utils.QUEUE_LOCK_TIMEOUT` 秒时不再等待、记录警告并照常入队，此时可能多排重复任务，任务在玩家行锁下串行执行，结果不变。释放结果不是成功时同样记录警告并关闭连接，避免持久连接上遗留的会话锁拖慢后续入队。非 MySQL 数据库不使用命名锁，改由入队事务锁定玩家行串行化。入队事务为 `durable`，嵌在外层事务中调用会直接报错，业务事务内须经 `transaction.on_commit` 入队。在数据库按任务路径、`READY` 状态和玩家参数判断是否已有任务，不读取全队列 JSON。新插入的 `task_refresh_player_medals` 优先级为 1，3 秒后才可执行；已有 `READY` 任务时合并参数，不推迟原有较早时间；异常过晚时间提前到当前 3 秒延迟上限。合并查询期间若任务已被 worker 领取，另排新任务承接变更。补发任务优先级仍是 0，创建后即可执行。`on_commit()` 回调仍同步执行，不能据此认定请求没有入队开销。
+标识绑定、解绑和比赛录像公开保留 `QuerySet.update()`，它们不会触发 `post_save`。业务入口通过 `videomanager.events.videos_bulk_changed` 发送受影响的 `player_ids`，可选附带单名玩家的 `video_ids`、是否有录像失去资格的 `lost_qualification` 及其难度 `lost_levels`，由勋章接收器去重，并为每名玩家注册独立的 `transaction.on_commit(..., robust=True)` 回调；事务回滚不入队，单名玩家入队失败会记录错误日志，不阻断其他玩家或缓存更新。比赛批量公开的变更缓存及各排行也分别使用独立的 robust 提交回调，缓存与勋章入队互不依赖成功；这些回调暂不自动重试。入队函数在 MySQL 上以按「玩家 ID 加库名」命名的 `GET_LOCK` 串行化，在入队事务提交后释放，不锁玩家行，因此不等待正在运行的勋章评估；命名锁只在入队方之间竞争，正常持有毫秒级；等锁超过 `medal.utils.QUEUE_LOCK_TIMEOUT` 秒时不再等待、记录警告并照常入队，此时可能多排重复任务，任务在玩家行锁下串行执行，结果不变。释放结果不是成功时同样记录警告并关闭连接，避免持久连接上遗留的会话锁拖慢后续入队。非 MySQL 数据库不使用命名锁，改由入队事务锁定玩家行串行化。入队事务为 `durable`，嵌在外层事务中调用会直接报错，业务事务内须经 `transaction.on_commit` 入队。在数据库按任务路径、`READY` 状态和玩家参数判断是否已有任务，不读取全队列 JSON。新插入的 `task_refresh_player_medals` 优先级为 1，3 秒后才可执行；已有 `READY` 任务时合并参数，不推迟原有较早时间；异常过晚时间提前到当前 3 秒延迟上限。合并查询期间若任务已被 worker 领取，另排新任务承接变更。补发任务优先级仍是 0，创建后即可执行。`on_commit()` 回调仍同步执行，不能据此认定请求没有入队开销。
 
 ## 录像存储转换
 

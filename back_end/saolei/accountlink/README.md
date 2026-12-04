@@ -75,7 +75,7 @@ OAuth 错误码仅记录白名单值，其他值显示 `unknown`。不记录异�
 
 现在开放 `/api/accountlink/saolei/` 下的新 Ninja API 和前端账号卡片。权限统一在 API 层处理：只有已验证关联账号本人可以刷新资料、修改自动同步设置、同步目录或导入录像；本地目录和摘要可公开读取。每次手动请求只同步一页目录或导入一条录像，由前端顺序控制整个流程；关闭窗口或停止后保留已完成的进度。旧爬取接口和旧 Task 仍关闭，不恢复网页爬虫。
 
-`AccountSaolei.auto_sync` 默认 `True`，迁移后已有账号及新绑定账号均默认启用。自动同步分两阶段：统一 APScheduler 每天 03:30（调度器时区，当前 UTC）直接执行资料和增量目录同步，按每批最多 50 个录像 ID 调用 `video_info` 刷新元数据，不创建后台任务或下载文件；每小时整点入队一条低优先级 Django Task，按录像 ID 逐个下载待导入来源，整轮最多尝试 100 条，失败也计入上限，不再逐条请求详情。小时任务仍 READY／RUNNING 时不重复入队。两个阶段都尊重开关和有效绑定；关闭后仍可手动同步，也不影响站长命令。
+`AccountSaolei.auto_sync` 默认 `True`，迁移后已有账号及新绑定账号均默认启用。自动同步分两阶段：统一 APScheduler 每天 03:30（调度器时区，当前 UTC）直接执行资料和增量目录同步，按每批最多 50 个录像 ID 调用 `video_info` 刷新元数据，不创建后台任务或下载文件；每小时整点入队一条低优先级 Django Task，按录像 ID 逐个下载待导入来源，整轮最多尝试 100 条，失败也计入上限，不再逐条请求详情。小时任务仍 READY／RUNNING 时不重复入队。两个阶段都尊重开关和有效绑定；关闭后仍可通过网页手动同步；管理命令默认也尊重开关，只有显式指定 `--ignore-auto-sync` 才包含已关闭的账号。
 
 网页、每日目录调度、每小时导入任务和管理命令通过 `ThrottledTransport` 共用 Redis 节流键，数据请求至少间隔 2.1 秒，文件请求至少间隔 0.4 秒。只协调站内共享配额，HTTP、认证、响应校验和下载继续复用依赖。竞争等待最多 6 秒，超时或上游限流返回 429 并停止当前手动流程，不无限重试。
 
@@ -101,7 +101,7 @@ OAuth 错误码仅记录白名单值，其他值显示 `unknown`。不记录异�
 - 三个旧 Django Task 路径保留为失败入口，处理升级前已入队的任务，并禁止管理员重启这些爬取任务。部署时需要重启 Web 和任务 worker，使它们加载新代码；不清除历史任务或业务数据。
 - 前端使用新 Ninja 目录、摘要和同步接口，不再查询旧任务状态或旧来源字段。
 
-管理命令在同一进程共用客户端，串行完成资料、目录和文件导入，不创建 Django Task。部署后在服务器配置 `secrets.json` 中的 `saolei_api_key`，先核对原文件哈希并运行结构迁移，再小范围联调：
+管理命令在同一进程共用客户端，串行完成资料、目录和文件导入，不创建 Django Task。默认跳过 `auto_sync=False` 的账号，指定 `--account-id` 或 `--full` 也不例外；需要绕过时另加 `--ignore-auto-sync`，不会修改账号原有开关状态。执行中会在每个账号的元数据阶段、每条文件下载前复查开关，已经开始的操作仍可能完成。部署后在服务器配置 `secrets.json` 中的 `saolei_api_key`，先核对原文件哈希并运行结构迁移，再小范围联调：
 
 ```bash
 python manage.py backfill_video_hashes
@@ -111,11 +111,12 @@ python manage.py sync_saolei_api --account-id 101 --full
 python manage.py sync_saolei_api --all-linked --full
 python manage.py sync_saolei_api --all-linked --phase metadata
 python manage.py sync_saolei_api --all-linked --phase videos --limit 100
+python manage.py sync_saolei_api --account-id 101 --phase videos --ignore-auto-sync
 ```
 
 `--account-id` 是扫雷网账号 ID，可重复指定；只处理已验证且与 `AccountSaolei.parent` 一致的绑定，不自动修复绑定。`--phase` 默认为 `all`，先批量更新所有选中账号的目录和详情，再逐个下载；`metadata` 只运行第一阶段，`videos` 只按本地 URL 导入，不请求 `stats`、列表或详情。`--limit` 限制整轮导入尝试数，默认不限；`--full` 仅用于 `all` 或 `metadata`。只有涉及文件导入的阶段要求存量录像哈希完整。旧任务指针随结构迁移删除，不另设清理接口。
 
-中断续跑或以后增量更新使用 `python manage.py sync_saolei_api --all-linked`，去掉 `--full`。每次运行还会扫描本地白名单内所有尚未关联本站录像的记录（含已标记跳过的），从头按 `remote_id` 升序补导。`--full` 从 0 重新对账目录，不清空新表，也不回退已保存的成功游标。
+中断续跑或以后增量更新使用 `python manage.py sync_saolei_api --all-linked`，去掉 `--full`。每次运行还会扫描选中账号本地白名单内所有尚未关联本站录像的记录（含已标记跳过的），从头按 `remote_id` 升序补导。`--full` 从 0 重新对账目录，不清空新表，也不回退已保存的成功游标。
 
 资料或单条录像失败不撤销绑定和既有成功结果；管理命令失败会汇总并返回非零退出码。鉴权失败或限流立即停止，不自动重试。任何录像导入失败（包括网络、上游、文件、解析、绑定或写入故障）都会把来源的 `import_rejected` 置为 `True`，所以每小时自动任务每轮都从最小的未完成 `remote_id` 开始，不会反复卡在同一批记录上，无需游标。执行期间请勿并行运行多个同步命令。手动流程遇到失败继续下一条，网络故障、鉴权或限流则停止后续请求。
 

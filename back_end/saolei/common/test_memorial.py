@@ -23,7 +23,7 @@ from msuser.models import UserMS
 from userprofile.forms import EmailForm, UserRetrieveForm
 from userprofile.models import UserProfile
 from utils.parser import MSVideoParser
-from videomanager.cache import cache, newest_cache
+from videomanager.cache import cache, video_updates_cache
 from videomanager.models import VideoModel
 
 
@@ -108,8 +108,8 @@ class MemorialUploadTests(MemorialFixtures, TestCase):
         directory = self.enterContext(TemporaryDirectory())
         self.enterContext(override_settings(MEDIA_ROOT=directory))
         key = f'memorial-tests:{uuid.uuid4().hex}'
-        self.enterContext(patch.object(newest_cache, 'key', key))
-        self.addCleanup(cache.delete, key)
+        self.enterContext(patch.object(video_updates_cache, 'key', key))
+        self.addCleanup(cache.delete, key, video_updates_cache.metadata_key)
         self.when = timezone.now() - timedelta(days=3650)
 
     def replay(self, name='standard_gsc.evf'):

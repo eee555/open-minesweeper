@@ -11,9 +11,6 @@
         <BaseButton :disabled="freezing || unfreezing" @click="updateVideo(videoid)">
             {{ t('button.update') }}
         </BaseButton>
-        <BaseButton @click="removeNewest(videoid)">
-            {{ t('local.removeNewest') }}
-        </BaseButton>
     </div>
     <div>
         {{ t('local.field') }}<select v-model="videofield" class="base-select" style="width: 100%" :aria-label="t('local.field')">
@@ -146,10 +143,6 @@ const updateVideo = (id: number) => {
     proxy.$axios.post<unknown>('video/update/', { id: id }).then(setVideoResponse).catch(httpErrorNotification);
 };
 
-const removeNewest = (id: number) => {
-    proxy.$axios.post<unknown>('/api/video/newest_queue/remove', { id: id }).then(setVideoResponse).catch(httpErrorNotification);
-};
-
 function previewVideo() {
     preview(videoid.value);
 }
@@ -162,7 +155,6 @@ function videoFieldLabel(field: string) {
 
 const i18nMessages = {
     'zh-cn': { local: {
-        removeNewest: '从最新录像中移除',
         field: '字段',
         selectField: '选择字段',
         videoModel: '录像信息（VideoModel）',
@@ -171,7 +163,6 @@ const i18nMessages = {
         unfreezeVideo: '解冻录像',
     } },
     en: { local: {
-        removeNewest: 'Remove from latest videos',
         field: 'Field',
         selectField: 'Select a field',
         videoModel: 'Video information (VideoModel)',
@@ -180,7 +171,6 @@ const i18nMessages = {
         unfreezeVideo: 'Unfreeze video',
     } },
     es: { local: {
-        removeNewest: 'Eliminar de las últimas repeticiones',
         field: 'Campo',
         selectField: 'Seleccionar un campo',
         videoModel: 'Información del video (VideoModel)',

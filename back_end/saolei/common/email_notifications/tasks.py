@@ -15,6 +15,7 @@ from userprofile.models import UserProfile
 from userprofile.utils import EMAIL_NOTIFICATION_FLAGS, EmailNotificationType
 from videomanager.models import VideoModel
 from .mail import NotificationEmail
+from .services import notification_objects
 
 logger = logging.getLogger(__name__)
 
@@ -50,8 +51,12 @@ def task_send_staff_notification(notification_type: str, object_ids: list[int]) 
     try:
         kind = EmailNotificationType(notification_type)
         model, filters, review_path = SOURCES[kind]
-        pending_ids = list(model.objects.filter(pk__in=object_ids, **filters).order_by('pk').values_list('pk', flat=True))
-        if not pending_ids:
+        pending = model.objects.filter(pk__in=object_ids, **filters).order_by('pk')
+        total = pending.count()
+        if not total:
+            return 0
+        objects = notification_objects(pending, kind)
+        if not objects:
             return 0
         recipients = list(UserProfile.objects.filter(
             is_active=True, is_staff=True, is_memorial=False,
@@ -65,10 +70,10 @@ def task_send_staff_notification(notification_type: str, object_ids: list[int]) 
             continue
         try:
             # No retry: a timeout can mean the provider already accepted it.
-            message = NotificationEmail(kind, pending_ids, review_path, recipient)
+            message = NotificationEmail(kind, objects, review_path, recipient, total=total)
             accepted = send_budgeted_email(message)
             sent += accepted
-            logger.info('Notification send result: type=%s objects=%s recipient_id=%s accepted=%s', kind, pending_ids, recipient.pk, accepted)
+            logger.info('Notification send result: type=%s objects=%s recipient_id=%s accepted=%s', kind, object_ids, recipient.pk, accepted)
         except Exception:
-            logger.exception('Notification send failed: type=%s objects=%s recipient_id=%s', kind, pending_ids, recipient.pk)
+            logger.exception('Notification send failed: type=%s objects=%s recipient_id=%s', kind, object_ids, recipient.pk)
     return sent

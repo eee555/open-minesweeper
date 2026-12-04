@@ -1,10 +1,24 @@
 # 后端自定义管理命令
 
-本文档记录自定义 Django 管理命令及本地数据初始化入口。均在 `back_end/saolei` 目录下执行，管理命令的完整参数可通过 `--help` 查看：
+本文档记录自定义 Django 管理命令及本地数据初始化入口。除单独注明外，均在 `back_end/saolei` 目录下执行，管理命令的完整参数可通过 `--help` 查看：
 
 ```bash
 python manage.py <command> --help
 ```
+
+## 邮件翻译目录
+
+邮件使用 Django 原生 i18n。先安装完整 GNU gettext 工具（Debian/Ubuntu：`sudo apt-get install gettext`；Windows 按 [Django 官方说明](https://docs.djangoproject.com/en/6.1/topics/i18n/translation/#gettext-on-windows)安装并将 bin 目录加入当前终端 PATH），需包含 `xgettext`、`msgmerge`、`msguniq`、`msgattrib` 和 `msgfmt`。
+
+从 `back_end/saolei/common` 执行内置命令，可避免扫描虚拟环境和无关资源：
+
+```bash
+python ../manage.py makemessages -l zh_Hans -l es
+# 编辑 locale 中的 .po 译文后：
+python ../manage.py compilemessages
+```
+
+英文为源文案，简体中文和西班牙语目录分别是 `common/locale/zh_Hans` 和 `common/locale/es`。只提交 UTF-8 无 BOM 的 `.po`，不提交生成的 `.mo`；修改译文后须编译并重启 worker。CI 与生产 `start.sh` 已在测试或启动前编译，编译失败不继续启动。通知运行约定见仓库 `back_end/saolei/common/email_notifications/README.md`。
 
 ## 录像分享预览
 
@@ -85,7 +99,7 @@ ID 和资料仅为示例，须替换为已核实的空缺；另支持 `--firstna
 
 ### `sync_saolei_api`
 
-位置：`accountlink/management/commands/sync_saolei_api.py`。使用服务器 `secrets.json` 的 `saolei_api_key`，只处理已验证且关联一致的扫雷网账号。首批由此命令完成；迁移后已开放新 Ninja API 与前端手动同步，并增加每日自动同步任务。站长命令不受用户 `auto_sync` 开关影响；涉及文件导入的阶段无视 `import_rejected` 标记，会重试所有尚未关联本站录像的白名单来源，是导入失败后的强制重试通道。
+位置：`accountlink/management/commands/sync_saolei_api.py`。使用服务器 `secrets.json` 的 `saolei_api_key`，只处理已验证且关联一致的扫雷网账号。首批由此命令完成；迁移后已开放新 Ninja API 与前端手动同步，并增加每日自动同步任务。管理命令默认跳过 `auto_sync=False` 的账号，资料、目录和文件导入阶段都适用；只有显式指定 `--ignore-auto-sync` 才忽略开关，且不修改开关本身。涉及文件导入的阶段无视 `import_rejected` 标记，会重试所有尚未关联本站录像的白名单来源，是导入失败后的强制重试通道。
 
 部署时先使用已有 `backfill_video_hashes` 补齐存量原文件哈希，再运行 `makemigrations accountlink --noinput` 并核对生成结果，最后运行 `migrate`。迁移文件按仓库惯例不跟踪，编号取决于服务器已有历史；应生成删除旧 `VideoSaolei`、创建独立 `SaoleiApiVideo` 及账号字段变更的结构迁移，保留账号绑定、本站录像、扩展记录及文件。首次运行可先指定一个扫雷网账号 ID 核对结果，再处理全部绑定：
 
@@ -95,9 +109,12 @@ python manage.py sync_saolei_api --all-linked --full
 python manage.py sync_saolei_api --all-linked
 python manage.py sync_saolei_api --all-linked --phase metadata
 python manage.py sync_saolei_api --all-linked --phase videos --limit 100
+python manage.py sync_saolei_api --account-id 101 --phase videos --ignore-auto-sync
 ```
 
 `--account-id` 可重复指定；`--all-linked` 表示全部已验证绑定，两者必须选择其一。`--full` 从 0 重新扫描目录，不清空数据、不回退账号成功游标；去掉此选项用于增量和中断续跑。`--page-size` 默认为 200，取值 1 至 1000。
+
+`--account-id`、`--all-linked` 和 `--full` 都不会隐式绕过自动同步开关；必须额外指定 `--ignore-auto-sync`。未指定该参数时，在每个账号元数据阶段和每条文件下载前复查开关；已经开始的操作仍可能完成。因开关关闭而跳过的账号不算绑定错误，也不计为导入失败。
 
 `--phase` 默认为 `all`：先完成选中账号的资料、目录和批量详情同步（`video_info` 每批最多 50 个 ID，刷新元数据），再按录像 ID 逐个下载导入。`--phase metadata` 只更新元数据，不下载文件；`--phase videos` 不请求 `stats`、`video_list` 或 `video_info`，直接按录像 ID 下载待导入来源。`--limit` 是整轮导入的尝试次数上限（失败也计入），默认不限；`--full` 不能与 `--phase videos` 一起使用。涉及文件导入的阶段要求所有存量录像的原文件哈希完整，metadata 阶段不要求。
 
@@ -201,7 +218,7 @@ python manage.py rebuild_minigame_ranks --ranking-key left-click-b-50-v1
 
 ### `compact_video_cache`
 
-精简 `newest_queue` 与四种自定义 pluck 榜详情 Hash 的重复展示字段，并删除已停止维护的 `freeze_queue`、`review_queue`。不扫描 Redis keyspace，也不重建最新队列成员；并发修改或删除的成员不会被旧值覆盖或重新加入。
+精简四种自定义 pluck 榜详情 Hash 的重复展示字段，并删除已停止维护的 `newest_queue`、`freeze_queue`、`review_queue`。不扫描 Redis keyspace，不修改共享录像变更索引及动态快照；并发修改或删除的 pluck 成员不会被旧值覆盖或重新加入。
 
 ```bash
 python manage.py compact_video_cache --dry-run
@@ -567,15 +584,11 @@ python manage.py delete_legacy_speedranking_cache
 
 `--dry-run` 仅列出匹配的 key 并统计数量。
 
-### `delete_newest_queue`
+### 录像变更缓存清理
 
-位置：`videomanager/management/commands/delete_newest_queue.py`
+独立最新队列及 `delete_newest_queue` 命令已移除。`runapscheduler` 每小时整点直接执行 `common.apscheduler.cleanup_video_updates`，原子删除超过 24 小时且不属于全局最近 1000 条的索引和动态快照，不经过 Django Tasks。删除记录也占位；低活跃时最近 1000 条保留超过 24 小时，不足 1000 条时全部保留。
 
-裁剪 Redis 最新录像队列，读取 Hash 并在 Python 中按上传时间排序，保留最新 1000 条，上传时间相同时保留 ID 较大的录像。不再按 7 天期限删除；不足 1000 条时全部保留。写入时不裁剪，允许暂时超过上限，由后台任务每天 01:08 统一裁剪；也可运行本命令立即清理。
-
-```bash
-python manage.py delete_newest_queue
-```
+部署后重启后端和调度器。调度器启动时注销旧的每日清理任务；`compact_video_cache` 可清理遗留队列 key。
 
 ## 后台任务与定时任务
 
@@ -625,7 +638,7 @@ python manage.py refresh_monitor_snapshot
 | `sync_saolei_metadata_daily` | 每天 03:30（调度器时区，当前 UTC） | APScheduler 直接同步启用账号的资料和增量目录，每批最多 50 个 ID 补取详情及 URL；不下载文件、不创建 Django Task |
 | `import_saolei_hourly` | 每小时整点 | 入队一条低优先级 Django Task，按 `remote_id` 升序逐个下载启用账号的待导入录像，整轮最多尝试 100 条（含失败）；任何失败都标记来源并交由 `sync_saolei_api` 重试；上一轮未完成时不重复入队 |
 | `delete_old_job_executions` | 每天 00:03 | 清理超过 7 天的 APScheduler 执行记录 |
-| `delete_newest_queue` | 每天 01:08 | 按上传时间保留最新 1000 条，允许两次清理之间暂时超过上限 |
+| `cleanup_video_updates_hourly` | 每小时整点 | 直接执行 `common.apscheduler.cleanup_video_updates`，清理超过 24 小时且不属于最近 1000 条的录像变更索引和动态快照 |
 | `delete_overdue_emailverifyrecord` | 每周一 01:03 | 清理 1 小时以前的邮箱验证码 |
 | `delete_overdue_captcha` | 每周一 01:05 | 清理过期图形验证码 |
 | `delete_overdue_tasks` | 每周一 01:10（`settings.TIME_ZONE`，当前为 UTC） | 按 `config/common.py` 的保留期限分批清理成功的后台任务，删除总量不限 |

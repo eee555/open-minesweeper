@@ -10,6 +10,24 @@
 
 `VideoModel` 是多个 app 的事实事件源。任何保存 `VideoModel` 的代码都应尽量使用 `save(update_fields=[...])`，让信号接收器能判断本次修改的影响范围。
 
+## 录像最近变更与首页列表
+
+`GET /api/video/updates?since=<Unix 毫秒时间戳>` 匿名可用，返回 `{next_since, items}`。`items` 包含录像 ID 及仍可用的玩家、上传时间、审核状态、`ongoing_tournament=false`；已删除或缺少动态快照的条目仅含 `id`。按更新时间升序，每个 ID 只保留最新一次变更，不逐条返回 `updated_at`。`next_since` 为本次读取的最大更新时间，在权限过滤前计算；未读取到记录时沿用传入的 `since`。下次请求直接使用 `next_since`，`since` 包含边界；调用方先移除变化 ID 的本地条目和解析缓存，再通过元信息及 `staticdetailbatch` 重建仍可获取的录像，正常缺失直接跳过，不追加重复行。不分页或静默截断；动态字段直接由缓存提供。接口对每个 IP 限流为每 2 秒 1 次，禁止 HTTP 缓存。
+
+Redis 的 `video:recent-updates` zset 保存录像 ID 和发布时间，`video:recent-updates:metadata` Hash 保存动态快照；两者原子批量更新。删除时只发布 ID，用空 JSON 覆盖旧快照，不保存删除前的动态字段或额外状态标记。发布时间不倒退，查询包含边界，支持爬虫按时间续爬。上传时间保留原有精度，不新增数据库更新时间字段。新建录像、公开字段实际变化、重新解析、扩展标识变化及比赛公开均在数据库提交后发布。`PARSED_VIDEO_FIELDS` 同时供输出 Schema 和变更字段清单复用；内部压缩维护、相同值保存、仅修改管理员冻结原因不发布。
+
+写入和清理复用 django-redis 的 `get_redis_connection()` 连接及 redis-py `transaction()`：WATCH 索引和快照两个 key，读取当前状态后通过事务 pipeline 批量执行 `ZADD/HSET` 或 `ZREM/HDEL`，不使用 Lua。并发变更使 WATCH 失效时重新读取并提交，避免发布时间倒退、误删刚更新的录像或并发清理后少于保留数量。用法见 [django-redis 原生连接](https://github.com/jazzband/django-redis#raw-client-access) 和 [redis-py 事务说明](https://redis.io/docs/latest/develop/clients/redis-py/transpipe/)。
+
+首页首次通过 `GET /api/video/updates/latest` 取得全局最近修改的 1000 条，同样返回 `{next_since, items}`，`items` 按修改时间降序；空缓存返回 `next_since=0`。后续刷新请求 `/updates?since=<next_since>`，先移除本次变化 ID 的旧条目，再重建并前移仍可获取的录像，避免边界重放或多次修改产生重复行。前端保留最近 1000 个 ID，不可重建的 ID 仍占位、不向后补齐，所以可能显示不足 1000 条。变化项绕过并失效旧解析缓存，详情正常缺失时跳过；网络失败仍保留原游标重试。未变化条目沿用已加载的详情，重建完成后一起更新列表和游标。不按上传时间或审核状态再次筛选。独立的 `newest_queue`、每日裁剪任务及管理员手动摘除入口均已移除。
+
+`videos_bulk_changed` 的发送方须传递本次固定的 `video_ids`。标识绑定、解绑和比赛批量公开复用该信号；后续新增批量更新公开字段的入口，也必须提供对应录像 ID，不能依赖不触发保存信号的 `QuerySet.update()` / `bulk_update()`。
+
+只发布当前公开录像；API 层再批量过滤仍存在的隐藏比赛录像，对本人和管理员同样过滤。公开录像的删除也在提交后刷新 zset 时间，只保留 ID 并清空旧动态快照；API 对数据库中已不存在的 ID 同样只返回 ID，避免旧快照复活本地数据。隐藏录像的修改及删除不发布，删除前只读取可见性，不捕获动态快照，支持实例、QuerySet、扩展记录级联及玩家级联删除。删除回滚不发布变化。
+
+`runapscheduler` 每小时整点直接执行 `common.apscheduler.cleanup_video_updates`，同步清理索引和动态快照，不经过 Django Tasks：全局最近 1000 条始终保留（含删除），只删除其余超过 24 小时的记录。读写不裁剪，查询按实际保留记录响应；低活跃时最近 1000 条可以超过 24 小时。部署后重启后端及调度器即可，无需模型迁移。旧任务由调度器启动时注销，旧 Redis key 可用 `compact_video_cache` 清理。
+
+索引首次上线、Redis 清空或丢失后从空开始，现有数据库无法准确重建历史变更时间。发布失败只记录日志，不回滚录像保存，也不自动重试；查询 Redis 失败返回 503。该接口提供尽力记录的短期变更索引，不保证 Redis 故障期间的完整性。新接入的爬虫先通过现有批量接口取得全量数据，再持续读取这份索引；中断超过 24 小时需要重新核对全量。
+
 ## 玩家外键索引部署
 
 录像查询使用 `video_state_player_level_idx(state, player_id, level)`。将 `state` 放在首列后，组合索引仍能支持按状态和玩家筛选，InnoDB 会用独立的 `player_id` 索引维护外键。这样绑定和解绑更新录像状态时，不会因这个外键索引而等待勋章评估持有的玩家行锁。
@@ -45,12 +63,12 @@ python3 manage.py migrate
 
 未命中时只解析一次，向 `create_from_parser(..., original_hash=...)` 传入已算好的摘要，随新录像一起保存。`original_hash` 使用 `unique=True`，由数据库阻止重复哈希写入；字段自带唯一索引，已移除原来的 `video_original_hash_idx` 普通索引。保留 `null=True, blank=True`，允许多条未填充的 NULL 记录，但空字符串也是唯一值。部署时需生成并执行结构迁移；不额外扫描历史重复哈希，也不自动删除重复录像。存量由 `backfill_video_hashes` 补齐，覆盖上次回填后旧代码创建的空哈希记录。
 
-导入传给 `create_from_parser(..., upload_time=...)` 的时间在创建信号中参与 check-in 判断，避免历史文件按当前时间误入正在进行的比赛。由于 `auto_now_add`，创建后仍通过 `videomanager.services.set_import_upload_time` 显式保存来源时间；复用文件只在指定时间更早时保存，继续触发排行信号。最新队列只更新已在队列中的快照，不会因已有录像的时间修正重新入队。
+导入传给 `create_from_parser(..., upload_time=...)` 的时间在创建信号中参与 check-in 判断，避免历史文件按当前时间误入正在进行的比赛。由于 `auto_now_add`，创建后仍通过 `videomanager.services.set_import_upload_time` 显式保存来源时间；复用文件只在指定时间更早时保存，继续触发排行信号。上传时间修正会作为一次修改发布到共享变更缓存。
 
 创建时需要触发：
 
 - `tournament`：`pre_save(VideoModel)` 根据 `ExpandVideoModel.identifier` / `ExpandVideoModel.tournament_identifier` 执行比赛 check-in，并可能设置 `ongoing_tournament=True`，同时暂存命中的比赛；`post_save(VideoModel)` 在录像获得主键后消费该临时结果，写入比赛的 `videos` 多对多关系。
-- `videomanager`：创建后需要进入对应审核队列或最新队列；队列副作用应由 `videomanager.signals` 统一处理。
+- `videomanager`：由保存信号在提交后发布最近变更及动态快照。
 - `msuser`：创建时按普通录像计数，并按符合条件的高级成绩提升上传额度。旧竞速纪录信号已移除。
 - `effranking`：提交后读取数据库生成的 Thrp，尝试刷新对应级别的个人最佳及 sum；录像须为 STD、OFFICIAL、非隐藏比赛录像。
 - `customranking`：自定义 pluck 排行需要录像满足 `OFFICIAL`、非隐藏比赛录像、合法自定义配置、`pluck is not None`。`VideoModel` 保存后的信号在事务提交后直接维护 Redis 纪录。
@@ -86,7 +104,7 @@ python3 manage.py migrate
 - `videomanager.signals.delete_video_expansion` 在录像删除事务内清理对应 `ExpandVideoModel`；事务回滚会一起恢复。若删除源本来就是扩展记录实例或 QuerySet，则交给原有级联处理，避免重复删除。
 - `customranking.signals.refresh_custom_pluck_rank_on_video_delete` 在事务提交后检查该录像是否保持缓存纪录，仅对受影响分类从剩余合格录像补位 Redis。批量待删录像不会被重新选入；没有候选时同时移除 zset/hash 项，删除回滚不发布变化。用户级联删除同样清理缓存，不重建已删除用户的纪录。
 - 文件继续由 `django-cleanup` 在事务提交后删除；计数、竞速与效率榜、外站导入引用沿用各自已有逻辑。
-- **最新录像队列保持现状**：数据库删除不移除 `newest_queue` 快照，最新录像接口仍可能返回已删除的 ID。队列只按既有规则裁剪或由管理员单独移除，不增加删除信号清理或读取时查库过滤。
+- **删除事件保留在共享变更缓存**：只发布 ID、清空旧动态快照，占用最近 1000 条的名额；首页先移除旧条目，详情缺失时不重建，不补齐名额。
 - **比赛普通删除不立即重算。** 删除录像会清除比赛的多对多关联，暂时保留已结算成绩、名次、积分和历史最好成绩。显式重算按赛种及成绩来源处理：打卡赛和 GSC 录像来源不再计入已删除录像，GSC 手工来源保留录入成绩但仍参与全场排名及积分更新。新赛种须提供自己的删除及重算规则。站长 API 已提供比赛 ID 和日志警告，隐藏页面已增加删除警告和确认；未来通知主办方的私信尚未实现，详见 [比赛录像删除与成绩一致性](../tournament/VIDEO_DELETION_PLAN.md)。
 
 删除流程本身不修改模型字段，也不自动扫描清理历史孤立扩展行。Pluck 缺失纪录通过管理员范围刷新或 `rebuild_custom_pluck_cache` 直接从 `VideoModel` 重建，不再需要补建数据库纪录表。
@@ -99,7 +117,7 @@ python3 manage.py migrate
 
 影响：
 
-- `videomanager`：录像应从旧状态队列移除，并加入新状态队列。
+- `videomanager`：共享变更缓存应发布新的审核状态及修改时间。
 - `msuser`：符合条件的高级标准录像转为官方状态时，可提升上传额度。
 - `customranking`：如果自定义 pluck 录像变为 `OFFICIAL`，可尝试加入排行；如果变为不可排行状态，需要移除该录像影响。
 - `identifier`：标识绑定/解绑会间接修改录像 `state`。
@@ -118,7 +136,7 @@ video.save(update_fields=['state'])
 
 影响：
 
-- `videomanager`：比赛录像不应进入缓存队列。
+- `videomanager`：隐藏比赛录像不发布变更，公开后发布一次修改。
 - `msuser`：比赛录像创建时不计入普通录像数量；公开时不追加计数。
 - `customranking`：比赛录像不进入纪录。
 - `effranking`：隐藏比赛录像不进入 Thrp 榜，公开后可尝试加入。
@@ -229,9 +247,9 @@ video.save(update_fields=['pluck'])
 
 - 提供上传入口，做文件、用户、标识和重复录像检查。
 - 调用 `VideoModel.create_from_parser` 创建录像。
-- 创建后触发必要的保存和队列更新。
+- 创建后触发必要的保存事件及变更发布。
 
-当前上传链路中仍有显式调用 `video.update_redis()`，但它不应再直接维护队列；队列写入和移除由 `videomanager.signals` 处理。
+当前上传链路中仍有显式调用 `video.update_redis()`，它仅保留旧上传日志；共享变更及动态快照由 `videomanager.signals` 在提交后发布。
 
 ### `accountlink`
 
@@ -245,7 +263,7 @@ video.save(update_fields=['pluck'])
 
 - `VideoModel.update_redis()` 已经不再维护 Redis 队列，且 `pluck` 调度和录像数量统计职责也已移出；名称和剩余职责都已经过时。
   - 当前实际职责只剩按录像状态写上传日志。
-  - 上传日志应迁移到 `videomanager.signals`，和队列事件同属录像状态/创建事件的本 app 副作用。
+  - 上传日志应迁移到 `videomanager.signals`，和变更发布同属录像状态/创建事件的本 app 副作用。
   - 完成日志迁移后，应删除 `update_redis()`，上传、导入等入口不再需要显式调用它。
 - 录像数量统计已迁移到 `msuser.signals`。
   - 创建录像会增加总数统计；删除录像会减少总数统计。

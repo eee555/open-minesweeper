@@ -1,45 +1,41 @@
-# 通知邮件格式与运行说明
+# 管理员邮件通知
 
-更新：2026-11-24。格式决策见[邮件通知系统计划](../EMAIL_NOTIFICATION_PLAN.md)。管理员试用已确认 QQ 邮箱不支持原先的 `multipart/multilingual`，现改为用户选择通知语言，每封发送单语正文。
+通知类型和订阅位定义在 [userprofile/utils.py](../../userprofile/utils.py)，触发器在 `signals.py`，后台发送在 `tasks.py`。
 
-## 语言设置
+## 偏好与收件人
 
-`UserProfile.language` 支持 `zh-cn`、`en`、`es`，默认 `en`。现有账号通过迁移初始化为英文，新账号同样默认英文；设置与网站界面语言独立，不根据浏览器语言自动改写。
+`UserProfile.email_notification_mask` 是默认 0 的 32 位订阅字段；已分配位不复用，用完后增加字段。接口传非负整数，按类型合并修改，保留未指定的高位。`language` 支持 `zh-cn`、`en`、`es`，默认英文，独立于网站界面语言。
 
-本人主页设置 tab 提供项目原生选择框，语言与订阅位随已有登录响应返回。`PATCH /api/userprofile/email-notifications` 可只传 `{language: "es"}`，或与 `changes` 一并保存；省略的偏好保持原值。非法语言拒绝整个更新，不会部分写入订阅位。
+偏好随本人登录及资料响应返回，个人主页设置直接读取登录态。`PATCH /api/userprofile/email-notifications` 接受 `changes`、`language` 或两者一起保存，省略的偏好保持原值；不接受目标用户 ID，也不向公开资料返回偏好。
 
-普通用户也可以保存语言和管理员通知订阅位；管理员通知类型只在前端向管理员显示，实际收件资格在 worker 发信时检查。偏好不进入公开用户资料或玩家缓存。
+保存偏好不限制管理员身份；前端向管理员显示通知类型。worker 发信时检查当前用户是否活跃、具有管理员身份、非纪念账号、已订阅且有可用邮箱，排除空邮箱和 `@accounts.invalid`。
 
-## 邮件格式
+## 事件与正文
 
-复用 Django 的 `EmailMultiAlternatives`、现有 SMTP 后端及统一额度入口，不重写 MIME 序列化方法：
+| 事件 | 触发条件 | 邮件详情 |
+| --- | --- | --- |
+| 作品待审核 | 新作品为 `PENDING` | 投稿人、标题、类型、来源编号、语言、发布及投稿时间 |
+| 录像冻结 | 创建即为 `FROZEN` 或实际转入该状态 | 用户、难度、模式、用时、3BV、软件、标识、上传时间、录像链接及冻结原因 |
+| 录像需要审核 | 创建即为 `PLAIN` 或实际转入该状态 | 同上，不含冻结原因 |
+| 账号关联申请 | 新建未验证申请 | 申请人、平台名称、目标账号 |
+| 新标识未通过审核 | 新建 `safe=False` 标识 | 标识原文及已有关联用户；未关联时不推断提交者 |
 
-```text
-Subject：接收方所选语言的通知标题
-Content-Language: zh-cn / en / es（仅所选的一种）
-multipart/alternative
-├── text/plain：所选语言的正文及链接
-└── text/html：同一语言的正文及链接，HTML lang 与语言一致
-```
+用户信息包含编号、用户名、公开姓名及主页链接，遵守姓名隐藏设置。时间标注 UTC。每封最多展示前 20 项详情，保留完整待办数量并提示到后台查看其余内容。暂无标题、语言或 3BV 时显示占位。
 
-worker 查询收件人时读取当前保存的 `language`，任务参数只保存通知类型与对象 ID。排队期间改语言，会在实际执行时生效。一封邮件一个收件人，只占一封额度；不再携带其他语言版本、三语前言或嵌套 `message/rfc822`。
+邮件使用 `EmailMultiAlternatives`，同一语言的纯文本与 HTML 共用详情数据，HTML 自动转义用户内容。模板保留后台待办与本人通知设置链接。用户内容保持原文，不自动翻译。
 
-主题、数量标签、后台入口和本人设置链接均本地化。仅提供必要类别、数量与对象 ID，不发送不安全标识原文，不自动翻译用户内容。HTML 继续使用 Django 模板转义，链接仍需网站登录及权限验证。
+## 后台执行与额度
 
-## 运行与部署
+业务提交后，`transaction.on_commit(..., robust=True)` 只向现有 Django Tasks 数据库队列入队；回滚不入队。独立 worker 复查对象状态、收件资格与当前语言，批量联表读取详情，再占额并发送。请求不构造邮件或等待 SMTP；详情渲染不逐对象或逐收件人查库，也不读取录像文件或请求外站。
 
-- 通知随全站邮件开关 `EMAIL_SKIP` 启用：`False` 时入队并发送，`True` 时入队和 worker 执行都会跳过。`E2E_TEST` 为真时也跳过。
-- `EMAIL_QUOTA_TIME_ZONE` 默认 `Asia/Shanghai`（UTC+8），已按确认的供应商时区设置；不受项目或浏览器时区影响。
-- `EMAIL_WEBSITE_URL` 默认 `https://openms.top`，用于生成后台与本人设置链接。
-- `EMAIL_DAILY_LIMIT` 为 2000，通知和验证码共用单条 `EmailSentQuota` 当前日期记录；失败不退额，不保存历史日期。
-- 请求只在事务提交后写入任务，不查询收件人、占额或等待 SMTP。发送使用现有 `db_worker`，按当前角色、订阅和对象状态筛选；一次尝试后结束，不补发。
+通知只尝试一次，入队或发送失败记录日志后放弃，一个收件人失败不阻断其他人。`EMAIL_SKIP` 或 `E2E_TEST` 为真时不入队、不发送。
 
-部署与 CI 沿用现有自动生成迁移流程；本地已自动生成 `language` 字段迁移用于校验，不单独提交依赖本地历史链的迁移文件。部署时先生成并应用迁移，再恢复网站与 worker。订阅默认全部关闭。
+`EMAIL_DAILY_LIMIT=2000` 由通知和验证码共用。`EmailSentQuota` 只保存当前日期与占额数，按 `EMAIL_QUOTA_TIME_ZONE`（默认 `Asia/Shanghai`）跨日原地重置，失败不退额。首次启用时需同步供应商当日已用量，后续重启不清零；初始化见[开发文档](../../../../vitepress_doc/zh/guide/development/management-commands.md#数据库迁移)。`EMAIL_WEBSITE_URL` 默认 `https://openms.top`，用于生成网站链接。
 
-首次启用邮件额度保护时，需在服务恢复前初始化供应商当日已用量，或在新的供应商额度日期开始启用；后续重启不得清零。初始化步骤见开发文档的数据库迁移章节。本次语言更新不重置额度。
+## Django 原生本地化
 
-## 验证范围
+英文是源文案，中、西文维护在 `common/locale/zh_Hans` 和 `common/locale/es` 的 `.po` 文件中。`messages.py` 维护枚举对应的 `gettext_lazy` 源字符串；字段使用 `gettext`，模板使用 `translate`，数量提示使用 `ngettext`。
 
-自动测试使用内存邮件后端，验证三种语言的主题、UTF-8 纯文本与 HTML、语言标签、链接、仅有单语正文，以及 worker 使用发送时偏好；不发送真实邮件。
+邮件在 `translation.override` 内完成主题与正文渲染，现有 `zh-cn` 偏好映射为 `zh-hans`。离开上下文前将内容转为普通字符串，结束或异常后恢复调用方语言。
 
-原方案的 QQ 不兼容结果来自管理员试用。新格式仍需管理员在 QQ 及其他实际客户端验收主题、HTML/纯文本和后台链接；自动序列化测试不代表真实投递已验证。
+开发和部署需安装完整 GNU gettext；提取、编译和提交规则统一见[翻译目录维护](../../../../vitepress_doc/zh/guide/development/management-commands.md#邮件翻译目录)。CI 在测试前编译，生产 `start.sh` 在启动 Web 和 worker 前编译，编译失败停止启动；更新译文后需重启 worker。

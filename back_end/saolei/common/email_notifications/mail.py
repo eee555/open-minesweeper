@@ -1,33 +1,40 @@
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.utils.translation import ngettext, override
 
 from userprofile.utils import EmailNotificationType
-from .messages import MESSAGES
+from .messages import SUBJECTS
+from .services import describe_notification_objects
 
 
 class NotificationEmail(EmailMultiAlternatives):
     """Plain text and HTML in the recipient's saved language."""
 
-    def __init__(self, notification_type: EmailNotificationType, object_ids: list[int], review_path: str, recipient):
+    def __init__(self, notification_type: EmailNotificationType, objects: list, review_path: str, recipient, *, total: int):
         language = recipient.language
-        text = MESSAGES[language]
-        title = text[notification_type]
         review_url = f'{settings.EMAIL_WEBSITE_URL}/#{review_path}'
         settings_url = f'{settings.EMAIL_WEBSITE_URL}/#/player/{recipient.pk}/settings'
-        context = {
-            'language': language, 'title': title, 'object_ids': object_ids[:20],
-            'count': len(object_ids), 'objects_label': text['objects'],
-            'review_label': text['review'], 'review_url': review_url,
-            'settings_label': text['settings'], 'settings_url': settings_url,
-        }
-        identifiers = ', '.join(f'#{object_id}' for object_id in object_ids[:20])
-        body = (
-            f'{title}\n\n{text["objects"]}: {len(object_ids)}\n{identifiers}\n\n'
-            f'{text["review"]}: {review_url}\n{text["settings"]}: {settings_url}\n'
-        )
+        # Keep the existing API preference while using Django's Chinese locale.
+        with override('zh-hans' if language == 'zh-cn' else language):
+            title = str(SUBJECTS[notification_type])
+            context = {
+                'language': language, 'title': title,
+                'items': describe_notification_objects(notification_type, objects, settings.EMAIL_WEBSITE_URL),
+                'count': total,
+                'review_url': review_url, 'settings_url': settings_url, 'more': '',
+            }
+            shown = len(context['items'])
+            if context['count'] > shown:
+                context['more'] = ngettext(
+                    'Showing the first %(count)d item. Review the remaining items on the website.',
+                    'Showing the first %(count)d items. Review the remaining items on the website.',
+                    shown,
+                ) % {'count': shown}
+            body = render_to_string('common/email_notification.txt', context)
+            html = render_to_string('common/email_notification.html', context)
         super().__init__(
             subject=title, body=body, from_email=settings.DEFAULT_FROM_EMAIL,
             to=[recipient.email], headers={'Content-Language': language},
         )
-        self.attach_alternative(render_to_string('common/email_notification.html', context), 'text/html')
+        self.attach_alternative(html, 'text/html')

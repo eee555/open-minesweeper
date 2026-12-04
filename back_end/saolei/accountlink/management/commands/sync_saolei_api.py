@@ -22,6 +22,7 @@ class Command(BaseCommand):
         scope = parser.add_mutually_exclusive_group(required=True)
         scope.add_argument('--all-linked', action='store_true', help='处理全部已验证且绑定一致的账号')
         scope.add_argument('--account-id', type=int, action='append', help='只处理指定扫雷网账号，可重复指定')
+        parser.add_argument('--ignore-auto-sync', action='store_true', help='显式忽略账号的自动同步开关，包含已关闭自动同步的账号')
         parser.add_argument('--full', action='store_true', help='从 0 重新对账目录，不清空数据或回退成功游标')
         parser.add_argument('--page-size', type=int, default=200)
         parser.add_argument('--phase', choices=['all', 'metadata', 'videos'], default='all', help='先批量同步目录和详情，再下载录像；可只运行其中一个阶段')
@@ -39,7 +40,7 @@ class Command(BaseCommand):
         if options['phase'] != 'metadata' and VideoModel.objects.filter(Q(original_hash__isnull=True) | Q(original_hash='')).exists():
             raise CommandError('存量录像缺少原文件哈希；请先运行 backfill_video_hashes，避免重建时重复导入')
         counts = Counter()
-        accounts = self.get_accounts(options['account_id'], counts)
+        accounts = self.get_accounts(options['account_id'], counts, ignore_auto_sync=options['ignore_auto_sync'])
         if not accounts:
             if counts['failed']:
                 raise CommandError('没有可同步的账号；请检查绑定错误')
@@ -51,6 +52,8 @@ class Command(BaseCommand):
                 if options['phase'] != 'videos':
                     upper_bound = client.stats().max_video_id
                     for account in accounts:
+                        if not options['ignore_auto_sync'] and not AccountSaolei.objects.filter(pk=account.pk, auto_sync=True).exists():
+                            continue
                         self.stdout.write(f'开始同步扫雷网账号#{account.pk} 目录与详情')
                         sync_saolei_metadata(account, client, upper_bound=upper_bound, counts=counts, report_failure=self.report_failure,
                                              full=options['full'], page_size=options['page_size'], progress=self.stdout.write)
@@ -61,8 +64,11 @@ class Command(BaseCommand):
                 ).count() for account in accounts)
                 if options['phase'] != 'metadata':
                     pending = pending_saolei_videos(upper_bound=upper_bound, include_rejected=True).filter(user_id__in=[account.pk for account in accounts])
+                    if not options['ignore_auto_sync']:
+                        pending = pending.filter(user__auto_sync=True)
                     import_pending_saolei_videos(
                         pending, client, counts=counts, report_failure=self.report_failure, limit=options['limit'], progress=self.stdout.write, ignore_rejected=True,
+                        automatic=not options['ignore_auto_sync'],
                     )
         except RateLimitError as exc:
             raise CommandError(f'上游限流，同步停止；Retry-After={exc.retry_after}，已提交进度保留') from exc
@@ -76,7 +82,7 @@ class Command(BaseCommand):
         if counts['failed']:
             raise CommandError('部分同步或导入失败；修复后重跑命令可继续目录进度并补导未完成录像')
 
-    def get_accounts(self, requested_ids, counts):
+    def get_accounts(self, requested_ids, counts, *, ignore_auto_sync):
         links = AccountLinkQueue.objects.filter(platform=Platform.SAOLEI, verified=True).order_by('pk')
         accounts = {}
         requested = set(requested_ids) if requested_ids else None
@@ -96,7 +102,13 @@ class Command(BaseCommand):
             accounts[account.pk] = account
         for missing in (requested or set()) - accounts.keys():
             self.report_failure(f'账号#{missing}', ExceptionToResponse('saolei', 'binding_changed', 409), counts)
-        return list(accounts.values())
+        selected = []
+        for account in accounts.values():
+            if ignore_auto_sync or account.auto_sync:
+                selected.append(account)
+            else:
+                self.stdout.write(f'跳过扫雷网账号#{account.pk}：已关闭自动同步；如需强制同步，请显式指定 --ignore-auto-sync')
+        return selected
 
     def report_failure(self, target, exc, counts):
         counts['failed'] += 1

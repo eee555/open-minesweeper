@@ -140,7 +140,7 @@ class RedisMemoryTests(SimpleTestCase):
             'speedranking:pb:counts': 10, 'speedranking:pb:std:b:4': 20, 'speedranking:pb:nf:e:381': 30,
             'speedranking:pb:player:7': 40, 'speedranking:saolei:records': 50,
             'speedranking:strict_ng:records': 25, 'speedranking:strict_ng_nf:sumb': 15,
-            'customranking:pluck:c8_8_40:detail': 60, 'tournament:user:score_current': 70, 'newest_queue': 80,
+            'customranking:pluck:c8_8_40:detail': 60, 'tournament:user:score_current': 70, 'video:recent-updates:metadata': 80, 'video:recent-updates': 15,
             'speedranking:top:records': 90, 'speedranking:top:anchors': 10,
             'effranking:thrp:records': 10, 'effranking:thrp:b': 20, 'effranking:thrp:i': 30,
             'effranking:thrp:e': 40, 'effranking:thrp:sum': 50, 'effranking:thrp:e_nf': 60,
@@ -160,7 +160,7 @@ class RedisMemoryTests(SimpleTestCase):
         result = self.collect(client, players=(7, 8, 7))
         measured = Counter(call.args[0] for call in pipe.memory_usage.call_args_list)
         self.assertTrue(all(count == 1 for count in measured.values()))
-        self.assertEqual(len([key for key in measured if not key.startswith(('speedranking:pb:', 'speedranking:pb_derived:')) and key != 'newest_queue']), self.NON_MINIGAME_RANKING_KEYS + 3 * len(RANKINGS))
+        self.assertEqual(len([key for key in measured if not key.startswith(('speedranking:pb:', 'speedranking:pb_derived:')) and key not in ('video:recent-updates:metadata', 'video:recent-updates')]), self.NON_MINIGAME_RANKING_KEYS + 3 * len(RANKINGS))
         self.assertEqual(len([key for key in measured if key.startswith('speedranking:pb_derived:')]), len(list(PBDerivedCache().keys())))
         self.assertEqual(result['groups']['pb_rankings'], 100)
         self.assertEqual(result['groups']['other_rankings'], 760)
@@ -169,10 +169,11 @@ class RedisMemoryTests(SimpleTestCase):
                 self.assertIn(f'tournament:user:{category}_{field}', measured)
         self.assertEqual(len([key for key in measured if key.startswith('speedranking:strict_ng')]), 18)
         self.assertEqual(len([key for key in measured if key.startswith('minigame:')]), 3 * len(RANKINGS))
-        self.assertEqual(result['groups']['latest_videos'], 80)
+        self.assertEqual(result['groups']['latest_videos'], 95)
         self.assertEqual(sum(result['groups'].values()), result['total_bytes'])
         self.assertNotIn('freeze_queue', measured)
         self.assertNotIn('review_queue', measured)
+        self.assertNotIn('newest_queue', measured)
         for call in pipe.memory_usage.call_args_list:
             self.assertEqual(call.kwargs, {'samples': 5})
         client.pipeline.assert_called_with(transaction=False)
@@ -192,7 +193,7 @@ class RedisMemoryTests(SimpleTestCase):
             self.assertEqual(caught.exception.reason, 'metadata_unavailable')
 
     def test_sampling_inconsistency_is_not_clamped_into_a_chart(self):
-        client, _ = self.redis_client(sizes={'newest_queue': 1001})
+        client, _ = self.redis_client(sizes={'video:recent-updates': 1001})
         with self.assertRaises(server_metrics.CollectionError) as caught:
             self.collect(client)
         self.assertEqual(caught.exception.reason, 'inconsistent_snapshot')
@@ -212,7 +213,7 @@ class RedisMemoryTests(SimpleTestCase):
         self.collect(client, players=players)
         pb_keys = 1 + len(client.hkeys.return_value) + len(players) + len(list(PBDerivedCache().keys()))
         other_ranking_keys = self.NON_MINIGAME_RANKING_KEYS + 3 * len(RANKINGS)
-        expected_keys = pb_keys + other_ranking_keys + 1  # Latest-video queue.
+        expected_keys = pb_keys + other_ranking_keys + 2  # Latest-video queue and recent-update index.
         self.assertEqual(pipe.memory_usage.call_count, expected_keys)
         self.assertEqual(pipe.execute.call_count, ceil(expected_keys / monitor_cache.MEMORY_BATCH_SIZE))
 
