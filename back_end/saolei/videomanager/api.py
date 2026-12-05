@@ -26,7 +26,7 @@ from .cache import video_updates_cache
 from .config import SHARE_PREVIEW_SITE_URL, SHARE_PREVIEW_VERSION
 from .files import original_file
 from .models import ExpandVideoModel, VideoModel
-from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
+from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
 from .services import delete_video_by_id, freeze_video_by_id, query_videos, unfreeze_video_by_id, VideoUnfreezeError
 from .share_preview import ensure_preview, preview_board
 from .share_preview_text import parse_preview_stats, preview_text
@@ -188,30 +188,42 @@ def get_video_updates(request, since: Annotated[int, Query(ge=0, le=2**53 - 1)])
     return _public_video_updates(updates, since=since)
 
 
-def _public_video_updates(updates, *, since=0):
-    next_since = max((row['updated_at'] for row in updates), default=since)
+def _public_video_updates(updates, *, since=0, with_index=False):
+    next_since = max(since, max((row['updated_at'] for row in updates), default=since))
     items = []
+    since_index = 0
     if updates:
         visibility = dict(VideoModel.objects.filter(pk__in=[row['id'] for row in updates]).values_list('pk', 'ongoing_tournament'))
-        items = [row if row['id'] in visibility else {'id': row['id']} for row in updates if not visibility.get(row['id'], False)]
-    return {'next_since': next_since, 'items': items}
+        for row in updates:
+            if visibility.get(row['id'], False):
+                continue
+            if row['updated_at'] >= since:
+                since_index += 1
+            items.append(row if row['id'] in visibility else {'id': row['id']})
+    payload = {'next_since': next_since, 'items': items}
+    if with_index:
+        payload['since_index'] = since_index
+    return payload
 
 
-@router.get('/updates/latest', response=VideoUpdatesOut, exclude_none=True, exclude_unset=True)
+@router.get('/updates/latest', response=VideoLatestUpdatesOut, exclude_none=True, exclude_unset=True)
 @decorate_view(ratelimit(group='video-updates-latest', key='ip', rate='5/s', block=True), cache_control(no_store=True))
-def get_latest_video_updates(request):
+def get_latest_video_updates(request, since: Annotated[int, Query(ge=0, le=2**53 - 1)] = 0):
     """
     - ratelimit(group='video-updates-latest', key='ip', rate='5/s', block=True)
     - cache_control(no_store=True)
 
-    Latest 1000 retained changes, newest first. Deletions occupy places and are not backfilled.
-    Returns {next_since, items}; use next_since with /updates to refresh incrementally.
-    An empty index returns next_since=0. Individual items omit modification timestamps.
-    Missing videos are ID-only entries; rebuild available videos after invalidating changed IDs locally.
+    Always the latest 1000 retained changes, newest first. Deletions occupy places and are not
+    backfilled. since is an inclusive Unix timestamp in milliseconds and defaults to 0.
+    Returns {next_since, items, since_index}; the first since_index items were changed at or after
+    since, and the remaining items are older. Reuse next_since as since on the next load.
+    next_since is the largest timestamp read, or the supplied since when it is larger.
+    Individual items omit modification timestamps. Missing videos are ID-only entries.
+    Remove changed IDs locally, then rebuild available videos.
     Unpublished videos are filtered for all callers, including owners and staff.
     """
     try:
-        return _public_video_updates(video_updates_cache.latest())
+        return _public_video_updates(video_updates_cache.latest(), since=since, with_index=True)
     except RedisError:
         logger.exception('Failed to read latest video updates')
         raise HttpError(503, 'Video updates are temporarily unavailable.') from None

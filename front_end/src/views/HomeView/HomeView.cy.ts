@@ -156,6 +156,7 @@ function mockHomeQueueRequests() {
     const newest = Object.entries(latestUpdatesResponse).map(([id, json]) => ({ id: Number(id), ...JSON.parse(json) as Record<string, unknown> }));
     const metadata = mockVideoInfo([...newest, ...reviewQueueResponse]);
     cy.intercept({ method: 'GET', pathname: '/api/video/updates/latest' }, { body: { next_since: fixedNow,
+        since_index: newest.length + 1,
         items: [
             { id: 103 },
             ...metadata.slice(0, newest.length),
@@ -184,6 +185,7 @@ describe('HomeView components', () => {
     beforeEach(() => {
         local.value.language = 'en';
         cy.clock(fixedNow, ['Date']);
+        cy.clearLocalStorage();
         configureUserInfoService();
         mockHomeQueueRequests();
         cy.mockPlayerNameFallback();
@@ -227,7 +229,7 @@ describe('HomeView components', () => {
         seedVideoInfoCache([{ id: 103, timems: 12345 }]);
         mountHomeView();
 
-        cy.wait('@newestQueue').its('request.query').should('deep.equal', {});
+        cy.wait('@newestQueue').its('request.query').should('deep.equal', { since: '0' });
         cy.contains('.el-tabs__item', 'Latest').should('be.visible');
         cy.contains('table:visible', '59.987').should('be.visible');
         cy.contains('table:visible', '151').should('be.visible');
@@ -253,20 +255,21 @@ describe('HomeView components', () => {
         seedVideoInfoCache(fixtures);
         const changed = { id: 101, player: 11, upload_time: '2026-07-22T08:00:00Z', state: 'a', ongoing_tournament: false };
         const added = { id: 104, player: 12, upload_time: '2026-07-22T07:00:00Z', state: 'c', ongoing_tournament: false };
+        const unchanged = { id: 102, player: 8, upload_time: '2026-07-22T09:00:00Z', state: 'd', ongoing_tournament: false };
         const batches = [
-            { next_since: fixedNow + 1000, items: [changed, added] },
-            { next_since: fixedNow + 2000, items: [{ ...added, state: 'd', player: 13 }, { id: changed.id }] },
-            { next_since: fixedNow + 2000, items: [{ id: changed.id }] },
+            { next_since: fixedNow + 1000, since_index: 2, items: [added, changed, unchanged] },
+            { next_since: fixedNow + 2000, since_index: 2, items: [{ id: changed.id }, { ...added, state: 'd', player: 13 }, unchanged] },
+            { next_since: fixedNow + 2000, since_index: 1, items: [{ id: changed.id }, { ...added, state: 'd', player: 13 }, unchanged] },
         ];
-        cy.intercept({ method: 'GET', pathname: '/api/video/updates' }, (request) => {
-            request.reply({ body: batches[refreshCount++] });
-        }).as('videoUpdates');
         mountHomeView();
         cy.wait('@newestQueue');
         cy.wait('@parsedVideoInfo');
         cy.get('#pane-newest table').extractTableData().should((table) => {
             expect(table.slice(1)).to.have.length(2);
         });
+        cy.intercept({ method: 'GET', pathname: '/api/video/updates/latest' }, (request) => {
+            request.reply({ body: batches[refreshCount++] });
+        }).as('videoUpdates');
 
         cy.get('#tab-newest button', { timeout: 6000 }).should('be.enabled').click();
         cy.wait('@videoUpdates').its('request.query').should('deep.equal', { since: String(fixedNow) });
