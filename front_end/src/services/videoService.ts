@@ -52,10 +52,19 @@ export async function fetchVideoQuery(filters: VideoQueryFilter[], sorts: VideoQ
 
 const LATEST_VIDEO_SINCE_KEY = 'latest-video-since-v1';
 
-function loadLatestVideoSince(): number | undefined {
-    if (typeof localStorage === 'undefined') return undefined;
+function browserStorage(): Storage | undefined {
     try {
-        const raw = localStorage.getItem(LATEST_VIDEO_SINCE_KEY);
+        return globalThis.localStorage;
+    } catch {
+        return undefined;
+    }
+}
+
+function loadLatestVideoSince(): number | undefined {
+    const storage = browserStorage();
+    if (storage === undefined) return undefined;
+    try {
+        const raw = storage.getItem(LATEST_VIDEO_SINCE_KEY);
         if (raw === null) return undefined;
         const value: unknown = JSON.parse(raw);
         if (!Number.isSafeInteger(value) || (value as number) < 0) return undefined;
@@ -66,9 +75,10 @@ function loadLatestVideoSince(): number | undefined {
 }
 
 function saveLatestVideoSince(since: number): void {
-    if (typeof localStorage === 'undefined') return;
+    const storage = browserStorage();
+    if (storage === undefined) return;
     try {
-        localStorage.setItem(LATEST_VIDEO_SINCE_KEY, JSON.stringify(since));
+        storage.setItem(LATEST_VIDEO_SINCE_KEY, JSON.stringify(since));
     } catch {
         // A full or disabled storage must not discard the in-memory cursor.
     }

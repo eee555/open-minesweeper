@@ -16,7 +16,7 @@ vi.mock('./videoInfoService', () => ({
 type FetchVideoInfosCall = [{ id: number }[], undefined, { refresh?: boolean; skipMissing?: boolean }];
 
 const storage = new Map<string, string>();
-vi.stubGlobal('localStorage', {
+const localStorageStub = {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => {
         storage.set(key, value);
@@ -27,7 +27,8 @@ vi.stubGlobal('localStorage', {
     clear: () => {
         storage.clear();
     },
-});
+};
+vi.stubGlobal('localStorage', localStorageStub);
 
 const queryRow = {
     id: 12,
@@ -192,5 +193,22 @@ describe('fetchVideoQuery', () => {
         get.mockResolvedValueOnce({ data: { next_since: 1, since_index: 1, items: [queryRow] } });
         await new LatestVideoList().refresh();
         expect(get).toHaveBeenCalledWith('/api/video/updates/latest', { params: { since: 0 } });
+    });
+
+    it('falls back when localStorage access throws', async () => {
+        Object.defineProperty(globalThis, 'localStorage', {
+            configurable: true,
+            get: () => {
+                throw new Error('SecurityError');
+            },
+        });
+        try {
+            get.mockResolvedValueOnce({ data: { next_since: 1, since_index: 1, items: [queryRow] } });
+            const list = new LatestVideoList();
+            expect((await list.refresh()).map((video) => video.id)).toEqual([12]);
+            expect(get).toHaveBeenCalledWith('/api/video/updates/latest', { params: { since: 0 } });
+        } finally {
+            vi.stubGlobal('localStorage', localStorageStub);
+        }
     });
 });
