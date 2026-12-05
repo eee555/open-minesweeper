@@ -130,7 +130,10 @@ describe('fetchVideoQuery', () => {
     });
 
     it('keeps deletion placeholders in the window without local list state', async () => {
-        const items = Array.from({ length: 1000 }, (_, index) => index === 0 ? { id: 2000 } : { ...queryRow, id: 2000 - index });
+        const items = Array.from({ length: 1000 }, (_, index) => {
+            if (index === 0) return { id: 2000 };
+            return { ...queryRow, id: 2000 - index };
+        });
         get.mockResolvedValueOnce({ data: { next_since: 100, since_index: 1000, items } });
         const videos = await new LatestVideoList().refresh();
         expect(videos).toHaveLength(999);
