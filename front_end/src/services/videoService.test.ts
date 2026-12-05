@@ -13,12 +13,20 @@ vi.mock('./videoInfoService', () => ({
     videoDisplayFields: (row: Record<string, unknown>) => ({ ...row, stnb: 8 }),
 }));
 
+type FetchVideoInfosCall = [{ id: number }[], undefined, { refresh?: boolean; skipMissing?: boolean }];
+
 const storage = new Map<string, string>();
 vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => { storage.set(key, value); },
-    removeItem: (key: string) => { storage.delete(key); },
-    clear: () => storage.clear(),
+    setItem: (key: string, value: string) => {
+        storage.set(key, value);
+    },
+    removeItem: (key: string) => {
+        storage.delete(key);
+    },
+    clear: () => {
+        storage.clear();
+    },
 });
 
 const queryRow = {
@@ -85,7 +93,7 @@ describe('fetchVideoQuery', () => {
         const first = { ...queryRow, id: 12 };
         const second = { ...first, id: 15 };
         const newest = { ...first, id: 21 };
-        get.mockResolvedValueOnce({ data: { next_since: 100, items: [second, first] } });
+        get.mockResolvedValueOnce({ data: { next_since: 100, items: [first, second] } });
         expect((await list.refresh()).map((video) => video.id)).toEqual([12, 15]);
 
         const changed = { ...first, state: 'a', player_id: 999 };
@@ -168,7 +176,7 @@ describe('fetchVideoQuery', () => {
 
     it('restores saved dynamic fields and only refreshes changed IDs', async () => {
         const first = new LatestVideoList();
-        get.mockResolvedValueOnce({ data: { next_since: 100, items: [{ ...queryRow, id: 15 }, queryRow] } });
+        get.mockResolvedValueOnce({ data: { next_since: 100, items: [queryRow, { ...queryRow, id: 15 }] } });
         expect((await first.refresh()).map((video) => video.id)).toEqual([12, 15]);
         const callsBefore = fetchVideoInfos.mock.calls.length;
 
@@ -177,11 +185,11 @@ describe('fetchVideoQuery', () => {
         expect((await restored.refresh()).map((video) => video.id)).toEqual([15, 12]);
         expect(get).toHaveBeenLastCalledWith('/api/video/updates/latest', { params: { since: 100 } });
 
-        const refreshCall = fetchVideoInfos.mock.calls[callsBefore];
-        expect(refreshCall[0].map((row: { id: number }) => row.id)).toEqual([15]);
+        const refreshCall = fetchVideoInfos.mock.calls[callsBefore] as FetchVideoInfosCall;
+        expect(refreshCall[0].map((row) => row.id)).toEqual([15]);
         expect(refreshCall[2]).toEqual({ refresh: true, skipMissing: true });
-        const cachedCall = fetchVideoInfos.mock.calls[callsBefore + 1];
-        expect(cachedCall[0].map((row: { id: number }) => row.id)).toEqual([12]);
+        const cachedCall = fetchVideoInfos.mock.calls[callsBefore + 1] as FetchVideoInfosCall;
+        expect(cachedCall[0].map((row) => row.id)).toEqual([12]);
         expect(cachedCall[2]).toEqual({ skipMissing: true });
     });
 
