@@ -276,7 +276,9 @@ class VideoUpdatesTests(TestCase):
         replay = self.client.get('/api/video/updates/latest', {'since': self.now}).json()
         self.assertEqual(replay['since_index'], 1)
         empty = self.client.get('/api/video/updates/latest', {'since': self.now + 1}).json()
-        self.assertEqual(empty, {'next_since': self.now + 1, 'items': [newest.pk, other.pk, self.public.pk], 'since_index': 0})
+        self.assertEqual(empty['next_since'], self.now + 1)
+        self.assertEqual([row['id'] for row in empty['items']], [newest.pk, other.pk, self.public.pk])
+        self.assertEqual(empty['since_index'], 0)
 
     def test_empty_responses_keep_supplied_cursor_and_empty_latest_starts_at_zero(self):
         since = self.now + 1000
