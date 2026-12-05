@@ -13,6 +13,14 @@ vi.mock('./videoInfoService', () => ({
     videoDisplayFields: (row: Record<string, unknown>) => ({ ...row, stnb: 8 }),
 }));
 
+const storage = new Map<string, string>();
+vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => { storage.set(key, value); },
+    removeItem: (key: string) => { storage.delete(key); },
+    clear: () => storage.clear(),
+});
+
 const queryRow = {
     id: 12,
     upload_time: '2026-11-11T00:00:00Z',
@@ -36,6 +44,7 @@ const parsedFields = {
 
 describe('fetchVideoQuery', () => {
     beforeEach(() => {
+        storage.clear();
         vi.clearAllMocks();
         get.mockResolvedValue({ data: { videos: [queryRow] } });
         fetchVideoInfos.mockImplementation((rows: Record<string, unknown>[]) => Promise.resolve(rows.map((row) => ({ ...parsedFields, ...row }))));
@@ -66,7 +75,7 @@ describe('fetchVideoQuery', () => {
         ];
         get.mockResolvedValue({ data: { next_since: 300, items: latest } });
         const videos = await new LatestVideoList().refresh();
-        expect(get).toHaveBeenCalledWith('/api/video/updates/latest');
+        expect(get).toHaveBeenCalledWith('/api/video/updates/latest', { params: { since: 0 } });
         expect(fetchVideoInfos).toHaveBeenCalledWith(latest.map((video) => ({ ...video, ongoing_tournament: false })), undefined, { refresh: true, skipMissing: true });
         expect(videos.map((video) => video.id)).toEqual([12, 15]);
     });
@@ -76,34 +85,34 @@ describe('fetchVideoQuery', () => {
         const first = { ...queryRow, id: 12 };
         const second = { ...first, id: 15 };
         const newest = { ...first, id: 21 };
-        get.mockResolvedValueOnce({ data: { next_since: 100, items: [first, second] } });
+        get.mockResolvedValueOnce({ data: { next_since: 100, items: [second, first] } });
         expect((await list.refresh()).map((video) => video.id)).toEqual([12, 15]);
 
         const changed = { ...first, state: 'a', player_id: 999 };
-        get.mockResolvedValueOnce({ data: { next_since: 200, items: [changed, newest] } });
+        get.mockResolvedValueOnce({ data: { next_since: 200, items: [newest, changed] } });
         const updated = await list.refresh();
         expect(updated.map((video) => video.id)).toEqual([21, 12, 15]);
         expect(updated[1]).toMatchObject({ state: 'a', player_id: 999 });
-        expect(fetchVideoInfos).toHaveBeenLastCalledWith([newest, changed], undefined, { refresh: true, skipMissing: true });
+        expect(fetchVideoInfos).toHaveBeenCalledWith([newest, changed], undefined, { refresh: true, skipMissing: true });
 
         const changedAgain = { ...newest, state: 'd' };
-        get.mockResolvedValueOnce({ data: { next_since: 200, items: [changed, changedAgain] } });
+        get.mockResolvedValueOnce({ data: { next_since: 200, items: [changedAgain, changed] } });
         const replayed = await list.refresh();
         expect(replayed.map((video) => video.id)).toEqual([21, 12, 15]);
         expect(replayed[0].state).toBe('d');
 
         get.mockResolvedValueOnce({ data: { next_since: 300, items: [{ id: changed.id }] } });
         expect((await list.refresh()).map((video) => video.id)).toEqual([21, 15]);
-        expect(fetchVideoInfos).toHaveBeenLastCalledWith([{ id: changed.id, ongoing_tournament: false }], undefined, { refresh: true, skipMissing: true });
+        expect(fetchVideoInfos).toHaveBeenCalledWith([{ id: changed.id, ongoing_tournament: false }], undefined, { refresh: true, skipMissing: true });
         get.mockResolvedValueOnce({ data: { next_since: 300, items: [] } });
         expect((await list.refresh()).map((video) => video.id)).toEqual([21, 15]);
 
         expect(get.mock.calls).toEqual([
-            ['/api/video/updates/latest'],
-            ['/api/video/updates', { params: { since: 100 } }],
-            ['/api/video/updates', { params: { since: 200 } }],
-            ['/api/video/updates', { params: { since: 200 } }],
-            ['/api/video/updates', { params: { since: 300 } }],
+            ['/api/video/updates/latest', { params: { since: 0 } }],
+            ['/api/video/updates/latest', { params: { since: 100 } }],
+            ['/api/video/updates/latest', { params: { since: 200 } }],
+            ['/api/video/updates/latest', { params: { since: 200 } }],
+            ['/api/video/updates/latest', { params: { since: 300 } }],
         ]);
     });
 
@@ -119,38 +128,67 @@ describe('fetchVideoQuery', () => {
         expect(deleted[0].id).toBe(999);
 
         const changes = Array.from({ length: 1001 }, (_, index) => (index === 1000 ? { id: 1001 + index } : { ...queryRow, id: 1001 + index }));
-        get.mockResolvedValueOnce({ data: { next_since: 300, items: changes } });
+        get.mockResolvedValueOnce({ data: { next_since: 300, items: changes.toReversed() } });
         const videos = await list.refresh();
         expect(videos).toHaveLength(999);
         expect(videos[0].id).toBe(2000);
         expect(videos.at(-1)?.id).toBe(1002);
-        expect(fetchVideoInfos).toHaveBeenLastCalledWith(changes.slice(1).toReversed().map((video) => ({ ...video, ongoing_tournament: false })), undefined, { refresh: true, skipMissing: true });
+        expect(fetchVideoInfos).toHaveBeenCalledWith(changes.slice(1).toReversed().map((video) => ({ ...video, ongoing_tournament: false })), undefined, { refresh: true, skipMissing: true });
     });
 
-    it('retries the same bootstrap or incremental cursor after details fail to load', async () => {
+    it('retries the same cursor after details fail to load', async () => {
         const list = new LatestVideoList();
         get.mockResolvedValue({ data: { next_since: 100, items: [queryRow] } });
         fetchVideoInfos.mockRejectedValueOnce(new Error('details unavailable'));
         await expect(list.refresh()).rejects.toThrow('details unavailable');
         expect((await list.refresh()).map((video) => video.id)).toEqual([12]);
-        expect(get.mock.calls.slice(0, 2)).toEqual([['/api/video/updates/latest'], ['/api/video/updates/latest']]);
+        expect(get.mock.calls.slice(0, 2)).toEqual([
+            ['/api/video/updates/latest', { params: { since: 0 } }],
+            ['/api/video/updates/latest', { params: { since: 0 } }],
+        ]);
 
         get.mockResolvedValue({ data: { next_since: 200, items: [{ ...queryRow, state: 'a' }] } });
         fetchVideoInfos.mockRejectedValueOnce(new Error('details unavailable'));
         await expect(list.refresh()).rejects.toThrow('details unavailable');
         expect((await list.refresh())[0].state).toBe('a');
         expect(get.mock.calls.slice(2)).toEqual([
-            ['/api/video/updates', { params: { since: 100 } }],
-            ['/api/video/updates', { params: { since: 100 } }],
+            ['/api/video/updates/latest', { params: { since: 100 } }],
+            ['/api/video/updates/latest', { params: { since: 100 } }],
         ]);
     });
 
-    it('uses the zero cursor from an empty bootstrap for the next incremental request', async () => {
+    it('uses the zero cursor from an empty bootstrap for the next refresh', async () => {
         const list = new LatestVideoList();
         get.mockResolvedValueOnce({ data: { next_since: 0, items: [] } });
         expect(await list.refresh()).toEqual([]);
         get.mockResolvedValueOnce({ data: { next_since: 1, items: [queryRow] } });
         expect((await list.refresh()).map((video) => video.id)).toEqual([12]);
-        expect(get).toHaveBeenLastCalledWith('/api/video/updates', { params: { since: 0 } });
+        expect(get).toHaveBeenLastCalledWith('/api/video/updates/latest', { params: { since: 0 } });
+    });
+
+    it('restores saved dynamic fields and only refreshes changed IDs', async () => {
+        const first = new LatestVideoList();
+        get.mockResolvedValueOnce({ data: { next_since: 100, items: [{ ...queryRow, id: 15 }, queryRow] } });
+        expect((await first.refresh()).map((video) => video.id)).toEqual([12, 15]);
+        const callsBefore = fetchVideoInfos.mock.calls.length;
+
+        const restored = new LatestVideoList();
+        get.mockResolvedValueOnce({ data: { next_since: 200, items: [{ ...queryRow, id: 15, state: 'a' }] } });
+        expect((await restored.refresh()).map((video) => video.id)).toEqual([15, 12]);
+        expect(get).toHaveBeenLastCalledWith('/api/video/updates/latest', { params: { since: 100 } });
+
+        const refreshCall = fetchVideoInfos.mock.calls[callsBefore];
+        expect(refreshCall[0].map((row: { id: number }) => row.id)).toEqual([15]);
+        expect(refreshCall[2]).toEqual({ refresh: true, skipMissing: true });
+        const cachedCall = fetchVideoInfos.mock.calls[callsBefore + 1];
+        expect(cachedCall[0].map((row: { id: number }) => row.id)).toEqual([12]);
+        expect(cachedCall[2]).toEqual({ skipMissing: true });
+    });
+
+    it('ignores malformed saved state', async () => {
+        localStorage.setItem('latest-video-list-v1', '{"version":1,"nextSince":-1,"items":[]}');
+        get.mockResolvedValueOnce({ data: { next_since: 1, items: [queryRow] } });
+        await new LatestVideoList().refresh();
+        expect(get).toHaveBeenCalledWith('/api/video/updates/latest', { params: { since: 0 } });
     });
 });

@@ -199,19 +199,22 @@ def _public_video_updates(updates, *, since=0):
 
 @router.get('/updates/latest', response=VideoUpdatesOut, exclude_none=True, exclude_unset=True)
 @decorate_view(ratelimit(group='video-updates-latest', key='ip', rate='5/s', block=True), cache_control(no_store=True))
-def get_latest_video_updates(request):
+def get_latest_video_updates(request, since: Annotated[int, Query(ge=0, le=2**53 - 1)] = 0):
     """
     - ratelimit(group='video-updates-latest', key='ip', rate='5/s', block=True)
     - cache_control(no_store=True)
 
-    Latest 1000 retained changes, newest first. Deletions occupy places and are not backfilled.
-    Returns {next_since, items}; use next_since with /updates to refresh incrementally.
-    An empty index returns next_since=0. Individual items omit modification timestamps.
-    Missing videos are ID-only entries; rebuild available videos after invalidating changed IDs locally.
+    Intersection of the latest 1000 retained changes and changes at or after since, newest first.
+    since is an inclusive Unix timestamp in milliseconds and defaults to 0. Deletions occupy places
+    in the 1000-entry window and are not backfilled.
+    Returns {next_since, items}; reuse next_since as since to refresh incrementally.
+    next_since is the largest timestamp read, or the supplied since when nothing was read.
+    Individual items omit modification timestamps. Missing videos are ID-only entries.
+    Remove changed IDs locally, then rebuild available videos.
     Unpublished videos are filtered for all callers, including owners and staff.
     """
     try:
-        return _public_video_updates(video_updates_cache.latest())
+        return _public_video_updates(video_updates_cache.latest(since), since=since)
     except RedisError:
         logger.exception('Failed to read latest video updates')
         raise HttpError(503, 'Video updates are temporarily unavailable.') from None
