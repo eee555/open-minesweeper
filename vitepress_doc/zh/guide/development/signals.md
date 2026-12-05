@@ -57,7 +57,7 @@ NF 是独立维度，由 `VideoModel.right_ce == 0` 判断，不再使用模式 
 
 录像删除时，`videomanager.signals.delete_video_expansion` 在当前事务内清理扩展记录；从扩展记录发起的删除沿用 Django 级联，避免重复处理。`customranking` 不再维护数据库纪录模型；录像保存、删除信号均注册 `on_commit(..., robust=True)` 回调，读取当前录像与 Redis 纪录，仅对失效的最佳录像查库补位。复用捕获的旧玩家、级别处理分类迁移，回滚不发布变化；错误记录日志，不阻断其他提交回调，不新增并发锁或自动重试。批量状态更新显式调用 `customranking.services` 的 add/remove 入口。
 
-首页加载和手动刷新都通过 `/api/video/updates/latest?since=...` 读取共享缓存中最近 1000 条与游标之后变更的交集。前端先移除变化 ID 的旧条目并强制重建解析缓存，未变化 ID 从 IndexedDB 补全静态字段，仍能获取元信息及详情的录像被重建并前移，正常缺失直接跳过，ID 仍占位；游标与动态字段持久化在 localStorage。每小时清理超过 24 小时且不属于最近 1000 条的索引和快照；低活跃时保留更早记录。独立最新队列和管理员摘除入口已删除。
+首页加载和手动刷新都通过 `/api/video/updates/latest?since=...` 读取共享缓存中最近 1000 条变更，响应中的 `since_index` 标出游标之后的新变更段。前端对新段强制重建解析缓存，旧段从 IndexedDB 补全静态字段，正常缺失直接跳过，删除 ID 仍占位；仅游标持久化在 localStorage。每小时清理超过 24 小时且不属于最近 1000 条的索引和快照；低活跃时保留更早记录。独立最新队列和管理员摘除入口已删除。
 
 纪念账号补录与 GSC 分别编排导入流程，复用现有标识绑定、文件比较及 `set_import_upload_time`，沿用原有统计、排行、勋章和比赛标识维护链；`is_memorial`、`is_active=False` 不排除合法录像的计分。
 

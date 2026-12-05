@@ -16,7 +16,7 @@ Use the following workflows to build and maintain a local dataset:
 
 ### Endpoints and Request Conventions
 
-All data endpoints return JSON and have no trailing slash. `updates` and `updates/latest` return an object containing `{next_since, items}`; the other data endpoints in the table return arrays.
+All data endpoints return JSON and have no trailing slash. `updates` returns an object containing `{next_since, items}`; `updates/latest` also includes the `since_index` boundary; the other data endpoints in the table return arrays.
 
 Browsers can read these public endpoints from any origin using anonymous GET requests without cross-origin credentials. Production CORS permits GET and its OPTIONS preflight for the public API allowlist; it does not open other APIs.
 
@@ -27,7 +27,7 @@ Browsers can read these public endpoints from any origin using anonymous GET req
 | `GET /api/video/abstractbulk` | `first`, `count` | 10000 consecutive IDs | `id`, `player`, `upload_time`, `state` | 825 KiB / 86 KiB | 1 request per 2 seconds |
 | `GET /api/video/staticdetailbatch` | `ids`, comma-separated positive integer IDs | 100 IDs | File-derived fields, including software, difficulty, time, clicks, board statistics and replay identifiers | 48 KiB / 7.2 KiB | 5 requests per second |
 | `GET /api/video/updates` (recommended for incremental updates) | `since`, a Unix timestamp in milliseconds | All retained changes, without pagination or truncation | `{next_since, items}`; each item contains `id` and available `player`, `upload_time`, `state` and `ongoing_tournament` metadata; deleted replays or missing metadata produce ID-only items | Depends on the number of changes | 1 request per 2 seconds |
-| `GET /api/video/updates/latest` | None | The latest 1000 modified IDs, including deletions | The same structure, newest first; can supply the initial cursor | Depends on the number of items | 5 requests per second |
+| `GET /api/video/updates/latest` | `since` (optional, default 0) | The latest 1000 modified IDs, including deletions | `{next_since, items, since_index}`, newest first; the first `since_index` items have `updated_at >= since`, the rest are older | Depends on the number of items | 5 requests per second |
 
 The numeric size estimates use a local public-data snapshot, current response fields and Django gzip level 6, assuming full batches and excluding HTTP headers. `1 KiB = 1024` bytes. Send `Accept-Encoding: gzip`; actual compression depends on the data.
 

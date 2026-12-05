@@ -55,9 +55,8 @@ class VideoUpdatesCache:
     def since(self, since):
         return self._metadata(cache.zrangebyscore(self.key, since, '+inf', withscores=True))
 
-    def latest(self, since=0):
-        entries = cache.zrevrangebyscore(self.key, '+inf', since, start=0, num=VIDEO_UPDATES_MIN_KEEP, withscores=True)
-        return self._metadata(entries)
+    def latest(self):
+        return self._metadata(cache.zrevrange(self.key, 0, VIDEO_UPDATES_MIN_KEEP - 1, withscores=True))
 
     def trim(self):
         cutoff = video_update_timestamp() - VIDEO_UPDATES_RETENTION_MS

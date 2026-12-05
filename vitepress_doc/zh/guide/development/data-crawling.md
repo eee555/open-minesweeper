@@ -16,7 +16,7 @@ description: 录像公开数据的全量爬取与增量同步策略，以及录�
 
 ### 接口与请求约定
 
-以下接口均返回 JSON，路径没有结尾斜杠。`updates` 和 `updates/latest` 返回 `{next_since, items}` 对象，其余数据接口返回数组。
+以下接口均返回 JSON，路径没有结尾斜杠。`updates` 返回 `{next_since, items}` 对象，`updates/latest` 另含 `since_index` 分段索引，其余数据接口返回数组。
 
 浏览器可从任意源通过 GET 匿名跨域读取这些公开接口，不携带跨域凭据。生产 CORS 由 Nginx 维护既有公开 API 白名单，只允许跨域 GET，GET 的预检仍使用 OPTIONS；其他 API 不因此开放。
 
@@ -27,7 +27,7 @@ description: 录像公开数据的全量爬取与增量同步策略，以及录�
 | `GET /api/video/abstractbulk` | `first`、`count` | 10000 个连续 ID | `id`、`player`、`upload_time`、`state` | 825 KiB / 86 KiB | 每 IP 每 2 秒 1 次 |
 | `GET /api/video/staticdetailbatch` | `ids`，逗号分隔的正整数 ID | 100 个 ID | 从录像文件解析得到的稳定字段，包括软件、难度、用时、点击、局面统计和录像内标识等 | 48 KiB / 7.2 KiB | 每 IP 每秒 5 次 |
 | `GET /api/video/updates`（增量推荐） | `since`，Unix 毫秒时间戳 | 全部保留的变化项，不分页或截断 | `{next_since, items}`；每项含 `id` 及仍可用的 `player`、`upload_time`、`state`、`ongoing_tournament`，已删除或缺少元信息时仅含 `id` | 随变化项数量变化 | 每 IP 每 2 秒 1 次 |
-| `GET /api/video/updates/latest` | 无 | 最近修改的 1000 条，含删除 | 同上，按修改时间降序；可用于取得初始游标 | 随返回条数变化 | 每 IP 每秒 5 次 |
+| `GET /api/video/updates/latest` | `since`（可选，默认 0） | 最近修改的 1000 条，含删除 | `{next_since, items, since_index}`；按修改时间降序，前 `since_index` 条为 `updated_at >= since` 的新变更，其余为旧条目 | 随返回条数变化 | 每 IP 每秒 5 次 |
 
 响应大小按本地公开数据快照、当前响应字段和 Django 的 gzip 等级 6 测算，假设实际返回满批条目，不包含 HTTP 头；`1 KiB = 1024` 字节。客户端需发送 `Accept-Encoding: gzip`，数据分布会影响实际压缩率。
 

@@ -63,12 +63,9 @@ class VideoUpdatesCacheTests(SimpleTestCase):
         self.assertEqual(self.updates.since(self.now + 1), [])
         self.assertEqual(cache.zcard(self.updates.key), 2004)
 
-    def test_latest_intersects_since_with_the_1000_entry_window(self):
+    def test_latest_returns_the_top_1000_in_newest_first_order(self):
         self.seed({video_id: self.now + video_id for video_id in range(1, 2001)})
         self.assertEqual([row['id'] for row in self.updates.latest()], list(range(2000, 1000, -1)))
-        self.assertEqual([row['id'] for row in self.updates.latest(self.now + 1500)], list(range(2000, 1499, -1)))
-        self.assertEqual([row['id'] for row in self.updates.latest(self.now + 2000)], [2000])
-        self.assertEqual(self.updates.latest(self.now + 2001), [])
 
     def test_cleanup_removes_only_expired_excess_and_matching_metadata(self):
         cutoff = self.now - VIDEO_UPDATES_RETENTION_MS
@@ -244,7 +241,7 @@ class VideoUpdatesTests(TestCase):
 
     def test_latest_cursor_drives_incremental_refresh_and_replays_same_millisecond_changes(self):
         latest = self.client.get('/api/video/updates/latest').json()
-        self.assertEqual(set(latest), {'next_since', 'items'})
+        self.assertEqual(set(latest), {'next_since', 'items', 'since_index'})
         self.assertEqual(latest['next_since'], self.now - 100)
         self.assertNotIn('updated_at', latest['items'][0])
         with self.captureOnCommitCallbacks(execute=True):
@@ -260,30 +257,32 @@ class VideoUpdatesTests(TestCase):
         self.assertEqual(replay['next_since'], changes['next_since'])
         self.assertEqual({row['id'] for row in replay['items']}, {self.public.pk, other.pk})
 
-    def test_latest_since_intersects_with_window_and_keeps_cursor(self):
+    def test_latest_since_index_splits_the_full_window(self):
         base = self.now
         with self.captureOnCommitCallbacks(execute=True):
             other = self.create_video()
         latest = self.client.get('/api/video/updates/latest', {'since': base - 100}).json()
         self.assertEqual([row['id'] for row in latest['items']], [other.pk, self.public.pk])
+        self.assertEqual(latest['since_index'], 2)
         self.assertEqual(latest['next_since'], base)
 
         self.now += 1
         with self.captureOnCommitCallbacks(execute=True):
             newest = self.create_video()
         narrowed = self.client.get('/api/video/updates/latest', {'since': base}).json()
-        self.assertEqual([row['id'] for row in narrowed['items']], [newest.pk, other.pk])
+        self.assertEqual([row['id'] for row in narrowed['items']], [newest.pk, other.pk, self.public.pk])
+        self.assertEqual(narrowed['since_index'], 2)
 
         replay = self.client.get('/api/video/updates/latest', {'since': self.now}).json()
-        self.assertEqual([row['id'] for row in replay['items']], [newest.pk])
+        self.assertEqual(replay['since_index'], 1)
         empty = self.client.get('/api/video/updates/latest', {'since': self.now + 1}).json()
-        self.assertEqual(empty, {'next_since': self.now + 1, 'items': []})
+        self.assertEqual(empty, {'next_since': self.now + 1, 'items': [newest.pk, other.pk, self.public.pk], 'since_index': 0})
 
     def test_empty_responses_keep_supplied_cursor_and_empty_latest_starts_at_zero(self):
         since = self.now + 1000
         self.assertEqual(self.client.get('/api/video/updates', {'since': since}).json(), {'next_since': since, 'items': []})
         cache.delete(video_updates_cache.key, video_updates_cache.metadata_key)
-        self.assertEqual(self.client.get('/api/video/updates/latest').json(), {'next_since': 0, 'items': []})
+        self.assertEqual(self.client.get('/api/video/updates/latest').json(), {'next_since': 0, 'items': [], 'since_index': 0})
         self.assertEqual(self.client.get('/api/video/updates', {'since': since}).json(), {'next_since': since, 'items': []})
 
     def test_cursor_uses_maximum_read_timestamp_before_visibility_filtering(self):
@@ -472,7 +471,7 @@ class VideoUpdatesTests(TestCase):
         self.assertEqual(self.read(self.now + 1000), [])
 
     def test_latest_redis_failure_returns_503(self):
-        with patch.object(cache, 'zrevrangebyscore', side_effect=RedisConnectionError('offline')), self.assertLogs('videomanager', level='ERROR'):
+        with patch.object(cache, 'zrevrange', side_effect=RedisConnectionError('offline')), self.assertLogs('videomanager', level='ERROR'):
             response = self.client.get('/api/video/updates/latest', {'since': 0})
         self.assertEqual(response.status_code, 503)
         self.assertNotIn('offline', response.content.decode())

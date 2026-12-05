@@ -1,0 +1,18 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.1 [39m[90mD:/GitHub/saolei_website-wt-latest-since/front_end[39m
+
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22mkeeps player_id from the query response in VideoAbstract[32m 7[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22msends filters and sorts as JSON params[32m 2[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22mrefreshes the whole window on bootstrap and keeps deletion placeholders out of the result[32m 2[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22msplits changed and unchanged segments and replays the cursor boundary[32m 4[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22mkeeps deletion placeholders in the window without local list state[32m 5[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22mretries the same cursor after details fail to load[32m 4[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22muses the zero cursor from an empty bootstrap for the next refresh[32m 1[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22mrestores only the cursor and refreshes just the changed segment[32m 1[2mms[22m[39m
+ [32m✓[39m src/services/videoService.test.ts[2m > [22mfetchVideoQuery[2m > [22mignores malformed saved cursor[32m 1[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m   Start at [22m 10:25:39
+[2m   Duration [22m 578ms[2m (import 47%, transform 41%, tests 10%, worker 2%)[22m
+

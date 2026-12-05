@@ -156,6 +156,7 @@ function mockHomeQueueRequests() {
     const newest = Object.entries(latestUpdatesResponse).map(([id, json]) => ({ id: Number(id), ...JSON.parse(json) as Record<string, unknown> }));
     const metadata = mockVideoInfo([...newest, ...reviewQueueResponse]);
     cy.intercept({ method: 'GET', pathname: '/api/video/updates/latest' }, { body: { next_since: fixedNow,
+        since_index: newest.length + 1,
         items: [
             { id: 103 },
             ...metadata.slice(0, newest.length),
@@ -254,10 +255,11 @@ describe('HomeView components', () => {
         seedVideoInfoCache(fixtures);
         const changed = { id: 101, player: 11, upload_time: '2026-07-22T08:00:00Z', state: 'a', ongoing_tournament: false };
         const added = { id: 104, player: 12, upload_time: '2026-07-22T07:00:00Z', state: 'c', ongoing_tournament: false };
+        const unchanged = { id: 102, player: 8, upload_time: '2026-07-22T09:00:00Z', state: 'd', ongoing_tournament: false };
         const batches = [
-            { next_since: fixedNow + 1000, items: [added, changed] },
-            { next_since: fixedNow + 2000, items: [{ id: changed.id }, { ...added, state: 'd', player: 13 }] },
-            { next_since: fixedNow + 2000, items: [{ id: changed.id }] },
+            { next_since: fixedNow + 1000, since_index: 2, items: [added, changed, unchanged] },
+            { next_since: fixedNow + 2000, since_index: 2, items: [{ id: changed.id }, { ...added, state: 'd', player: 13 }, unchanged] },
+            { next_since: fixedNow + 2000, since_index: 1, items: [{ id: changed.id }, { ...added, state: 'd', player: 13 }, unchanged] },
         ];
         mountHomeView();
         cy.wait('@newestQueue');
