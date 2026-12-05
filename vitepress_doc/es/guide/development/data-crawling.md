@@ -16,7 +16,7 @@ Ambas estrategias se aplican según el contexto: para crear el primer conjunto d
 
 ### Acuerdos sobre interfaces y solicitudes
 
-Las interfaces devuelven JSON y sus rutas no llevan barra final. `updates` y `updates/latest` devuelven un objeto `{next_since, items}`; las demás interfaces de datos de la tabla devuelven arrays.
+Las interfaces devuelven JSON y sus rutas no llevan barra final. `updates` devuelve un objeto `{next_since, items}`; `updates/latest` también incluye el índice de separación `since_index`; las demás interfaces de datos de la tabla devuelven arrays.
 
 Los navegadores pueden acceder a estas interfaces públicas mediante solicitudes GET anónimas desde cualquier origen, sin incluir credenciales de dominio cruzado. El CORS en producción está gestionado por Nginx mediante una lista blanca de APIs públicas existente, permitiendo solo solicitudes GET de dominio cruzado; las solicitudes preflight siguen usando OPTIONS; otros APIs no se abren así.
 
@@ -27,7 +27,7 @@ Los navegadores pueden acceder a estas interfaces públicas mediante solicitudes
 | `GET /api/video/abstractbulk` | `first`、`count` | 10000 IDs consecutivos | `id`、`player`、`upload_time`、`state` | 825 KiB / 86 KiB | Una vez por 2 segundos por IP |
 | `GET /api/video/staticdetailbatch` | `ids`, números enteros positivos separados por comas | 100 IDs | Campos estables extraídos del archivo de video, incluyendo software, dificultad, tiempo, clics, estadísticas de partida y identificadores internos, etc. | 48 KiB / 7.2 KiB | Cinco veces por segundo por IP |
 | `GET /api/video/updates` (recomendada para incrementos) | `since`, marca de tiempo Unix en milisegundos | Todos los cambios conservados, sin paginación ni truncamiento | `{next_since, items}`; cada elemento incluye `id` y los metadatos disponibles `player`, `upload_time`, `state` y `ongoing_tournament`; si se eliminó la repetición o faltan sus metadatos, solo incluye `id` | Depende del número de cambios | Una vez cada 2 segundos por IP |
-| `GET /api/video/updates/latest` | Ninguno | Las 1000 modificaciones más recientes, incluidas las eliminaciones | La misma estructura, en orden de modificación descendente; permite obtener el cursor inicial | Depende del número de elementos | Cinco veces por segundo por IP |
+| `GET /api/video/updates/latest` | `since` (opcional, valor predeterminado 0) | Las 1000 modificaciones más recientes, incluidas las eliminaciones | `{next_since, items, since_index}`, en orden de modificación descendente; los primeros `since_index` elementos tienen `updated_at >= since` y el resto son anteriores | Depende del número de elementos | Cinco veces por segundo por IP |
 
 Tamaño de respuesta calculado a partir de un snapshot de datos locales públicos, campos actuales y nivel de compresión gzip de Django (nivel 6), asumiendo que se devuelven todos los registros completos, sin incluir encabezados HTTP; `1 KiB = 1024` bytes. El cliente debe enviar `Accept-Encoding: gzip`, y la distribución de datos afecta la tasa real de compresión.
 

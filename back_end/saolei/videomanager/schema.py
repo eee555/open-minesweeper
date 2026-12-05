@@ -36,6 +36,10 @@ class VideoUpdatesOut(Schema):
     items: list[VideoUpdateOut]
 
 
+class VideoLatestUpdatesOut(VideoUpdatesOut):
+    since_index: int
+
+
 VideoBaseOut = create_schema(
     VideoModel,
     fields=[

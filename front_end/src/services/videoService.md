@@ -33,8 +33,8 @@
 | `GET /video/get_software/?id=...` | `{msg: software}` | 已移除；软件字段通过 `fetchVideoInfo` 和录像缓存获取 |
 | `GET /api/userprofile/videolist?user_id=...` | `[U]` | `[M]` |
 | `GET /api/video/query` | `{count, videos: [Q]}` | 当前为 `{videos: [{id, upload_time, state, ongoing_tournament, player_id, player__realname}]}`；请求用 `filters` / `sorts` 两个 JSON 数组参数（一个字段一个条件，排序按数组顺序），最多返回前 1000 条、不返回总数，由前端分页；排序字段限已索引列，`iqg` 不直接开放（仅由 `stnb` 换算使用），旧参数与未知参数一律 400 |
-| 首页最近变更 | 旧最新录像队列 | `GET /api/video/updates/latest` → `{next_since, items: [M 或 {id}]}`；首次按修改时间降序取最近 1000 条，已删除 ID 也占位，空缓存游标为 0。后续用 `next_since` 请求增量接口，先移除变化 ID 的旧条目和解析缓存，再重建、前移仍可获取的录像，保留最近 1000 个 ID，不补齐无法重建的名额。未变化录像沿用已加载的详情；详情正常缺失时跳过，网络失败不推进游标。 |
-| 增量爬取 | 无 | `GET /api/video/updates?since=...` → `{next_since, items: [M 或 {id}]}`；按修改时间升序返回全部保留变更，包含时间边界，调用方先移除再按 ID 重建，避免重复。`next_since` 取本次读取的最大更新时间，未读取到记录时沿用 `since`，条目不返回 `updated_at`。已删除或缺少动态快照的条目仅含 ID；动态信息无需另调 `abstractbulk`，静态信息仍用 `staticdetailbatch`。 |
+| 首页最近变更 | 旧最新录像队列 | `GET /api/video/updates/latest?since=...` → `{next_since, items: [M 或 {id}], since_index}`；`since` 可省略，默认 0，固定返回最近 1000 条变更，按修改时间降序返回，已删除 ID 也占位。`since_index` 是分界索引：`items` 前 `since_index` 条为 `updated_at >= since` 的新变更，其余为旧条目。前端只持久化游标，加载和手动刷新都带 `since`：新段强制重建解析缓存，旧段从 IndexedDB 补全静态字段、仅下载缺失项。详情正常缺失时跳过，网络失败不推进游标。 |
+| 增量爬取 | 无 | `GET /api/video/updates?since=...` → `{next_since, items: [M 或 {id}]}`；按修改时间升序返回全部保留变更，包含时间边界，调用方先移除再按 ID 重建，避免重复。`next_since` 取本次读取的最大更新时间，未读取到记录时沿用 `since`，条目不返回 `updated_at`。已删除或缺少动态快照的条目仅含 ID；动态信息无需另调 `abstractbulk`，静态信息仍用 `staticdetailbatch`。首页已改用带 `since` 的 `latest`，此接口保留给站外客户端。 |
 | `GET /api/video/review_queue` | `[B]` | `[M]`；继续从数据库查询待审录像 |
 | `GET /api/common/video/{id}/analyzer-info` | `{video: VideoModel全部字段, expanded_video: ExpandVideoModel全部字段, tournament_ids, filename, rankings}` | `{video: M, tournament_ids, filename, rankings}`；前端补全稳定字段，比赛关联和名次仍每次获取 |
 | `GET /api/customranking/pluck` | `{count, players: [{player_id, video_id, mode, pluck, timems, bv, upload_time}]}` | `{count, players: [{player_id, video_id, pluck, upload_time}]}`；`mode, timems, bv` 通过录像缓存补全 |
@@ -59,6 +59,7 @@
 | 缓存作用域 | 不存在 | 公开录像：`public`；未公开录像：`user:{登录用户ID}`，仅用户开启后持久化 |
 | 版本元信息 | `meta['storeVersions']` 记录用户表版本 | 同一记录增加 `video-info` 表版本；前端定义变化时清空整个录像表，再记录新版本，不逐行迁移 |
 | `service-config` | 仅用户缓存配置 | 增加 `videoInfoBatchSize=100`、`videoInfoBatchDelay=250`、`videoInfoCacheUnpublished=false`；原配置保留 |
+| `latest-video-since-v1` | 不存在 | 首页最新录像的 `nextSince` 游标；列表与动态字段每次由 `latest` 接口返回，静态字段按需从 IndexedDB 补全；解析失败时忽略并重新开始 |
 
 用户可调批量大小为 1～100，延迟为 250～60000ms；服务层会再次限制非法配置。每次只读取需要的 ID，缓存检查按小块处理，避免扫描全部录像表。批量请求在途去重，并依次发送；网络和存储错误不会留下永久失败的 Promise。
 
