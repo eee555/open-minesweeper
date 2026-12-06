@@ -214,7 +214,7 @@ function navigationItems(controls: LoginControls): NavigationItem[] {
             ['github', 'GitHub', 'https://github.com/eee555/saolei_website'],
             ['gitee', 'Gitee', 'https://gitee.com/ee55/saolei_website'],
             ['discord', 'Discord', 'https://discord.gg/ks8ngPX5bT'],
-            ['qq', 'QQ', 'https://qm.qq.com/q/hNShGUQkJG'],
+            ['qq', 'QQ', 'https://qm.qq.com/q/WLLhhUfpOq'],
         ] as const).map(([id, label, href]) => ({ id: `contact-${id}`, label, href, target: '_blank' as const })),
     });
     return sidebar.value ? items : [...mainItems.value, ...items];
