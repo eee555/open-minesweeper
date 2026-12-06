@@ -347,13 +347,15 @@ describe('HomeView components', () => {
 
         cy.viewport(640, 800);
         cy.get('.home-sidebar').should(($sidebar) => {
-            const tabs = $sidebar[0].previousElementSibling!;
-            expect($sidebar[0].getBoundingClientRect().top).to.be.at.least(tabs.getBoundingClientRect().bottom);
+            const tabs = $sidebar.prev('.home-news-tabs-wrapper');
+            expect(tabs).to.have.length(1);
+            expect($sidebar[0].getBoundingClientRect().top).to.be.at.least(tabs[0].getBoundingClientRect().bottom);
         });
         cy.get('.home-test-layout').should(($layout) => {
             expect($layout[0].scrollHeight).to.be.greaterThan($layout[0].clientHeight);
         });
-        cy.contains('.home-friendly-links-card a', 'Scoreganizer').scrollIntoView().should('be.visible');
+        cy.contains('.home-friendly-links-card a', 'Scoreganizer').scrollIntoView();
+        cy.contains('.home-friendly-links-card a', 'Scoreganizer').should('be.visible');
     });
 
     it('loads news lazily, only for tabs that have been opened', () => {
