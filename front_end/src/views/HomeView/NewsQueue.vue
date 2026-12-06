@@ -64,7 +64,7 @@ async function refresh() {
 }
 
 // 刷新按钮位于父级 tab 头部右侧，只调用当前激活 tab 的 refresh。
-defineExpose({ refresh });
+defineExpose({ refresh, loading });
 
 function formatTime(timestamp: number): string {
     return utc_to_local_format(new Date(timestamp).toISOString());
@@ -206,8 +206,6 @@ const label = computed(() => {
 .news-list {
     list-style: none;
     margin: 0;
-    max-height: 240px;
-    overflow: auto;
     padding: 0;
 }
 
