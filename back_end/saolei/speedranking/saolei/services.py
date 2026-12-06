@@ -12,7 +12,7 @@ from .cache import SpeedRankingCache
 from .utils import empty_record, is_better, plan_saolei_record_update, public_record, RANK_STATS, RANKING_NAMES, RankingName, RankStat, RULES, set_stat, TOTAL_PARTS
 from ..utils import log_update_errors, upload_microseconds
 
-VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'bvs', 'right_ce', 'upload_time')
+VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'bvs', 'flag', 'upload_time')
 
 
 def read_records(pipe, player_ids, ranking_names=RANKING_NAMES, namespace: str = 'speedranking'):
@@ -79,7 +79,7 @@ def eligible_videos(videos: QuerySet, ranking_name: str, stat: str):
     level, minimum_bv, _ = RULES[stat]
     videos = videos.filter(level=level, bv__gte=minimum_bv, mode=MS_TextChoices.Mode.STD, state=MS_TextChoices.State.OFFICIAL, ongoing_tournament=False)
     if ranking_name == 'saolei_nf':
-        videos = videos.filter(right_ce=0)
+        videos = videos.filter(flag=0)
     return videos
 
 
@@ -91,9 +91,9 @@ def candidate_for_video(video: dict | None, ranking_name: str, stat: str):
         return None
     if video['mode'] != MS_TextChoices.Mode.STD or video['state'] != MS_TextChoices.State.OFFICIAL or video['ongoing_tournament']:
         return None
-    if ranking_name == 'saolei_nf' and video['right_ce'] != 0:
+    if ranking_name == 'saolei_nf' and video['flag'] != 0:
         return None
-    return {'id': video['id'], 'value': video[field], 'upload': upload_microseconds(video['upload_time']), 'right_ce': video['right_ce']}
+    return {'id': video['id'], 'value': video[field], 'upload': upload_microseconds(video['upload_time']), 'flag': video['flag']}
 
 
 def best_candidate(player_id: int, ranking_name: str, stat: str):
@@ -114,7 +114,7 @@ def resolve_saolei_backfills(requests: set[tuple[str, int, str]]):
         if 'saolei' in ranking_names:
             candidate = best_candidate(player_id, 'saolei', stat)
             candidates['saolei', player_id, stat] = candidate
-            if 'saolei_nf' in ranking_names and (candidate is None or candidate['right_ce'] == 0):
+            if 'saolei_nf' in ranking_names and (candidate is None or candidate['flag'] == 0):
                 candidates['saolei_nf', player_id, stat] = candidate
                 continue
         if 'saolei_nf' in ranking_names:

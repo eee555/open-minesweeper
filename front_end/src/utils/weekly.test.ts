@@ -6,14 +6,14 @@ import { VideoAbstract } from './videoabstract';
 import { WeeklyParticipant, WeeklyTournamentFormat } from './weekly';
 import { matchesWeeklyFormat } from './weeklyFormat';
 
-function video(level: 'i' | 'e', mode: MS_Mode, timems: number, right_ce = 1): VideoAbstract {
+function video(level: 'i' | 'e', mode: MS_Mode, timems: number, flag = 1): VideoAbstract {
     return new VideoAbstract({
         id: timems,
         upload_time: '2026-01-01T00:00:00Z',
         level,
         mode,
         timems,
-        right_ce,
+        flag,
         bv: 100,
         software: 'e',
         state: MS_State.Official,

@@ -35,19 +35,19 @@ class TestWeeklyModes(TournamentTestCaseBase):
     def test_scores_filter_mode_nf_state_level_and_time_limits(self):
         candidates = []
         for level in ('i', 'e'):
-            for mode, right_ce, timems in [('00', 1, 10000), ('00', 0, 20000), ('06', 1, 30000), ('06', 0, 40000), ('00', None, 50000)]:
-                candidates.append(self.create_video(tournament_identifier=[], level=level, mode=mode, right_ce=right_ce, timems=timems))
-        rejected = [self.create_video(tournament_identifier=[], level='i', mode='05', timems=1, right_ce=0)]
+            for mode, flag, timems in [('00', 1, 10000), ('00', 0, 20000), ('06', 1, 30000), ('06', 0, 40000), ('00', None, 50000)]:
+                candidates.append(self.create_video(tournament_identifier=[], level=level, mode=mode, flag=flag, timems=timems))
+        rejected = [self.create_video(tournament_identifier=[], level='i', mode='05', timems=1, flag=0)]
         for mode in ('00', '06'):
             for level, limit in [('i', 60000), ('e', 240000)]:
-                rejected.append(self.create_video(tournament_identifier=[], level=level, mode=mode, timems=limit, right_ce=0))
+                rejected.append(self.create_video(tournament_identifier=[], level=level, mode=mode, timems=limit, flag=0))
                 for state in MS_TextChoices.State.values:
                     if state == MS_TextChoices.State.OFFICIAL:
                         continue
-                    video = self.create_video(tournament_identifier=[], level=level, mode=mode, timems=1, right_ce=0)
+                    video = self.create_video(tournament_identifier=[], level=level, mode=mode, timems=1, flag=0)
                     VideoModel.objects.filter(pk=video.pk).update(state=state)
                     rejected.append(video)
-            rejected.append(self.create_video(tournament_identifier=[], level='b', mode=mode, timems=1, right_ce=0))
+            rejected.append(self.create_video(tournament_identifier=[], level='b', mode=mode, timems=1, flag=0))
 
         for tournament_format, indices in [('c', [0, 1, 4]), ('n', [1]), ('q', [2, 3]), ('f', [3])]:
             with self.subTest(tournament_format=tournament_format):
@@ -81,7 +81,7 @@ class TestWeeklyModes(TournamentTestCaseBase):
             tournament = self.create_weekly_tournament(tournament_format=tournament_format, end_time=end_time, start_time=end_time - timedelta(days=7))
             participant = WeeklyParticipant.objects.create(user=self.user, tournament=tournament)
             mode = '06' if tournament_format in ('q', 'f') else '00'
-            video = self.create_video(tournament_identifier=[], level='i', mode=mode, right_ce=0, timems=20000)
+            video = self.create_video(tournament_identifier=[], level='i', mode=mode, flag=0, timems=20000)
             tournament.videos.add(video)
             with self.captureOnCommitCallbacks(execute=True):
                 _task_weekly_finish_impl(tournament.id)

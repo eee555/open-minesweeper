@@ -261,7 +261,7 @@ def user_metadata(user: UserProfile, client):
     queryset = VideoModel.objects.filter(player=user)
     if client != user:
         queryset = queryset.filter(ongoing_tournament=False)
-    videos = queryset.values('id', 'upload_time', 'level', 'mode', 'timems', 'bv', 'state', 'software', 'cl', 'ce', 'right_ce', 'file_size', 'end_time', 'ongoing_tournament', 'path')
+    videos = queryset.values('id', 'upload_time', 'level', 'mode', 'timems', 'bv', 'state', 'software', 'cl', 'ce', 'right_ce', 'flag', 'file_size', 'end_time', 'ongoing_tournament', 'path')
     data = {
         'id': user.id,
         'username': user.username,

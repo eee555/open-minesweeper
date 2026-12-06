@@ -33,6 +33,7 @@ const latestUpdatesResponse = {
         level: 'i',
         mode: '00',
         right_ce: 0,
+        flag: 0,
         timems: 40234,
         bv: 82,
         cl: 140,

@@ -7,14 +7,14 @@ import type { MS_Mode as MSMode } from '@/utils/ms_const';
 import { VideoAbstract } from '@/utils/videoabstract';
 import { WeeklyTournamentFormat } from '@/utils/weekly';
 
-function video(level: 'i' | 'e', mode: MSMode, timems: number, right_ce = 1): VideoAbstract {
+function video(level: 'i' | 'e', mode: MSMode, timems: number, flag = 1): VideoAbstract {
     return new VideoAbstract({
         id: timems,
         upload_time: '2026-01-01T00:00:00Z',
         level,
         mode,
         timems,
-        right_ce,
+        flag,
         bv: 100,
         software: 'e',
         state: MS_State.Official,

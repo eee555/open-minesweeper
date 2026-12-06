@@ -32,7 +32,7 @@ describe('configurable video columns', () => {
         for (const type of ['upload_time', 'data.-1f', 'data.2.5f', 'data.101f', 'data.2e', 'bool.3f']) {
             expect(isVideoColumns([{ id: 'value', type, key: 'value', expr: 'bv' }])).toBe(false);
         }
-        expect(isVideoColumns([{ id: 'bv', type: 'data', key: 'value', expr: 'bv' }, { id: 'nf', type: 'bool', key: 'value', expr: 'right_ce == 0' }])).toBe(false);
+        expect(isVideoColumns([{ id: 'bv', type: 'data', key: 'value', expr: 'bv' }, { id: 'nf', type: 'bool', key: 'value', expr: 'flag == 0' }])).toBe(false);
         expect(isVideoColumns([{ type: 'state' }, { type: 'state' }])).toBe(false);
         for (const width of [undefined, '2', 0, 4, 1.5]) expect(isVideoColumns([{ id: 'x', type: 'data', key: 'x', expr: 'bv', width }], true)).toBe(false);
         const column = { id: 'stable', type: 'data', key: 'First', expr: 'bv' };
@@ -59,7 +59,7 @@ describe('configurable video columns', () => {
         expect(result(date, 0).sortValue).toBe(0);
         expect(result(date, '2026-01-01T00:00:00Z').sortValue).toBe(Date.parse('2026-01-01T00:00:00Z'));
         for (const value of [null, undefined, 'invalid', NaN, true]) expect(result(date, value).text).toBe('NaN');
-        const bool: VideoColumn = { id: 'nf', type: 'bool', key: 'NF', expr: 'right_ce == 0' };
+        const bool: VideoColumn = { id: 'nf', type: 'bool', key: 'NF', expr: 'flag == 0' };
         expect(result(bool, false)).toMatchObject({ bool: false });
         expect(result(bool, true)).toMatchObject({ bool: true });
         for (const value of [0, 1, 'false', NaN]) expect(result(bool, value).bool).toBeUndefined();

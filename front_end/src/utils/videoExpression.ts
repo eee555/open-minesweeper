@@ -3,7 +3,7 @@ import type { Expression, Values } from 'expr-eval';
 
 import type { VideoAbstract, VideoAbstractData } from './videoabstract';
 
-export const videoExpressionFields = ['id', 'upload_time', 'end_time', 'level', 'mode', 'timems', 'bv', 'state', 'software', 'cl', 'ce', 'right_ce', 'path', 'pluck', 'player_id', 'file_size', 'ongoing_tournament'] as const satisfies readonly (keyof VideoAbstract & keyof VideoAbstractData)[];
+export const videoExpressionFields = ['id', 'upload_time', 'end_time', 'level', 'mode', 'timems', 'bv', 'state', 'software', 'cl', 'ce', 'right_ce', 'flag', 'path', 'pluck', 'player_id', 'file_size', 'ongoing_tournament'] as const satisfies readonly (keyof VideoAbstract & keyof VideoAbstractData)[];
 
 const parser = new Parser({ allowMemberAccess: false, operators: { assignment: false, fndef: false } });
 const fields = new Set<string>(videoExpressionFields);

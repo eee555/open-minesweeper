@@ -21,7 +21,7 @@ def weekly_video_filters(tournament_format):
     mode = MS_TextChoices.Mode.QWC if tournament_format in (Tournament_TextChoices.WeeklyFormat.QWC, Tournament_TextChoices.WeeklyFormat.QWC_NF) else MS_TextChoices.Mode.STD
     filters = {'mode': mode}
     if tournament_format in (Tournament_TextChoices.WeeklyFormat.NF, Tournament_TextChoices.WeeklyFormat.QWC_NF):
-        filters['right_ce'] = 0
+        filters['flag'] = 0
     return filters
 
 

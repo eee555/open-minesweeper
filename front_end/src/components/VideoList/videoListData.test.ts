@@ -56,12 +56,12 @@ describe('video list filters', () => {
 
     it('combines boolean expressions before paging and rejects invalid results for either choice', () => {
         const videos = [
-            makeVideo({ id: 1, bv: 100, right_ce: 0 }),
-            makeVideo({ id: 2, bv: 120, right_ce: 1 }),
-            makeVideo({ id: 3, bv: 150, right_ce: 0 }),
+            makeVideo({ id: 1, bv: 100, flag: 0 }),
+            makeVideo({ id: 2, bv: 120, flag: 1 }),
+            makeVideo({ id: 3, bv: 150, flag: 0 }),
         ];
         const filters = createVideoListFilters();
-        filters.bool = { 'bool:NF': { expr: 'right_ce == 0', value: true } };
+        filters.bool = { 'bool:NF': { expr: 'flag == 0', value: true } };
         expect(ids(filterVideos(videos, filters))).toEqual([1, 3]);
         filters.bool['bool:Large'] = { expr: 'bv > 110', value: true };
         expect(ids(filterVideos(videos, filters))).toEqual([3]);

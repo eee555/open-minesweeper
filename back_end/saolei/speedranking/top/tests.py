@@ -58,7 +58,7 @@ class TopRankingTests(TestCase):
         return UserProfile.objects.create_user(username=username, email=f'{username}@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='top'), 'file': 'videos/top.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 10, 'timems': 1000, 'right_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='top'), 'file': 'videos/top.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 10, 'timems': 1000, 'flag': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)
@@ -83,10 +83,10 @@ class TopRankingTests(TestCase):
             record = self.ranking.get_record(self.user.id)
             for nf in (False, True):
                 self.assertEqual(record[record_field(nf, level, 's')]['videos'][0]['value'], video.iqg)
-        ordinary = self.create_video(timems=500, right_ce=1)
+        ordinary = self.create_video(timems=500, flag=1)
         for fields in ({'mode': MS_TextChoices.Mode.JSW}, {'state': MS_TextChoices.State.IDENTIFIER}, {'ongoing_tournament': True}):
             self.create_video(timems=1, **fields)
-        zero = self.create_video(level='e', bv=100, timems=0, right_ce=None)
+        zero = self.create_video(level='e', bv=100, timems=0, flag=None)
         zero.refresh_from_db()
         self.assertEqual((zero.bvs, zero.iqg), (0, 0))
         record = self.ranking.get_record(self.user.id)
@@ -125,7 +125,7 @@ class TopRankingTests(TestCase):
             videos[-1].delete()
         self.assertEqual(record_mean('t', self.player_records()['std:bt']), 4200)
         other = self.create_user('top-moved')
-        self.save_video(videos[1], player=other, level='i', bv=30, right_ce=1)
+        self.save_video(videos[1], player=other, level='i', bv=30, flag=1)
         record = self.ranking.get_record(self.user.id)
         self.assertNotIn(videos[1].id, [video['video_id'] for video in record['std:bt']['videos']])
         moved = self.player_records(other)
@@ -190,10 +190,10 @@ class TopRankingTests(TestCase):
         self.assertAlmostEqual(self.ranking.get_anchors()[field]['value'], mean)
 
     def test_soft_union_local_updates_and_complete_membership(self):
-        self.create_video(right_ce=1)
+        self.create_video(flag=1)
         self.assertEqual(rebuild_soft_ranks(), 1)
         other = self.create_user('soft-other')
-        other_video = self.create_video(player=other, level='e', bv=100, right_ce=1, timems=2000)
+        other_video = self.create_video(player=other, level='e', bv=100, flag=1, timems=2000)
         for field in RANK_FIELDS:
             self.assertEqual(cache.zcard(self.ranking.rank_key(field)), 2)
         self.assertEqual(cache.zscore(self.ranking.rank_key('nf:et'), other.id), 1 / 999999)

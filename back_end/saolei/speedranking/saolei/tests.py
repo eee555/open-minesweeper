@@ -60,7 +60,7 @@ class SpeedRankingTests(TestCase):
         return UserProfile.objects.create_user(username=name, email=f'{name}@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='speed'), 'file': 'videos/speed.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 4, 'timems': 1000, 'right_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='speed'), 'file': 'videos/speed.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 4, 'timems': 1000, 'flag': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)
@@ -79,7 +79,7 @@ class SpeedRankingTests(TestCase):
     def test_player_api_returns_both_rankings_and_ranks_in_one_pipeline(self):
         for ranking_name in RANKING_NAMES:
             self.assertEqual(self.record(ranking_name)['ranks'], dict.fromkeys(RANK_STATS))
-        standard = self.create_video(timems=2000, right_ce=1)
+        standard = self.create_video(timems=2000, flag=1)
         nf = self.create_video(timems=3000)
         other = self.create_user('faster')
         self.create_video(player=other, timems=1000)
@@ -94,8 +94,14 @@ class SpeedRankingTests(TestCase):
             self.assertEqual(records[ranking_name]['bt'], video.timems)
             self.assertEqual(records[ranking_name]['ranks'], {'bt': 2, 'bb': 2, 'it': None, 'ib': None, 'et': None, 'eb': None, 'sumt': 2, 'sumb': 2})
 
+    def test_nf_depends_on_flag_not_right_ce(self):
+        flagless = self.create_video(flag=0, right_ce=5, timems=3000)
+        flagged = self.create_video(flag=1, right_ce=0, timems=2000)
+        self.assertEqual(self.record('saolei')['bt_id'], flagged.id)
+        self.assertEqual(self.record('saolei_nf')['bt_id'], flagless.id)
+
     def test_thresholds_partial_totals_and_independent_nf(self):
-        beginner = self.create_video(bv=2, right_ce=None)
+        beginner = self.create_video(bv=2, flag=None)
         record = self.record()
         self.assertEqual(record['bt_id'], beginner.id)
         self.assertIsNone(record['bb'])
@@ -197,7 +203,7 @@ class SpeedRankingTests(TestCase):
     def test_category_changes_and_qualification(self):
         video = self.create_video()
         other = self.create_user('newowner')
-        self.save_video(video, player=other, level='e', bv=100, timems=199999, right_ce=1)
+        self.save_video(video, player=other, level='e', bv=100, timems=199999, flag=1)
         self.assertIsNone(self.record()['bt'])
         self.assertEqual(self.record(player=other)['et_id'], video.id)
         self.assertIsNone(self.record('saolei_nf', other)['et'])
@@ -276,7 +282,7 @@ class SpeedRankingTests(TestCase):
         self.assertIsNone(self.record()['ranks']['bt'])
 
     def test_admin_rebuild_totals_uses_cached_parts(self):
-        self.create_video(right_ce=1)
+        self.create_video(flag=1)
         intermediate = self.create_video(level='i', bv=30, timems=10000)
         expert = self.create_video(level='e', bv=100, timems=100000)
         ranking = SpeedRankingCache('saolei_nf')
@@ -327,12 +333,12 @@ class SpeedRankingTests(TestCase):
             with self.subTest(case=case):
                 player = self.create_user(f'backfill-{case}')
                 held = self.create_video(player=player, bv=2)
-                backups = [self.create_video(player=player, bv=2, right_ce=right_ce, timems=2000 + index * 1000) for index, right_ce in enumerate(backup_modes)]
+                backups = [self.create_video(player=player, bv=2, flag=flag, timems=2000 + index * 1000) for index, flag in enumerate(backup_modes)]
                 with patch('speedranking.saolei.services.best_candidate', wraps=best_candidate) as best:
                     with self.captureOnCommitCallbacks(execute=True):
                         held.delete()
                     self.assertEqual(best.call_count, expected_queries)
                 standard = backups[0].id if backups else None
-                nf = next((video.id for video in backups if video.right_ce == 0), None)
+                nf = next((video.id for video in backups if video.flag == 0), None)
                 self.assertEqual(self.record('saolei', player)['bt_id'], standard)
                 self.assertEqual(self.record('saolei_nf', player)['bt_id'], nf)

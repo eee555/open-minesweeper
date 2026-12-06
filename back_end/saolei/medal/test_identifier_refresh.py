@@ -51,7 +51,7 @@ class IdentifierMedalFixture:
             expand = ExpandVideoModel.objects.create(identifier=identifier)
             videos.append(VideoModel(
                 id=next(self.ids), player=user, video=expand, file='videos/identifier-medal.evf', software='e', level=level, mode=mode, state=state,
-                timems=timems, bv=bv, left=left_ce + 5, right=right_ce + 2, double=0, left_ce=left_ce, right_ce=right_ce, double_ce=0,
+                timems=timems, bv=bv, left=left_ce + 5, right=right_ce + 2, double=0, left_ce=left_ce, right_ce=right_ce, double_ce=0, flag=0 if right_ce == 0 else 1,
             ))
         return VideoModel.objects.bulk_create(videos)
 

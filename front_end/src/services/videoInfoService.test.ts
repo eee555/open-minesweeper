@@ -34,6 +34,7 @@ function parsed(id: number): ParsedVideoInfo {
         double: 1,
         left_ce: 3,
         right_ce: 0,
+        flag: 0,
         double_ce: 1,
         path: 20,
         pluck: null,

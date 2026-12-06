@@ -316,7 +316,7 @@ class MedalShellTests(MedalShellFixture):
             VideoModel(
                 id=9100001, player=self.user, video=expand, file='videos/9100001.evf', software='e',
                 level='e', mode='00', state=MS_TextChoices.State.OFFICIAL, timems=56258, bv=100,
-                left=100, right=36, double=0, left_ce=100, right_ce=36, double_ce=0,
+                left=100, right=36, double=0, left_ce=100, right_ce=36, double_ce=0, flag=1,
             ),
         ])
         before = self.client.get(f'/api/medal/players/{self.user.id}')
@@ -453,7 +453,7 @@ class BasicMedalTests(MedalTestCase):
         self.middle = timezone.now() - timedelta(days=2)
         self.later = timezone.now() - timedelta(days=1)
 
-    def make_video(self, *, level='b', mode='00', state=None, timems=10000, bv=10, right_ce=0, left_ce=None, double_ce=0, ongoing=False, upload_time=None, video_id=None):
+    def make_video(self, *, level='b', mode='00', state=None, timems=10000, bv=10, right_ce=0, flag=0, left_ce=None, double_ce=0, ongoing=False, upload_time=None, video_id=None):
         if state is None:
             state = MS_TextChoices.State.OFFICIAL
         if left_ce is None:
@@ -464,7 +464,7 @@ class BasicMedalTests(MedalTestCase):
             VideoModel(
                 id=video_id, player=self.user, video=expand, file=f'videos/{video_id}.evf', software='e',
                 level=level, mode=mode, state=state, timems=timems, bv=bv, ongoing_tournament=ongoing,
-                left=max(left_ce, 1), right=right_ce, double=double_ce, left_ce=left_ce, right_ce=right_ce, double_ce=double_ce,
+                left=max(left_ce, 1), right=right_ce, double=double_ce, left_ce=left_ce, right_ce=right_ce, double_ce=double_ce, flag=flag,
             ),
         ])
         VideoModel.objects.filter(pk=video_id).update(upload_time=upload_time or timezone.now())
@@ -523,7 +523,7 @@ class BasicMedalTests(MedalTestCase):
         self.make_video(video_id=500, upload_time=self.earlier)
         for level in STANDARD_LEVELS:
             self.make_video(level=level, bv=100, left_ce=100, right_ce=0)
-            self.make_video(level=level, bv=120, left_ce=80, right_ce=20)
+            self.make_video(level=level, bv=120, left_ce=80, right_ce=20, flag=1)
         for mode in open_modes():
             self.make_video(mode=mode)
         evaluate_player(self.user.id)
@@ -623,7 +623,7 @@ class BasicMedalTests(MedalTestCase):
         self.assertEqual(self.active('ability.stnb.b').stage, expected)
 
     def test_nf_and_fl_stay_separate(self):
-        flagged = self.make_video(timems=19999, bv=120, left_ce=80, right_ce=20, upload_time=self.earlier)
+        flagged = self.make_video(timems=19999, bv=120, left_ce=80, right_ce=20, flag=1, upload_time=self.earlier)
         evaluate_player(self.user.id)
         self.assertEqual(self.active('ability.time.b').stage, 20000)
         self.assertIsNone(self.active('ability.time.nf.b'))
@@ -661,7 +661,7 @@ class BasicMedalTests(MedalTestCase):
         self.assertIsNotNone(self.active('ability.thrp.nf.e'))
         self.assertIsNone(self.active('ability.thrp.fl.three'))
         flagged = [
-            self.make_video(level=level, bv=120, left_ce=80, right_ce=20, upload_time=self.later)
+            self.make_video(level=level, bv=120, left_ce=80, right_ce=20, flag=1, upload_time=self.later)
             for level in ('b', 'i', 'e')
         ]
         evaluate_player(self.user.id)
@@ -683,11 +683,11 @@ class BasicMedalTests(MedalTestCase):
         evaluate_player(self.user.id)
         self.assertIsNotNone(self.active(NOVICE_REVIEW))
         self.assertIsNone(self.active(NOVICE_LEVELS))
-        self.make_video(level='b', right_ce=1)
-        self.make_video(level='i', right_ce=1)
+        self.make_video(level='b', right_ce=1, flag=1)
+        self.make_video(level='i', right_ce=1, flag=1)
         evaluate_player(self.user.id)
         self.assertIsNone(self.active(NOVICE_LEVELS))
-        self.make_video(level='e', right_ce=1)
+        self.make_video(level='e', right_ce=1, flag=1)
         evaluate_player(self.user.id)
         self.assertIsNotNone(self.active(NOVICE_LEVELS))
         self.assertIsNone(self.active(NOVICE_LEVELS_NF))

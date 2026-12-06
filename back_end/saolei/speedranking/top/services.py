@@ -20,7 +20,7 @@ def eligible_videos(videos, nf=False):
     for level, minimum in MINIMUM_BV.items():
         levels |= Q(level=level, bv__gte=minimum)
     videos = videos.filter(levels, mode=MS_TextChoices.Mode.STD, state=MS_TextChoices.State.OFFICIAL, ongoing_tournament=False)
-    return videos.filter(right_ce=0) if nf else videos
+    return videos.filter(flag=0) if nf else videos
 
 
 def candidates_for_video(video):
@@ -32,7 +32,7 @@ def candidates_for_video(video):
         return {}
     return {
         record_field(nf, video['level'], stat): {'video_id': video['id'], 'value': video[column]}
-        for nf in ((False, True) if video['right_ce'] == 0 else (False,))
+        for nf in ((False, True) if video['flag'] == 0 else (False,))
         for stat, column in STAT_COLUMNS.items() if video[column] is not None
     }
 

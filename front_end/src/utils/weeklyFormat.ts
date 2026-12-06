@@ -13,12 +13,12 @@ export const weeklyFormatNames = {
     f: { zh: '强无猜NF', en: 'Strict NG NF', es: 'Sin azar estricto NF' },
 } as const;
 
-export function matchesWeeklyFormat(video: Pick<VideoAbstract, 'mode' | 'right_ce'>, format: WeeklyTournamentFormat): boolean {
+export function matchesWeeklyFormat(video: Pick<VideoAbstract, 'mode' | 'flag'>, format: WeeklyTournamentFormat): boolean {
     switch (format) {
         case WeeklyTournamentFormat.Classic: return video.mode === MS_Mode.Standard;
-        case WeeklyTournamentFormat.NF: return video.mode === MS_Mode.Standard && video.right_ce === 0;
+        case WeeklyTournamentFormat.NF: return video.mode === MS_Mode.Standard && video.flag === 0;
         case WeeklyTournamentFormat.QWC: return video.mode === MS_Mode.HardcoreNG;
-        case WeeklyTournamentFormat.QWCNF: return video.mode === MS_Mode.HardcoreNG && video.right_ce === 0;
+        case WeeklyTournamentFormat.QWCNF: return video.mode === MS_Mode.HardcoreNG && video.flag === 0;
     }
     return false;
 }

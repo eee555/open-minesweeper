@@ -85,7 +85,7 @@ describe('video column preferences', () => {
         expect(store.error.value).toBe('invalidConfig');
         await nextTick();
         expect(storage.getItem(key)).toBe(raw);
-        store.columns.value = [{ id: 'nf', type: 'bool', key: 'NF', expr: 'right_ce == 0' }];
+        store.columns.value = [{ id: 'nf', type: 'bool', key: 'NF', expr: 'flag == 0' }];
         await nextTick();
         expect(store.error.value).toBe('');
         expect(JSON.parse(storage.getItem(key) ?? 'null')).toEqual({ version: 2, columns: store.columns.value });
@@ -95,7 +95,7 @@ describe('video column preferences', () => {
         const key = 'migration-columns';
         const columns = [
             { type: 'state' },
-            { id: 'keep-id', type: 'bool', key: 'Keep', expr: 'right_ce == 0' },
+            { id: 'keep-id', type: 'bool', key: 'Keep', expr: 'flag == 0' },
             { type: 'data.3f', key: '自定义名', expr: 'bv / (timems / 1000)' },
             { type: 'data', key: 'Same expression', expr: 'bv / (timems / 1000)' },
         ].map((column, index) => ({ ...column, ...description ? { width: index % 3 + 1 } : {} }));
@@ -136,7 +136,7 @@ describe('video column preferences', () => {
 
     it('retains the original data and usable migrated columns if writeback fails', async () => {
         const key = 'migration-write-failure';
-        const raw = JSON.stringify({ version: 1, columns: [{ type: 'bool', key: 'NF', expr: 'right_ce == 0' }] });
+        const raw = JSON.stringify({ version: 1, columns: [{ type: 'bool', key: 'NF', expr: 'flag == 0' }] });
         storage.setItem(key, raw);
         const write = vi.spyOn(storage, 'setItem').mockImplementation(() => {
             throw new Error('storageUnavailable');
@@ -147,7 +147,7 @@ describe('video column preferences', () => {
             const store = createColumnStore(key, () => [presetExpressionColumn('time')]);
             await nextTick();
             await nextTick();
-            expect(store.columns.value).toEqual([{ id: expect.any(String), type: 'bool', key: 'NF', expr: 'right_ce == 0' }]);
+            expect(store.columns.value).toEqual([{ id: expect.any(String), type: 'bool', key: 'NF', expr: 'flag == 0' }]);
             expect(store.error.value).toBe('storageUnavailable');
             expect(storage.getItem(key)).toBe(raw);
         } finally {

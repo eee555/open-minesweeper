@@ -42,7 +42,7 @@ class NFIOERankingTests(TestCase):
         return UserProfile.objects.create_user(username=name, email=f'{name}@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='nf-ioe'), 'file': 'videos/nf-ioe.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.STD, 'bv': 2, 'timems': 1000, 'left': 2, 'right': 0, 'double': 0, 'left_ce': 2, 'right_ce': 0, 'double_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='nf-ioe'), 'file': 'videos/nf-ioe.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.STD, 'bv': 2, 'timems': 1000, 'left': 2, 'right': 0, 'double': 0, 'left_ce': 2, 'right_ce': 0, 'flag': 0, 'double_ce': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)
@@ -61,7 +61,7 @@ class NFIOERankingTests(TestCase):
     def test_admission_ties_perfect_speed_and_generated_click_updates(self):
         first = self.create_video(left=3, timems=5000)
         self.create_video(bv=4, left=6, timems=1)
-        for fields in ({'right_ce': 1}, {'state': MS_TextChoices.State.IDENTIFIER}, {'ongoing_tournament': True}, {'mode': MS_TextChoices.Mode.RKC}, {'level': 'c8_8_40'}, {'left': None}):
+        for fields in ({'flag': 1}, {'state': MS_TextChoices.State.IDENTIFIER}, {'ongoing_tournament': True}, {'mode': MS_TextChoices.Mode.RKC}, {'level': 'c8_8_40'}, {'left': None}):
             self.create_video(**fields)
         self.assertEqual(self.record()['b']['video_id'], first.id)
         self.assertEqual(self.record()['ranks'], {'b': 1, 'i': None, 'e': None, 'sum': 1})
@@ -100,7 +100,7 @@ class NFIOERankingTests(TestCase):
         self.save_video(theirs['e'], player=self.user, level='i')
         self.assertIsNone(self.record(other)['e'])
         self.assertEqual(self.record()['i']['video_id'], theirs['e'].id)
-        self.save_video(mine['e'], right_ce=1)
+        self.save_video(mine['e'], flag=1)
         self.assertIsNone(self.record()['e'])
 
     def test_admin_repairs_selected_field_and_sum_uses_cache(self):
