@@ -102,10 +102,6 @@ const { t } = useI18n({ messages: i18nMessages });
 </script>
 
 <style scoped>
-.normal-tournament-card {
-    height: 100%;
-}
-
 .normal-tournament-heading {
     display: flex;
     flex-wrap: wrap;

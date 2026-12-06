@@ -262,6 +262,7 @@ describe('Personal Profile', () => {
     it('Navigate from homepage', () => {
         cy.intercept({ method: 'GET', pathname: '/api/video/updates/latest' }).as('newestQueue');
         cy.visit('/');
+        cy.get('#tab-newest').click();
         cy.wait('@newestQueue').its('response.statusCode').should('eq', 200);
 
         cy.get('#pane-newest').should('be.visible').find(`a[href="#/player/${USER_ID}"]`).first().should('be.visible').click();
