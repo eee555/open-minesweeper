@@ -252,7 +252,7 @@ describe('<Menu /> navigation layouts', () => {
             ['GitHub', 'https://github.com/eee555/saolei_website'],
             ['Gitee', 'https://gitee.com/ee55/saolei_website'],
             ['Discord', 'https://discord.gg/ks8ngPX5bT'],
-            ['QQ', 'https://qm.qq.com/q/hNShGUQkJG'],
+            ['QQ', 'https://qm.qq.com/q/WLLhhUfpOq'],
         ] as const) {
             cy.get('.site-navigation-popper:visible').contains('a', label).should('have.attr', 'href', href).
                 and('have.attr', 'target', '_blank').and('have.attr', 'rel', 'noopener noreferrer');
