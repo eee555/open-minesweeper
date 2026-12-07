@@ -50,6 +50,7 @@ interface DangerzoneVideo {
     double?: number;
     left_ce?: number;
     right_ce?: number;
+    flag?: number;
     double_ce?: number;
     path?: number;
     pluck?: number;
@@ -212,6 +213,7 @@ Cypress.Commands.add('createVideo', (video: DangerzoneVideo) => {
         double: 25,
         left_ce: 100,
         right_ce: 50,
+        flag: 1,
         double_ce: 25,
         path: 1000,
         ...video,

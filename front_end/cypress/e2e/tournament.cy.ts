@@ -701,8 +701,8 @@ describe('Weekly tournament', () => {
         getVisibleToken().then((value) => {
             token = value;
         });
-        for (const [mode, right_ce, timems, state] of [['00', 0, 1000, 'c'], ['06', 1, 2000, 'c'], ['06', 0, 3000, 'b'], ['06', 0, 20000, 'c']] as const) {
-            cy.then(() => cy.createVideo({ user_id: USER.id, identifier: 'weekly-mode', tournament_identifier: [token], level: 'i', mode, right_ce, timems, state, bv: 80 }));
+        for (const [mode, right_ce, flag, timems, state] of [['00', 0, 0, 1000, 'c'], ['06', 1, 1, 2000, 'c'], ['06', 0, 0, 3000, 'b'], ['06', 1, 0, 20000, 'c'], ['06', 0, 1, 10000, 'c']] as const) {
+            cy.then(() => cy.createVideo({ user_id: USER.id, identifier: 'weekly-mode', tournament_identifier: [token], level: 'i', mode, right_ce, flag, timems, state, bv: 80 }));
         }
         cy.intercept('GET', '**/api/tournament/get_videos/participant*').as('modeVideos');
         cy.get('[data-cy=personal-score-refresh]').click();
