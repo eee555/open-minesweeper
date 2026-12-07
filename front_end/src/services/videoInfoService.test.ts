@@ -38,7 +38,6 @@ function parsed(id: number): ParsedVideoInfo {
         double_ce: 1,
         path: 20,
         pluck: null,
-        flag: 0,
         op: 1,
         isl: 0,
         cell0: 1,
