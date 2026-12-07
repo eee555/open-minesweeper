@@ -25,9 +25,9 @@ const i18nMessages = {
         line2: '局数不够的，中级按照60秒，高级按照240秒补全。',
         rule: {
             c: '@:{\'mode.std\'}模式（包括 NF）',
-            n: '@:{\'mode.std\'}模式，且旗子数为 0（NF）',
+            n: '@:{\'mode.std\'}模式，且标雷数为0（NF）',
             q: '@:{\'mode.code06\'}模式（包括 NF；不同于@:{\'mode.code05\'}）',
-            f: '@:{\'mode.code06\'}模式，且旗子数为 0（NF；不同于@:{\'mode.code05\'}）',
+            f: '@:{\'mode.code06\'}模式，且标雷数为0（NF；不同于@:{\'mode.code05\'}）',
         },
     } },
     en: { local: {

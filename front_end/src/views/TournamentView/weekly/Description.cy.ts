@@ -44,7 +44,7 @@ describe('<Weekly Description />', () => {
         i18n.global.locale.value = 'zh-cn';
         mountDescription(WeeklyTournamentFormat.QWCNF);
         cy.get('body').should('contain.text', '本场为强无猜NF赛制');
-        cy.get('body').should('contain.text', '强无猜模式，且旗子数为 0（NF；不同于竞速无猜）');
+        cy.get('body').should('contain.text', '强无猜模式，且标雷数为0（NF；不同于竞速无猜）');
         cy.get('body').should('contain.text', '局数不够的');
     });
 
