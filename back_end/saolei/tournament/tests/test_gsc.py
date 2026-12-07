@@ -336,7 +336,7 @@ class TestGsc(TournamentTestCaseBase):
             (MS_TextChoices.Level.EXPERT, GSC_Defaults.E_BV_MIN, expert_times),
         ]:
             for index, timems in enumerate(times):
-                self.create_video(level=level, timems=timems, bv=bv, right_ce=index % 2)
+                self.create_video(level=level, timems=timems, bv=bv, flag=index % 2)
             for mode in MS_TextChoices.Mode.values:
                 if mode != MS_TextChoices.Mode.STD:
                     self.create_video(level=level, timems=1, bv=bv, mode=mode)
