@@ -54,7 +54,7 @@ class StrictNgRankingTests(TestCase):
         return UserProfile.objects.create_user(username=name, email=f'{name}@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='strict-ng'), 'file': 'videos/strict-ng.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.QWC, 'bv': 4, 'timems': 1000, 'right_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='strict-ng'), 'file': 'videos/strict-ng.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.QWC, 'bv': 4, 'timems': 1000, 'flag': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)
@@ -73,7 +73,7 @@ class StrictNgRankingTests(TestCase):
     def test_only_strict_ng_videos_with_non_null_bv_are_admitted(self):
         standard = self.create_video(mode=MS_TextChoices.Mode.STD)
         null_bv = self.create_video(bv=None)
-        low_bv = self.create_video(bv=1, timems=2000, right_ce=1, state=MS_TextChoices.State.IDENTIFIER)
+        low_bv = self.create_video(bv=1, timems=2000, flag=1, state=MS_TextChoices.State.IDENTIFIER)
         self.assertIsNone(self.record()['bt'])
         self.assertIsNone(self.record('strict_ng_nf')['bt'])
         self.save_video(standard, mode=MS_TextChoices.Mode.QWC, bv=2, timems=1500)
@@ -82,7 +82,7 @@ class StrictNgRankingTests(TestCase):
         self.save_video(null_bv, bv=2, timems=1200)
         self.assertEqual(self.record()['bt_id'], null_bv.id)
         # Beginner requires bv >= 2, in both the ordinary and the NF ranking.
-        self.save_video(low_bv, state=MS_TextChoices.State.OFFICIAL, timems=1100, right_ce=0)
+        self.save_video(low_bv, state=MS_TextChoices.State.OFFICIAL, timems=1100, flag=0)
         self.assertEqual(self.record()['bt_id'], null_bv.id)
         self.assertEqual(self.record('strict_ng_nf')['bt_id'], null_bv.id)
         self.save_video(low_bv, bv=2)
@@ -108,8 +108,8 @@ class StrictNgRankingTests(TestCase):
         self.assertEqual(best_candidate(self.user.id, 'strict_ng', 'it')['value'], 10000)
 
     def test_nf_is_a_separate_ranking_but_the_standard_one_includes_it(self):
-        flagged = self.create_video(timems=2000, right_ce=1)
-        nf = self.create_video(timems=3000, right_ce=0)
+        flagged = self.create_video(timems=2000, flag=1)
+        nf = self.create_video(timems=3000, flag=0)
         self.assertEqual(self.record()['bt_id'], flagged.id)
         self.assertEqual(self.record('strict_ng_nf')['bt_id'], nf.id)
         for ranking_name in RANKING_NAMES:
@@ -117,7 +117,7 @@ class StrictNgRankingTests(TestCase):
         self.assertEqual(self.client.get('/api/speedranking/strict_ng/rank', {'ranking_name': 'strict_ng_nf', 'stat': 'bt'}).json()['count'], 1)
 
     def test_three_levels_totals_and_missing_parts(self):
-        self.create_video(bv=2, timems=1000, right_ce=None)
+        self.create_video(bv=2, timems=1000, flag=None)
         self.assertEqual(self.record()['bt'], 1000)
         self.assertEqual(self.record()['bb'], 2)
         self.assertEqual(self.record()['sumt'], 1000 + 2 * 999999)

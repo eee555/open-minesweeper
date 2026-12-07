@@ -30,13 +30,13 @@ python manage.py delete_legacy_speedranking_cache
 命令位于`common`，不依赖待移除的排行代码。只清理旧的`player_{stat}_{mode}_{用户ID}`、`player_{stat}_{mode}_ids`及`news_queue`，保留自定义pluck排行、比赛缓存和录像队列。使用`SCAN`遍历，分批`UNLINK`删除，可重复执行。
 
 ## 第二步：修改模式规则
-移除专门的NF模式。NF模式现在是和其他模式独立的一个维度。如果一个VideoModel的`right_ce`为0，则属于NF模式。在VideoModel相关的api中增加`right_ce`返回字段。
+移除专门的NF模式。NF模式现在是和其他模式独立的一个维度。如果一个VideoModel的`flag`为0，则属于NF模式。在VideoModel相关的api中增加`flag`返回字段。
 
 为VideoModel添加一个布尔字段`is_lucky`，默认为False。（未来管理员可以设置，当前暂时不支持）
 
-代码已完成：parser 保留原模式；删除前后端 NF 模式枚举；录像计数、比赛计分和 pluck 准入不再依赖模式 `12`。`VideoAbstract.isNF` 按 `right_ce === 0` 判断，未知值不视为 NF。`UserMS` 不再保存级别、模式及 NF 分类计数；数量与文件空间均提供非比赛（`*_total`）、比赛（`*_tournament`）及数据库生成的合计（`*_all`）三个口径，空间按实际存储的 `stored_file_size` 求和，空值回退到 `file_size`。补录逻辑及等待全量重算的统计行为保持不变，不保存历史统计分类；存储大小修改只查询该录像当前比赛归属并更新差额，允许偏差由全量重算修正。上传额度仍独立维护并使用非比赛数量。
+代码已完成：parser 保留原模式；删除前后端 NF 模式枚举；录像计数、比赛计分和 pluck 准入不再依赖模式 `12`。`VideoAbstract.isNF` 按 `flag === 0` 判断，未知值不视为 NF。`UserMS` 不再保存级别、模式及 NF 分类计数；数量与文件空间均提供非比赛（`*_total`）、比赛（`*_tournament`）及数据库生成的合计（`*_all`）三个口径，空间按实际存储的 `stored_file_size` 求和，空值回退到 `file_size`。补录逻辑及等待全量重算的统计行为保持不变，不保存历史统计分类；存储大小修改只查询该录像当前比赛归属并更新差额，允许偏差由全量重算修正。上传额度仍独立维护并使用非比赛数量。
 
-录像列表、个人录像、比赛录像及录像队列返回 `right_ce`；pluck 缓存 detail 也保存此字段。录像查询迁至 `/api/video/query`，新增独立的 `nf` 筛选参数，返回普通 JSON 对象；个人录像导出迁至 `/api/video/query_by_id`。前端查询和导出已同步调用新入口。
+录像列表、个人录像、比赛录像及录像队列返回 `flag`；pluck 缓存 detail 也保存此字段。录像查询迁至 `/api/video/query`，新增独立的 `nf` 筛选参数，返回普通 JSON 对象；个人录像导出迁至 `/api/video/query_by_id`。前端查询和导出已同步调用新入口。
 
 迁移由 `makemigrations videomanager --name nf_dimension_and_is_lucky` 生成。这里只新增 `is_lucky=False`，不会根据 mode 或 pluck 自动设为 True，也不开放管理员修改入口。
 
@@ -59,7 +59,7 @@ python manage.py refresh_video_counts
 python manage.py rebuild_custom_pluck_cache
 ```
 
-这些数据转换和缓存重建未在本地业务库执行。旧 NF 转成 STD 后，NF 是否成立仍取决于已保存的 `right_ce`，不能把旧 NF 统一强制设为零。比赛的标准成绩仍接纳这些录像，不需要改变已有比赛成绩。
+这些数据转换和缓存重建未在本地业务库执行。旧 NF 转成 STD 后，NF 是否成立仍取决于已保存的 `flag`，不能把旧 NF 统一强制设为零。比赛的标准成绩仍接纳这些录像，不需要改变已有比赛成绩。
 
 ## 第三步：创建新的排行榜
 
@@ -90,7 +90,7 @@ hset需要保存：八个小榜的成绩，以及每个`bt`，`it`，`et`，`bb`
 
 前端：带分页的表格，第一列是排名，第二列为`PlayerName`，后面的顺序是`bt`, `bb`, `it`, `ib`, `et`, `eb`, `sumt`, `sumb`
 
-NF榜：以上所有内容，添加一个筛选条件`right_ce == 0`（`rce`为`right_ce`的简写）。NF榜和普通榜都属于“扫雷网规则”；当前对应两个独立展示页面/视图，因此缓存各自使用一个 `hset` 和对应小榜的多个 `zset`。这不是 NF 必须独立存储的通用约束；同一页面展示的普通与 NF 纪录可以共享一个 `hset`。
+NF榜：以上所有内容，添加一个筛选条件`flag == 0`。NF榜和普通榜都属于“扫雷网规则”；当前对应两个独立展示页面/视图，因此缓存各自使用一个 `hset` 和对应小榜的多个 `zset`。这不是 NF 必须独立存储的通用约束；同一页面展示的普通与 NF 纪录可以共享一个 `hset`。
 
 ## 旧功能恢复笔记
 

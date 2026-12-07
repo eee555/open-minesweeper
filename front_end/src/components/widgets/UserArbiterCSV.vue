@@ -46,7 +46,7 @@ interface DataEntry {
     bv: number;
     bvs: number;
     upload_time: string;
-    right_ce: number | null;
+    flag: number | null;
     video__cell0: number;
     video__cell1: number;
     video__cell2: number;
@@ -97,7 +97,7 @@ function generateArbiterCSV(raw: DataEntry[]) {
         row.push(v.bv);
         row.push(v.bvs.toFixed(2));
 
-        if (v.right_ce === 0) row.push('NF');
+        if (v.flag === 0) row.push('NF');
         else row.push('Flag');
 
         row.push(v.video__cell0, v.video__cell1, v.video__cell2, v.video__cell3, v.video__cell4, v.video__cell5, v.video__cell6, v.video__cell7, v.video__cell8);

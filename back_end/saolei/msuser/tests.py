@@ -101,7 +101,7 @@ class UserMSVideoTests(TestCase):
             userms=self.userms,
         )
 
-    def create_video(self, *, state=MS_TextChoices.State.OFFICIAL, level=MS_TextChoices.Level.BEGINNER, timems=1000, bv=10, mode=MS_TextChoices.Mode.STD, right_ce=1, ongoing_tournament=False, file_size=1, stored_file_size=None):
+    def create_video(self, *, state=MS_TextChoices.State.OFFICIAL, level=MS_TextChoices.Level.BEGINNER, timems=1000, bv=10, mode=MS_TextChoices.Mode.STD, flag=1, ongoing_tournament=False, file_size=1, stored_file_size=None):
         expand = ExpandVideoModel.objects.create(identifier='identifier')
         return VideoModel.objects.create(
             player=self.user,
@@ -120,10 +120,9 @@ class UserMSVideoTests(TestCase):
             right=1,
             double=1,
             left_ce=1,
-            right_ce=right_ce,
             double_ce=1,
             path=10,
-            flag=1,
+            flag=flag,
             op=1,
             isl=1,
             cell0=1,
@@ -157,48 +156,48 @@ class UserMSVideoTests(TestCase):
             (MS_TextChoices.Level.EXPERT, MS_TextChoices.Mode.BZD),
         ):
             with self.subTest(level=level, mode=mode):
-                video = self.create_video(level=level, mode=mode, right_ce=0)
+                video = self.create_video(level=level, mode=mode, flag=0)
                 self.userms.refresh_from_db()
                 self.assertEqual(self.userms.video_num_total, 1)
                 self.assertFalse(video.is_lucky)
                 video.delete()
                 self.userms.refresh_from_db()
                 self.assertEqual(self.userms.video_num_total, 0)
-        self.create_video(right_ce=None)
+        self.create_video(flag=None)
         self.userms.refresh_from_db()
         self.assertEqual(self.userms.video_num_total, 1)
 
     @override_settings(RATELIMIT_ENABLE=False)
-    def test_video_apis_return_right_ce_and_filter_nf_independently(self):
-        nf = self.create_video(mode=MS_TextChoices.Mode.JSW, right_ce=0)
-        self.create_video(mode=MS_TextChoices.Mode.JSW, right_ce=1)
-        unknown = self.create_video(mode=MS_TextChoices.Mode.JSW, right_ce=None)
-        self.create_video(mode=MS_TextChoices.Mode.JSW, right_ce=0, ongoing_tournament=True)
-        self.create_video(right_ce=0)
-        params = {'filters': '[{"field":"level","eq":"b"},{"field":"mode","eq":"05"},{"field":"right_ce","eq":0}]'}
+    def test_video_apis_return_flag_and_filter_nf_independently(self):
+        nf = self.create_video(mode=MS_TextChoices.Mode.JSW, flag=0)
+        self.create_video(mode=MS_TextChoices.Mode.JSW, flag=1)
+        unknown = self.create_video(mode=MS_TextChoices.Mode.JSW, flag=None)
+        self.create_video(mode=MS_TextChoices.Mode.JSW, flag=0, ongoing_tournament=True)
+        self.create_video(flag=0)
+        params = {'filters': '[{"field":"level","eq":"b"},{"field":"mode","eq":"05"},{"field":"flag","eq":0}]'}
         response = self.client.get('/api/video/query', params)
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(len(response.json()['videos']), 1)
         self.assertEqual(response.json()['videos'][0]['id'], nf.id)
-        self.assertNotIn('right_ce', response.json()['videos'][0])
+        self.assertNotIn('flag', response.json()['videos'][0])
         parsed = self.client.get('/api/video/staticdetailbatch', {'ids': nf.id}).json()[0]
-        self.assertEqual(parsed['right_ce'], 0)
+        self.assertEqual(parsed['flag'], 0)
         response = self.client.get('/api/video/query', {'filters': '[{"field":"level","eq":"b"},{"field":"mode","eq":"05"}]'})
         self.assertEqual(len(response.json()['videos']), 3)
         response = self.client.get('/api/video/query_by_id', {'id': self.user.id})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(len(response.json()), 4)
-        self.assertTrue(all('right_ce' in row for row in response.json()))
+        self.assertTrue(all('flag' in row for row in response.json()))
         for endpoint in ('infobulk', 'detailbulk'):
             response = self.client.get(f'/api/video/{endpoint}', {'first': nf.id, 'count': 1})
             self.assertEqual(response.status_code, 200, response.content)
-            self.assertEqual(response.json()[0]['right_ce'], 0)
+            self.assertEqual(response.json()[0]['flag'], 0)
             response = self.client.get(f'/api/video/{endpoint}', {'first': unknown.id, 'count': 1})
             self.assertEqual(response.status_code, 200, response.content)
-            self.assertIsNone(response.json()[0]['right_ce'])
+            self.assertIsNone(response.json()[0]['flag'])
         response = self.client.get('/api/userprofile/videolist', {'user_id': self.user.id})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertTrue(all('right_ce' not in row for row in response.json()))
+        self.assertTrue(all('flag' not in row for row in response.json()))
 
     def test_create_updates_video_count(self):
         with CaptureQueriesContext(connection) as queries:
@@ -398,7 +397,7 @@ class UserMSVideoTests(TestCase):
         other_video = self.create_video()
         VideoModel.objects.filter(pk=other_video.pk).update(player=other_user)
         self.create_video(state=MS_TextChoices.State.FROZEN, file_size=1000, stored_file_size=10)
-        self.create_video(level=MS_TextChoices.Level.INTERMEDIATE, right_ce=0, file_size=20)
+        self.create_video(level=MS_TextChoices.Level.INTERMEDIATE, flag=0, file_size=20)
         self.create_video(level=MS_TextChoices.Level.EXPERT, mode=MS_TextChoices.Mode.JSW, file_size=3000, stored_file_size=30)
         self.create_video(level=MS_TextChoices.Level.EXPERT, mode=MS_TextChoices.Mode.BZD, file_size=30, stored_file_size=0)
         self.create_video(ongoing_tournament=True, file_size=10000, stored_file_size=100)

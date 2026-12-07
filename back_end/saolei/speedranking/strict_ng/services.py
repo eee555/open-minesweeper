@@ -12,7 +12,7 @@ from .cache import SpeedRankingCache
 from .utils import empty_record, is_better, MINIMUM_BV, plan_strict_ng_record_update, public_record, RANK_STATS, RANKING_NAMES, RankingName, RankStat, RULES, set_stat, TOTAL_PARTS
 from ..utils import log_update_errors, upload_microseconds
 
-VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'bvs', 'right_ce', 'upload_time')
+VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'bvs', 'flag', 'upload_time')
 
 
 def read_records(pipe, player_ids, ranking_names=RANKING_NAMES, namespace: str = 'speedranking'):
@@ -81,7 +81,7 @@ def eligible_videos(videos: QuerySet, ranking_name: str, stat: str):
     if level in MINIMUM_BV:
         videos = videos.filter(bv__gte=MINIMUM_BV[level])
     if ranking_name == 'strict_ng_nf':
-        videos = videos.filter(right_ce=0)
+        videos = videos.filter(flag=0)
     return videos
 
 
@@ -95,9 +95,9 @@ def candidate_for_video(video: dict | None, ranking_name: str, stat: str):
         return None
     if video['mode'] != MS_TextChoices.Mode.QWC or video['state'] != MS_TextChoices.State.OFFICIAL or video['ongoing_tournament']:
         return None
-    if ranking_name == 'strict_ng_nf' and video['right_ce'] != 0:
+    if ranking_name == 'strict_ng_nf' and video['flag'] != 0:
         return None
-    return {'id': video['id'], 'value': video[field], 'upload': upload_microseconds(video['upload_time']), 'right_ce': video['right_ce']}
+    return {'id': video['id'], 'value': video[field], 'upload': upload_microseconds(video['upload_time']), 'flag': video['flag']}
 
 
 def best_candidate(player_id: int, ranking_name: str, stat: str):
@@ -118,7 +118,7 @@ def resolve_strict_ng_backfills(requests: set[tuple[str, int, str]]):
         if 'strict_ng' in ranking_names:
             candidate = best_candidate(player_id, 'strict_ng', stat)
             candidates['strict_ng', player_id, stat] = candidate
-            if 'strict_ng_nf' in ranking_names and (candidate is None or candidate['right_ce'] == 0):
+            if 'strict_ng_nf' in ranking_names and (candidate is None or candidate['flag'] == 0):
                 candidates['strict_ng_nf', player_id, stat] = candidate
                 continue
         if 'strict_ng_nf' in ranking_names:

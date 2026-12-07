@@ -40,10 +40,10 @@ class PublicSnapshotNFTests(SimpleTestCase):
         for start, previous_completion in zip(starts[1:], completions):
             self.assertAlmostEqual(start - previous_completion, 1.25)
 
-    def test_download_and_import_preserve_list_right_ce_without_inventing_missing_values(self):
+    def test_download_and_import_preserve_list_flag_without_inventing_missing_values(self):
         videos = [
             {'id': video_id, 'level': 'b', 'mode': '00', 'state': 'c', 'software': 'e', 'timems': 1000, 'bv': 4, 'upload_time': '2026-10-05T12:34:00Z', **fields}
-            for video_id, fields in enumerate(({'right_ce': 0}, {'right_ce': 3}, {}), start=1)
+            for video_id, fields in enumerate(({'flag': 0}, {'flag': 3}, {}), start=1)
         ]
 
         def get(path, params):
@@ -60,7 +60,7 @@ class PublicSnapshotNFTests(SimpleTestCase):
             if path.endswith('/staticdetailbatch'):
                 return videos
             self.assertEqual(path, '/api/video/detailbulk')
-            return [{**row, 'player': 48, 'right_ce': 2 if row['id'] == 2 else None} for row in videos]
+            return [{**row, 'player': 48, 'flag': 2 if row['id'] == 2 else None} for row in videos]
 
         for compact, skip_details in ((False, False), (False, True), (True, False), (True, True)):
             with self.subTest(compact=compact, skip_details=skip_details), TemporaryDirectory() as directory:
@@ -70,8 +70,8 @@ class PublicSnapshotNFTests(SimpleTestCase):
                     download(root, client, skip_details=skip_details)
                 manifest, _ = validate_snapshot(root)
                 rows = next(snapshot_pages(root, manifest, 'videos'))
-                self.assertEqual([row['right_ce'] for row in rows], [0, 3 if skip_details else 2, None])
-                self.assertEqual([video_from_snapshot(row).right_ce for row in rows], [0, 3 if skip_details else 2, None])
+                self.assertEqual([row['flag'] for row in rows], [0, 3 if skip_details else 2, None])
+                self.assertEqual([video_from_snapshot(row).flag for row in rows], [0, 3 if skip_details else 2, None])
                 self.assertEqual(manifest['missing_detail_video_ids'], [1, 2, 3] if skip_details else [])
                 self.assertEqual('/api/video/staticdetailbatch' in [call.args[0] for call in request.call_args_list], compact)
                 if skip_details:

@@ -39,7 +39,7 @@ def snapshot_datetime(value):
 
 def video_from_snapshot(row):
     values = {name: row[name] for name in VIDEO_FIELDS if name in row}
-    # Older snapshots may store the legacy NF mode; keep the supplied right_ce.
+    # Older snapshots may store the legacy NF mode; keep the supplied flag.
     if values['mode'] == '12':
         values['mode'] = MS_TextChoices.Mode.STD
     if not 0 <= values['timems'] <= MAX_TIMEMS:
@@ -140,7 +140,7 @@ def initialize_local_data(root, admin_password, user_password, *, stdout, create
     if manifest['version'] == 1:
         stdout.write('Legacy snapshot has no user identifiers; rerun download_public_data to add them.\n')
     if missing := manifest.get('missing_detail_video_ids'):
-        stdout.write(f'{len(missing)} videos use list data only; missing metrics remain NULL and identifiers remain empty. Supplied right_ce is preserved for NF rankings.\n')
+        stdout.write(f'{len(missing)} videos use list data only; missing metrics remain NULL and identifiers remain empty. Supplied flag is preserved for NF rankings.\n')
     call_command('flush', interactive=False, verbosity=0)
     reset_local_snapshot_cache()
     import_snapshot_rows(root, manifest, users, admin_password, user_password)

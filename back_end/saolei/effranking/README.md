@@ -38,7 +38,7 @@ thrp = bv / ce
 
 ### 高级 NF
 
-`e_nf` 只接收上述准入条件下的高级 `right_ce = 0` 录像，与原有四项仅共用个人纪录 hash。Thrp 的数学上限为 1：未达到 1 时比较个人最佳原始 Thrp；达到 1 后比较所有合格满分录像的局数，相同 BV 的多条录像分别计数。同分直接按 Redis member 顺序，不再编码上传时间。
+`e_nf` 只接收上述准入条件下的高级 `flag = 0` 录像，与原有四项仅共用个人纪录 hash。Thrp 的数学上限为 1：未达到 1 时比较个人最佳原始 Thrp；达到 1 后比较所有合格满分录像的局数，相同 BV 的多条录像分别计数。同分直接按 Redis member 顺序，不再编码上传时间。
 
 该项只保存 `value` 和 `video_ids`：达到 1 时缓存全部合格满分录像的 id，按 id 升序排列；未满分时只保存最佳一局的 id。局数直接取列表长度，不重复保存计数、代表录像或上传时间。`e_nf` 不参与 sum。
 
@@ -124,7 +124,7 @@ player_id, level, mode, state, ongoing_tournament,
 bv, left_ce, right_ce, double_ce, upload_time
 ```
 
-`right_ce` 既是 Thrp 分母的组成项，也是高级 NF 的筛选条件。`timems`、`left/right/double` 本身不影响 Thrp，不因这些字段单独改变而刷新 Thrp；NF IOE 和 TPE 独立监控实际点击及用时，TPE 不因 NF 资格变化而刷新。
+`right_ce` 是 Thrp 分母的组成项，`flag` 是高级 NF 的筛选条件。`timems`、`left/right/double` 本身不影响 Thrp，不因这些字段单独改变而刷新 Thrp；NF IOE 和 TPE 独立监控实际点击及用时，TPE 不因 NF 资格变化而刷新。
 
 `videomanager.signals.CAPTURE_FIELDS` 捕获相关字段旧值。`thrp` 和 `ioe` 均为 GeneratedField，不把模型实例上可能过期的派生值作为更新依据；数据库提交后读取持久化的当前录像。
 

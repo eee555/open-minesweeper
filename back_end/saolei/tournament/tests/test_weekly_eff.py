@@ -79,7 +79,7 @@ class TestWeeklyEff(TournamentTestCaseBase):
         frozen = self.video('i', timems=1)
         type(frozen).objects.filter(pk=frozen.id).update(state=MS_TextChoices.State.FROZEN)
         self.video('i', timems=1, bv=0)
-        nf = self.video('e', timems=150000, bv=6, right_ce=0)
+        nf = self.video('e', timems=150000, bv=6, flag=0)
         refresh_weekly_eff_scores(self.eff)
         self.participant.refresh_from_db()
         self.assertEqual(self.participant.it, [[accepted.id, 22.5], [0, 60.0], [0, 60.0], [0, 60.0], [0, 60.0]])

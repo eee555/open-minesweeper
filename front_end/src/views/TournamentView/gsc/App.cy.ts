@@ -188,7 +188,7 @@ describe('<GSC App />', () => {
                     video.stat.mode = MS_Mode.SpeedNG;
                     expect(filter(video)).to.equal(stage === 0);
                     video.stat.mode = MS_Mode.Standard;
-                    video.stat.right_ce = 0;
+                    video.stat.flag = 0;
                     video.stat.level = new VideoAbstract({ level: 'c10_10_10', mode: MS_Mode.Standard, timems: 1000, bv: 10, software: 'e' }).level;
                     expect(filter(video)).to.equal(stage === 0);
                     video.stat.level = 'e';

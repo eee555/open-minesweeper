@@ -37,7 +37,7 @@ def _lost_qualification(old, instance):
         return True
     if old.get('level') and instance.level and old.get('level') != instance.level:
         return True
-    if 'right_ce' in old and old.get('right_ce') != instance.right_ce:
+    if 'flag' in old and old.get('flag') != instance.flag:
         return True
     return False
 
