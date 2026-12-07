@@ -86,7 +86,7 @@ Format Description:
     - Fixed length 1 bit (2e7): Whether the replay is completed. `1` indicates completion. The software attests that the game has ended, meaning no mines were struck and no values (like time) have overflowed. No other conditions are guaranteed.
     - Fixed length 1 bit (2e6): Whether the replay is official. `1` indicates it is official. The software verifies that the game is official and definitely completed, including no 3BV filtering by software, no use of auxiliary functions, being in the standard mode, and no value overflow. It doesn't necessarily meet the additional 3BV restrictions of ranking websites. (This flag is useful for minesweeper ranking websites that only support the standard mode.)
     - Fixed length 1 bit (2e5): Whether the replay is fairly completed. `1` indicates fair completion. The software guarantees that the game is fairly finished, definitely completed, for instance, no 3BV filtering by software, no use of auxiliary functions, and no value overflow. The difference between a fairly completed game and an official one is that only the standard game mode can be official, while modes such as upk and no-guess can be fairly completed but not official. If it is official, it must be fairly completed. (This flag is beneficial for minesweeper ranking websites that support multiple modes.)
-    - Fixed length 1 bit (2e4): Whether it is no flag (NF) sweeping. A value of 1 means it is NF, equivalent to right_eff == 0; 0 otherwise.
+    - Fixed length 1 bit (2e4): Whether it is no flag (NF) sweeping. A value of 1 means it is NF, equivalent to zero flags (flag == 0); 0 otherwise.
     - Fixed length 1 bit (2e3): Transcoded video flag. `0` means this video is not transcoded; `1` means this video is transcoded, for example, an evf video obtained by transcoding an avf or evf video using Meta Minesweeper.
     - The remaining bits are reserved and all set to 0; they can be added according to the requirements of ranking websites and score statistics application developers.
 3. Fixed length 1 byte: Game settings. These settings are designed to offer appropriate convenience (or inconvenience) to players while generally being considered not to affect the formality and fairness of the score.
@@ -158,7 +158,7 @@ Format Description:
 
     > Fixed length 1 bit (2e5): Whether it is fair, 1 means fair. The software proves that the game is fairly completed, definitely completed, for example, no 3BV filter used, no auxiliary functions used, and no values overflowed. Fair and official are different: only standard game mode can be official, while modes like upk, solvable, etc., are not official but can be fairly completed. If official, it must be fair. (This flag is convenient for ranking sites supporting multiple modes)
 
-    > Fixed length 1 bit (2e4): Whether it is no flag (NF), 1 is NF, equivalent to right == 0; 0 for others.
+    > Fixed length 1 bit (2e4): Whether it is no flag (NF), 1 is NF, equivalent to zero flags (flag == 0); 0 for others.
     
     > Remaining bits reserved and set to 0; added based on ranking sites, score statistics application developers' requirements.
 3. Fixed length 1 byte: game settings. These settings aim to provide convenience (or inconvenience) to players while being widely recognized as not affecting the formality or fairness of the score.

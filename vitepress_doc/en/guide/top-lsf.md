@@ -42,7 +42,7 @@ Beginner, Intermediate and Expert each have Time, Bvs and Stnb rankings, in both
 
 Only approved standard-mode replays that are not hidden for a tournament qualify. Minimum 3BV is **10 for Beginner, 30 for Intermediate and 100 for Expert**, for all three metrics.
 
-Ordinary rankings include NF replays. NF rankings only include replays with zero effective right clicks. Each category selects its own best five, so a replay may contribute to both.
+Ordinary rankings include NF replays. NF rankings only include replays with zero flags. Each category selects its own best five, so a replay may contribute to both.
 
 With fewer than five results, each missing Time result counts as **999.999 seconds**, and each missing Bvs or Stnb result counts as 0. The mean still divides by five. A player with at least one qualifying top replay participates in every category, using these defaults wherever results are missing.
 

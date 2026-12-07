@@ -72,7 +72,7 @@ const i18nMessages = {
         rankingName: '大榜',
         howToImprove: '如何提高成绩',
         improveEligibility: '上传自己的通关录像（部分大榜要求标准模式，详见各榜说明），绑定录像内标识并通过审核。比赛隐藏录像需公开后才计入。',
-        improveNF: '普通榜包含 NF 录像；若要提高 NF 项目，录像的有效右键次数必须为 0。',
+        improveNF: '普通榜包含 NF 录像；若要提高 NF 项目，录像的旗子数必须为 0。',
         improve: {
             lsf: '改善 top 各项前五均值，可提升相应级别、综合软实力及 LSF。上传低用时、高 Bvs 或高 Stnb 录像，初级 3BV ≥ 10、中级 ≥ 30、高级 ≥ 100。已有五条时，新成绩需优于自己的第五条；不足五条时先补齐。',
             top: '上传更低用时、更高 Bvs 或更高 Stnb 的录像，初级 3BV ≥ 10、中级 ≥ 30、高级 ≥ 100。每项独立取最佳五条：已有五条时，新成绩需优于自己的第五条；不足五条时先补齐，不要求五条来自不同 3BV。',
@@ -95,7 +95,7 @@ const i18nMessages = {
             lsf: '根据 Top 五条成绩与锚点计算三级别、综合软实力及 LSF。',
             top: '标准模式、已审核且非隐藏比赛录像，取每项最佳五条的均值。初级 3BV ≥ 10，中级 ≥ 30，高级 ≥ 100；缺项用时按 999.999 秒补齐，其他指标补 0。',
             pb: '仅限@:{\'mode.std\'}@:{\'prop.mode\'}，按@:{\'prop.level\'}和@:{\'prop.bv\'}分榜',
-            collection: '统计个人各级别已有 PB 桶的 BV 数量、BV 概率与 ASB 之和。普通榜包含 NF 录像，NF 榜额外要求有效右键次数为 0。',
+            collection: '统计个人各级别已有 PB 桶的 BV 数量、BV 概率与 ASB 之和。普通榜包含 NF 录像，NF 榜额外要求旗子数为 0。',
             skill_tt: '由个人 PB 与固定 BV 频率表计算战力与典型时；战力越大越好，典型时越小越好。零战力分段的典型时按 999.999 秒补齐。',
             saolei: '仅限@:{\'mode.std\'}@:{\'prop.mode\'}。@:{\'level.b\'}@:{\'prop.time\'}要求@:{\'prop.bv\'} ≥ 2，@:{\'level.b\'}@:{\'prop.bvs\'}要求@:{\'prop.bv\'} ≥ 4，@:{\'level.i\'}要求@:{\'prop.bv\'} ≥ 30，@:{\'level.e\'}要求@:{\'prop.bv\'} ≥ 100',
             strict_ng: '仅限强无猜模式。3BV 必须非空，初级要求 3BV ≥ 2，中级和高级没有下限；普通榜包含 NF 录像。',
@@ -105,7 +105,7 @@ const i18nMessages = {
         rankingName: 'Ranking',
         howToImprove: 'How to improve',
         improveEligibility: 'Upload your own completed replays (some rankings require Standard mode; see the ranking notes), bind their player identifiers and have them approved. Replays hidden for a tournament count after they are revealed.',
-        improveNF: 'Ordinary rankings include NF replays. To improve an NF category, the replay must have zero effective right clicks.',
+        improveNF: 'Ordinary rankings include NF replays. To improve an NF category, the replay must have zero flags.',
         improve: {
             lsf: 'Improve your top-five means to raise the corresponding level strength, overall strength and LSF. Upload lower Time, higher Bvs or higher Stnb results with at least 10 3BV on Beginner, 30 on Intermediate or 100 on Expert. With five results, beat your own fifth-best; with fewer, fill the missing slots.',
             top: 'Upload lower Time, higher Bvs or higher Stnb results with at least 10 3BV on Beginner, 30 on Intermediate or 100 on Expert. Each metric selects its own best five: beat your own fifth-best, or fill missing slots if you have fewer than five. Repeated 3BV values are allowed.',
@@ -127,8 +127,8 @@ const i18nMessages = {
         tooltip: {
             lsf: 'Level strength, overall strength and LSF calculated from the top five records and anchors.',
             top: 'Mean of the best five official, public Standard replays. Minimum 3BV: Beginner 10, Intermediate 30, Expert 100. Missing times count as 999.999 seconds; other missing values count as zero.',
-            pb: 'Standard mode, grouped by level and 3BV. NF additionally requires zero effective right clicks.',
-            collection: 'BV count, BV probability and ASB summed over the PBs you own at each level. The ordinary category includes NF replays; NF additionally requires zero effective right clicks.',
+            pb: 'Standard mode, grouped by level and 3BV. NF additionally requires zero flags.',
+            collection: 'BV count, BV probability and ASB summed over the PBs you own at each level. The ordinary category includes NF replays; NF additionally requires zero flags.',
             skill_tt: 'Skill and Typical Time computed from your PBs and fixed BV frequencies. Higher skill is better; lower typical time is better. Zero-skill segments use 999.999 seconds.',
             saolei: '@:mode.std mode only. @:level.b @:prop.time requires @:prop.bv ≥ 2. @:level.b @:prop.bvs requires @:prop.bv ≥ 4. @:level.i requires @:prop.bv ≥ 30. @:level.e requires @:prop.bv ≥ 100.',
             strict_ng: 'Strict NG mode only. 3BV must be present and at least 2 for Beginner; Intermediate and Expert have no lower bound. The ordinary ranking includes NF replays.',
