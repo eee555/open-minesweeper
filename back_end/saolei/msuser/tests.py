@@ -101,7 +101,7 @@ class UserMSVideoTests(TestCase):
             userms=self.userms,
         )
 
-    def create_video(self, *, state=MS_TextChoices.State.OFFICIAL, level=MS_TextChoices.Level.BEGINNER, timems=1000, bv=10, mode=MS_TextChoices.Mode.STD, right_ce=1, flag=1, ongoing_tournament=False, file_size=1, stored_file_size=None):
+    def create_video(self, *, state=MS_TextChoices.State.OFFICIAL, level=MS_TextChoices.Level.BEGINNER, timems=1000, bv=10, mode=MS_TextChoices.Mode.STD, flag=1, ongoing_tournament=False, file_size=1, stored_file_size=None):
         expand = ExpandVideoModel.objects.create(identifier='identifier')
         return VideoModel.objects.create(
             player=self.user,
@@ -120,7 +120,6 @@ class UserMSVideoTests(TestCase):
             right=1,
             double=1,
             left_ce=1,
-            right_ce=right_ce,
             double_ce=1,
             path=10,
             flag=flag,

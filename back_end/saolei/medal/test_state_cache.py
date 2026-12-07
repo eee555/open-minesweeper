@@ -34,14 +34,14 @@ class MedalStateFixture:
         self.earlier = timezone.now() - timedelta(days=3)
         self.later = timezone.now() - timedelta(days=1)
 
-    def make_video(self, *, level='b', mode='00', timems=10000, upload_time=None, bv=10, right_ce=0, flag=0):
+    def make_video(self, *, level='b', mode='00', timems=10000, upload_time=None, bv=10, flag=0):
         video_id = next(self.ids)
         expand = ExpandVideoModel.objects.create(identifier=f'state-{video_id}')
         VideoModel.objects.bulk_create([
             VideoModel(
                 id=video_id, player=self.user, video=expand, file=f'videos/{video_id}.evf', software='e',
                 level=level, mode=mode, state=MS_TextChoices.State.OFFICIAL, timems=timems, bv=bv,
-                left=max(bv, 1), right=right_ce, double=0, left_ce=bv, right_ce=right_ce, double_ce=0, flag=flag,
+                left=max(bv, 1), right=1, double=0, left_ce=bv, right_ce=1, double_ce=0, flag=flag,
             ),
         ])
         VideoModel.objects.filter(pk=video_id).update(upload_time=upload_time or timezone.now())

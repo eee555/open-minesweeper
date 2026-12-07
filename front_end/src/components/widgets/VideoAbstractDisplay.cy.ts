@@ -51,7 +51,7 @@ describe('<VideoAbstractDisplay />', () => {
             { id: 'nf', type: 'bool', key: 'NF', expr: 'flag == 0', width: 1 },
             { id: 'values', type: 'data', key: 'Values', expr: '[bv, timems / 1000]', width: 2 },
         ];
-        const video = new VideoAbstract({ id: 1, software: 'a', mode: '00', level: 'c16_30_150', bv: 100, timems: 12345, right_ce: 1, flag: 1 });
+        const video = new VideoAbstract({ id: 1, software: 'a', mode: '00', level: 'c16_30_150', bv: 100, timems: 12345, flag: 1 });
         cy.mount(defineComponent({ expose: [], render: () => h('div', { style: 'width: 11rem' }, [h(VideoAbstractDisplay, { video })]) }), { global: { plugins: [i18n] } });
         cy.get('.descriptions dt').eq(0).should('have.text', 'time');
         cy.get('.descriptions dd').eq(0).should('have.text', 'c16_30_150');

@@ -42,7 +42,7 @@ class NFIOERankingTests(TestCase):
         return UserProfile.objects.create_user(username=name, email=f'{name}@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='nf-ioe'), 'file': 'videos/nf-ioe.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.STD, 'bv': 2, 'timems': 1000, 'left': 2, 'right': 0, 'double': 0, 'left_ce': 2, 'right_ce': 0, 'flag': 0, 'double_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='nf-ioe'), 'file': 'videos/nf-ioe.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.STD, 'bv': 2, 'timems': 1000, 'left': 2, 'right': 0, 'double': 0, 'left_ce': 2, 'flag': 0, 'double_ce': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)

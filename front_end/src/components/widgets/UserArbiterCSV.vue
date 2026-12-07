@@ -46,7 +46,6 @@ interface DataEntry {
     bv: number;
     bvs: number;
     upload_time: string;
-    right_ce: number | null;
     flag: number | null;
     video__cell0: number;
     video__cell1: number;

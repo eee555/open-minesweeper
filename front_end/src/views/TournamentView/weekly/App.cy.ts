@@ -158,8 +158,8 @@ describe('<Weekly App />', () => {
         const requestCounts = mountWeekly({ loginStatus: LoginStatus.IsLogin, registered: false, tournament: weeklyTournament(WeeklyTournamentFormat.QWCNF) });
         cy.intercept('GET', '**/api/tournament/get_videos/participant*', {
             body: [
-                { id: 901, level: 'i', mode: MS_Mode.Standard, right_ce: 0, flag: 0, timems: 1000, state: 'c', software: 'e' },
-                { id: 902, level: 'i', mode: MS_Mode.HardcoreNG, right_ce: 0, flag: 0, timems: 20000, state: 'c', software: 'e' },
+                { id: 901, level: 'i', mode: MS_Mode.Standard, flag: 0, timems: 1000, state: 'c', software: 'e' },
+                { id: 902, level: 'i', mode: MS_Mode.HardcoreNG, flag: 0, timems: 20000, state: 'c', software: 'e' },
             ],
         }).as('registeredVideos');
         cy.intercept('POST', '**/api/tournament/weekly/participant', {
@@ -192,7 +192,7 @@ describe('<Weekly App />', () => {
         cy.wait('@participantVideos');
         cy.get<ComponentWrapper<typeof App>>('@vue').then((wrapper) => {
             const filter: (video: AutoUploadVideo) => boolean = wrapper.findComponent<typeof AutoUploader>('.auto-uploader').props('filter');
-            const replay: AutoUploadVideo = { filename: 'test.evf', identifier: '', tokens: ['WEEKLY-TOKEN'], stat: new VideoAbstract({ level: 'i', mode: MS_Mode.HardcoreNG, right_ce: 0, flag: 0, timems: 20000, bv: 80, software: 'e' }) };
+            const replay: AutoUploadVideo = { filename: 'test.evf', identifier: '', tokens: ['WEEKLY-TOKEN'], stat: new VideoAbstract({ level: 'i', mode: MS_Mode.HardcoreNG, flag: 0, timems: 20000, bv: 80, software: 'e' }) };
             expect(filter(replay)).to.equal(true);
             replay.stat.flag = 1;
             expect(filter(replay)).to.equal(false);
