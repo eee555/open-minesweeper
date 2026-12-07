@@ -235,28 +235,19 @@ describe('<Menu /> navigation layouts', () => {
         cy.get('[data-navigation-id=docs] a').should('have.attr', 'href').and('match', /\/docs\/$/);
     });
 
-    it('opens Team from About and preserves Contact links in a dropdown', () => {
+    it('opens Team from About after Contact links move to the homepage', () => {
         cy.mockPlayerNameFallback();
         mountMenu(1440);
         cy.get('.site-menu > .el-menu').should(($menu) => {
             const ids = [...$menu[0].children].map((element) => element.getAttribute('data-navigation-id'));
-            expect(ids.slice(-2)).to.deep.equal(['about', 'contact']);
+            expect(ids.at(-1)).to.equal('about');
+            expect(ids).not.to.include('contact');
         });
         cy.get('[data-navigation-id=about] > .el-sub-menu__title').click();
         cy.get('[data-navigation-id=team] button:visible').click();
         cy.get('.el-dialog').should('be.visible').and('contain.text', 'Owner');
         cy.realPress('Escape');
         cy.shouldBeAbsentOrHidden('.el-dialog');
-        cy.get('[data-navigation-id=contact] > .el-sub-menu__title').click();
-        for (const [label, href] of [
-            ['GitHub', 'https://github.com/eee555/saolei_website'],
-            ['Gitee', 'https://gitee.com/ee55/saolei_website'],
-            ['Discord', 'https://discord.gg/ks8ngPX5bT'],
-            ['QQ', 'https://qm.qq.com/q/hNShGUQkJG'],
-        ] as const) {
-            cy.get('.site-navigation-popper:visible').contains('a', label).should('have.attr', 'href', href).
-                and('have.attr', 'target', '_blank').and('have.attr', 'rel', 'noopener noreferrer');
-        }
     });
 
     it('keeps software downloads out of About now that Resources is a page', () => {

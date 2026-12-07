@@ -12,7 +12,7 @@ from .nf_services import refresh_expert_nf_records
 from .utils import candidate_for_video, empty_record, is_better, LEVELS, NF_STAT, RankStat, record_scores
 from ..utils import log_update_errors
 
-VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'right_ce', 'thrp', 'upload_time')
+VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'flag', 'thrp', 'upload_time')
 
 
 def eligible_videos(videos: QuerySet):

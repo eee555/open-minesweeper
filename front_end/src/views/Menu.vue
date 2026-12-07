@@ -207,15 +207,6 @@ function navigationItems(controls: LoginControls): NavigationItem[] {
                     infoDialog.value = 'team';
                 } },
         ],
-    }, {
-        id: 'contact',
-        label: t('local.contact'),
-        children: ([
-            ['github', 'GitHub', 'https://github.com/eee555/saolei_website'],
-            ['gitee', 'Gitee', 'https://gitee.com/ee55/saolei_website'],
-            ['discord', 'Discord', 'https://discord.gg/ks8ngPX5bT'],
-            ['qq', 'QQ', 'https://qm.qq.com/q/hNShGUQkJG'],
-        ] as const).map(([id, label, href]) => ({ id: `contact-${id}`, label, href, target: '_blank' as const })),
     });
     return sidebar.value ? items : [...mainItems.value, ...items];
 }
@@ -235,7 +226,6 @@ const i18nMessages = {
         theme: '颜色主题',
         about: '关于我们',
         team: '团队',
-        contact: '联系我们',
         light: '浅色',
         auto: '自动',
         dark: '深色',
@@ -259,7 +249,6 @@ const i18nMessages = {
         theme: 'Color theme',
         about: 'About',
         team: 'Team',
-        contact: 'Contact',
         light: 'Light',
         auto: 'Auto',
         dark: 'Dark',
@@ -283,7 +272,6 @@ const i18nMessages = {
         theme: 'Temas de color',
         about: 'Acerca de',
         team: 'Equipo',
-        contact: 'Contacto',
         light: 'Claro',
         auto: 'Automático',
         dark: 'Oscuro',

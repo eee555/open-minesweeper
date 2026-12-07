@@ -256,7 +256,7 @@ def get_video_admin(request, video_id: int):
     """
     - staff_required
     """
-    fields = ['id', 'player', 'upload_time', 'state', 'software', 'level', 'mode', 'right_ce', 'timems', 'bv', 'bvs', 'ongoing_tournament']
+    fields = ['id', 'player', 'upload_time', 'state', 'software', 'level', 'mode', 'right_ce', 'flag', 'timems', 'bv', 'bvs', 'ongoing_tournament']
     fields.extend('video__' + field.name for field in ExpandVideoModel._meta.get_fields())
     row = VideoModel.objects.filter(pk=video_id).values(*fields, player__realname=F('player___realname')).first()
     if row is None:

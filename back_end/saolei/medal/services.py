@@ -557,9 +557,9 @@ def _pb_queryset(user, level):
 def _thrp_filter(style):
     base = Q(ce__gt=0, bv__isnull=False)
     if style == Medal_TextChoices.Style.NF:
-        return base & Q(right_ce=0, ce__gte=F('bv'))
+        return base & Q(flag=0, ce__gte=F('bv'))
     if style == Medal_TextChoices.Style.FL:
-        return base & Q(right_ce__gt=0)
+        return base & Q(flag__gt=0)
     return base
 
 
@@ -569,9 +569,9 @@ def _qualified(user, definition):
     if definition.metric == 'thrp':
         return queryset.filter(_thrp_filter(style))
     if style == Medal_TextChoices.Style.NF:
-        return queryset.filter(right_ce=0)
+        return queryset.filter(flag=0)
     if style == Medal_TextChoices.Style.FL:
-        return queryset.filter(right_ce__gt=0)
+        return queryset.filter(flag__gt=0)
     return queryset
 
 
@@ -581,9 +581,9 @@ def _video_qualifies(video, definition, user_id):
     if video.state != MS_TextChoices.State.OFFICIAL or video.mode != MS_TextChoices.Mode.STD or video.level != definition.level:
         return False
     style = _style_key(definition)
-    if style == Medal_TextChoices.Style.NF and video.right_ce != 0:
+    if style == Medal_TextChoices.Style.NF and video.flag != 0:
         return False
-    if style == Medal_TextChoices.Style.FL and (video.right_ce is None or video.right_ce <= 0):
+    if style == Medal_TextChoices.Style.FL and (video.flag is None or video.flag <= 0):
         return False
     if definition.metric == 'timems':
         return video.timems is not None
@@ -654,7 +654,7 @@ def _meets_stage(definition, raw, stage):
 
 def _aggregate_level(user, level):
     queryset = _pb_queryset(user, level)
-    nf = Q(right_ce=0)
+    nf = Q(flag=0)
     return queryset.aggregate(
         time_any=Min('timems'), bvs_any=Max('bvs'), iqg_any=Max('iqg'),
         time_nf=Min('timems', filter=nf), bvs_nf=Max('bvs', filter=nf), iqg_nf=Max('iqg', filter=nf),
@@ -767,7 +767,7 @@ def _covers(found, needed):
 def _novice_levels_found(user, *, nf=False):
     queryset = _official_videos(user).filter(level__in=STANDARD_LEVELS)
     if nf:
-        queryset = queryset.filter(right_ce=0)
+        queryset = queryset.filter(flag=0)
     return sorted({str(level) for level in queryset.values_list('level', flat=True).distinct()})
 
 
@@ -812,7 +812,7 @@ def _once_video(user, definition):
     if definition.code == NOVICE_LEVELS:
         return _completing_video([_earliest_official(user, level=level) for level in STANDARD_LEVELS])
     if definition.code == NOVICE_LEVELS_NF:
-        return _completing_video([_earliest_official(user, level=level, right_ce=0) for level in STANDARD_LEVELS])
+        return _completing_video([_earliest_official(user, level=level, flag=0) for level in STANDARD_LEVELS])
     if definition.code == NOVICE_MODES:
         return _completing_video([_earliest_official(user, mode=mode) for mode in open_modes()])
     return None
@@ -826,7 +826,7 @@ def _once_evidence_stands(grant, definition):
     video = grant.video
     if video is None or video.state != MS_TextChoices.State.OFFICIAL or video.player_id != grant.user_id:
         return False
-    if definition.code == NOVICE_LEVELS_NF and video.right_ce != 0:
+    if definition.code == NOVICE_LEVELS_NF and video.flag != 0:
         return False
     if definition.code == NOVICE_LEVELS and video.level not in STANDARD_LEVELS:
         return False
@@ -929,7 +929,7 @@ def _history_candidate(user, definition, stage, video, definitions):
             return True
         if definition.code == NOVICE_MODES:
             return video.mode in open_modes()
-        return video.level in STANDARD_LEVELS and (definition.code != NOVICE_LEVELS_NF or video.right_ce == 0)
+        return video.level in STANDARD_LEVELS and (definition.code != NOVICE_LEVELS_NF or video.flag == 0)
     for code in definition.depends_on or []:
         dependency = definitions.get(code)
         target = None if dependency is None else _history_dep_stage(dependency, stage)
@@ -981,7 +981,7 @@ def _history_videos(user, definition, stage, definitions, memo):
     elif definition.code == NOVICE_MODES:
         videos = [_earliest_official(user, mode=mode) for mode in open_modes()]
     else:
-        filters = {'right_ce': 0} if definition.code == NOVICE_LEVELS_NF else {}
+        filters = {'flag': 0} if definition.code == NOVICE_LEVELS_NF else {}
         videos = [_earliest_official(user, level=level, **filters) for level in STANDARD_LEVELS]
     memo[key] = videos if videos and all(video is not None for video in videos) else None
     return memo[key]
@@ -1155,7 +1155,7 @@ def _video_touches_novice(code, video, user_id, needed_modes=()):
     if code == NOVICE_LEVELS:
         return video.level in STANDARD_LEVELS
     if code == NOVICE_LEVELS_NF:
-        return video.level in STANDARD_LEVELS and video.right_ce == 0
+        return video.level in STANDARD_LEVELS and video.flag == 0
     if code == NOVICE_MODES:
         return video.mode in needed_modes
     return False

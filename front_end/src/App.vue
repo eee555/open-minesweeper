@@ -1,7 +1,7 @@
 <template>
     <ElConfigProvider :locale="locale === 'es' ? es : undefined">
         <Menu>
-            <main class="common-layout">
+            <main class="common-layout" :class="{ 'common-layout--home': route.name === 'home' }">
                 <VideoPlayer />
                 <VideoInfoProgress />
                 <router-view />
@@ -33,6 +33,7 @@ import { ElConfigProvider, ElDialog } from 'element-plus';
 import es from 'element-plus/es/locale/lang/es';
 import { onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 
 import BaseButtonConfirm from './components/common/BaseButtonConfirm.vue';
 import Footer from './components/Footer.vue';
@@ -42,6 +43,7 @@ import { local } from './store';
 import Menu from './views/Menu.vue';
 
 const { locale } = useI18n();
+const route = useRoute();
 const isDark = useDark();
 useToggle(isDark);
 watch(isDark, (v) => {
@@ -109,5 +111,11 @@ body {
     min-width: 0;
     overflow: auto;
     padding: 1rem;
+}
+
+.common-layout--home {
+    container: home-layout / inline-size;
+    display: flex;
+    flex-direction: column;
 }
 </style>

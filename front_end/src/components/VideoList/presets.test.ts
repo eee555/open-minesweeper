@@ -46,7 +46,7 @@ describe('video column presets and defaults', () => {
     });
 
     it.each(['b', 'i', 'e', 'c16_30_150'])('keeps numeric presets consistent with business metrics for %s', (level) => {
-        const video = new VideoAbstract({ id: 7, level, mode: '00', software: 'a', timems: 40000, bv: 100, cl: 130, ce: 110, right_ce: 0, path: 12345, pluck: 0.025 });
+        const video = new VideoAbstract({ id: 7, level, mode: '00', software: 'a', timems: 40000, bv: 100, cl: 130, ce: 110, flag: 0, path: 12345, pluck: 0.025 });
         const context = createVideoExpressionContext(video);
         for (const field of ['time', 'bvs', 'qg', 'rqp', 'stnb', 'ioe', 'thrp', 'corr', 'cls', 'ces', 'npath', 'mov', 'iome'] as const) {
             const column = presetColumn(field);
@@ -59,7 +59,7 @@ describe('video column presets and defaults', () => {
     });
 
     it('evaluates local identity and NF directly from basic fields', () => {
-        const video = VideoAbstract.fromArbiterCsv({ level: 'e', mode: '00', software: 'a', timems: 40000, bv: 100, right_ce: 0, end_time: new Date('2026-01-01T00:00:00Z') });
+        const video = VideoAbstract.fromArbiterCsv({ level: 'e', mode: '00', software: 'a', timems: 40000, bv: 100, flag: 0, end_time: new Date('2026-01-01T00:00:00Z') });
         const context = createVideoExpressionContext(video);
         for (const [field, expected] of [['rowKey', video.rowKey], ['isLocal', true], ['isNF', true]] as const) {
             const column = presetColumn(field);

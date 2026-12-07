@@ -30,7 +30,7 @@ describe('weekly participant registration', () => {
         expect(participant.end_time).toEqual(new Date('2026-11-25T12:00:00Z'));
 
         const mode = format === WeeklyTournamentFormat.Classic || format === WeeklyTournamentFormat.NF ? MS_Mode.Standard : MS_Mode.HardcoreNG;
-        const replay = new VideoAbstract({ id: 901, level: 'i', mode, right_ce: 0, timems: 20000, bv: 80, software: 'e', state: MS_State.Official });
+        const replay = new VideoAbstract({ id: 901, level: 'i', mode, flag: 0, timems: 20000, bv: 80, software: 'e', state: MS_State.Official });
         participant.addVideo(replay);
         expect(participant.classic_score).toBe(740000);
     });

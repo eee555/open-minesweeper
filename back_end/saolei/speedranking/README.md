@@ -23,7 +23,7 @@ LSF 是竞速页面的首位和默认选项，由 top 纪录派生。规则、�
 这是竞速排行中的一套规则，并非所有大榜的默认规则。`speedranking` 和 `SpeedRanking.vue` 保留为通用入口；前端该规则使用 `SaoleiRanking.vue`、`SaoleiCard.vue`、`saoleiRankingService.ts` 及 `Saolei*` 类型。未来其他大榜应使用自己的专名，不必沿用下面的指标和纪录结构。
 
 - `saolei` 接收 STD、OFFICIAL、`ongoing_tournament=False` 的普通三等级录像。
-- `saolei_nf` 是独立榜，额外要求 `right_ce == 0`；未知值不属于 NF。标准榜也接收 NF 录像。
+- `saolei_nf` 是独立榜，额外要求 `flag == 0`；未知值不属于 NF。标准榜也接收 NF 录像。
 - Time 门槛：初级 3BV >= 2，中级 >= 30，高级 >= 100。3BV/s 门槛：初级 >= 4，中级 >= 30，高级 >= 100。
 - 单项先比较成绩，再比较 `upload_time`，上传更早优先；3BV/s 同分不再比较 timems。
 - `sumt` 缺项按 999999 毫秒补齐，`sumb` 缺项按 0 补齐。至少有一项有效纪录才进入总榜。
@@ -35,7 +35,7 @@ LSF 是竞速页面的首位和默认选项，由 top 纪录派生。规则、�
 这是与扫雷网规则并列的另一套规则，形式相同但准入不同。`strict_ng/` 是独立子包，不复用扫雷网的 `RULES`、补位复用和总分函数。前端该规则使用 `StrictNgRanking.vue`、`StrictNgCard.vue`、`strictNgRankingService.ts` 及 `StrictNg*` 类型。
 
 - `strict_ng` 接收 `QWC`（强无猜）、OFFICIAL、`ongoing_tournament=False` 且 `bv` 非空的普通三等级录像；初级要求 `bv >= 2`（Time 与 Bvs 两项相同），中级、高级没有下限。
-- `strict_ng_nf` 是独立榜，额外要求 `right_ce == 0`；未知值不属于 NF。普通榜包含 NF 录像。
+- `strict_ng_nf` 是独立榜，额外要求 `flag == 0`；未知值不属于 NF。普通榜包含 NF 录像。
 - 八项小榜为三级别 Time/Bvs 及 `sumt` / `sumb`。单项先比较成绩再比较 `upload_time`，上传更早优先；`sumt` 缺项按 999999 毫秒补齐，`sumb` 缺项按 0 补齐，总分同分时使用组成项中最晚的上传时间。至少有一项有效纪录才进入总榜。
 - zset score 编码、范围限制、hash 字段和 `plan_strict_ng_record_update` 与扫雷网规则同构，但作用于独立的 `speedranking:strict_ng*` key。
 
@@ -108,7 +108,7 @@ top 在共同读取时增加一次 HMGET。共同写入后，对本批次均值�
 
 同一用户、同一指标的普通/NF 榜都需要补位时，先查询普通榜最佳录像：
 
-- 如果它满足 `right_ce == 0`，两榜共用该候选，无需再次查询 NF。
+- 如果它满足 `flag == 0`，两榜共用该候选，无需再次查询 NF。
 - 如果普通榜没有候选，NF 也没有候选，无需再次查询。
 - 如果普通榜最佳录像不属于 NF，再单独查询 NF。仅 NF 需要补位时，只查询 NF。
 
@@ -164,7 +164,7 @@ python manage.py rebuild_strict_ng_ranks --ranking-name strict_ng_nf --batch-siz
 
 ### 规则与缓存
 
-- 接收 `b/i/e`、STD、OFFICIAL、非隐藏比赛录像；按 `(level, bv)` 分桶取最小用时。普通榜包含 NF，NF 榜另要求 `right_ce == 0`。
+- 接收 `b/i/e`、STD、OFFICIAL、非隐藏比赛录像；按 `(level, bv)` 分桶取最小用时。普通榜包含 NF，NF 榜另要求 `flag == 0`。
 - 小榜 zset：`speedranking:pb:std:{level}:{bv}`、`speedranking:pb:nf:{level}:{bv}`。member 是 `user_id:video_id`；替换时用用户 hash 中的旧录像 id 删除旧 member。
 - 用户 hash：`speedranking:pb:player:{user_id}`。field 为 `std:{level}:{bv}` 或 `nf:{level}:{bv}`，JSON 保存 `timems`、`video_id`、`rank`。用户全部 PB 只需一次 HGETALL，不遍历约 500 个小榜。
 - 人数 hash：`speedranking:pb:counts`。field 同用户 hash，value 为对应小榜的条目数量；空榜保存 0，未出现的 field 也视为 0。`get_counts()` 通过一次 HGETALL 读取各榜人数。rank 刷新时在现有读取 pipeline 中用 ZCARD 取人数，再与 rank 一起批量写入；单条、批量、管理员修复和全量重建共用此链路。已有缓存需运行 `rebuild_pb_ranks` 补齐所有人数。
@@ -248,7 +248,7 @@ npx cypress run --component --spec "src/views/RankingView/PBRanking.cy.ts,src/vi
 
 ### 规则与缓存
 
-- 接收 `b/i/e`、STD、OFFICIAL、非隐藏比赛录像。三个指标统一要求 BV 至少为 10/30/100；普通榜包含 NF，NF 额外要求 `right_ce == 0`。
+- 接收 `b/i/e`、STD、OFFICIAL、非隐藏比赛录像。三个指标统一要求 BV 至少为 10/30/100；普通榜包含 NF，NF 额外要求 `flag == 0`。
 - 每用户每项独立取最佳五条，可以来自相同 BV，按成绩从好到差保存真实录像 id 与原始值。缺项按 Time 999999 毫秒、Bvs/iqg 0 补齐，始终除以五；不缓存虚假补位录像。
 - 缺省值只用于缺项，不替代用时超过 999999 毫秒的真实合格录像。每项独立选优，不能从 Time 的五条录像或均值反推其他指标。
 - `t/b/s` 分别表示 Time、Bvs、Stnb，但 `s` 的选优、均值、缓存及 API 全程使用 `iqg`，仅网页展示时按 b36/i162/e435 转为 Stnb。零用时沿用模型的 Bvs/iqg 0。

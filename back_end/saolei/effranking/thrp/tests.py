@@ -54,7 +54,7 @@ class ThrpRankingTests(TestCase):
         return UserProfile.objects.create_user(username=name, email=f'{name}@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='eff'), 'file': 'videos/eff.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.STD, 'bv': 2, 'timems': 1000, 'left_ce': 2, 'right_ce': 0, 'double_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='eff'), 'file': 'videos/eff.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.STD, 'bv': 2, 'timems': 1000, 'left_ce': 2, 'right_ce': 0, 'flag': 0, 'double_ce': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)
@@ -248,10 +248,10 @@ class ThrpRankingTests(TestCase):
         self.save_video(second, player=other)
         self.assertEqual(self.record()['e_nf']['video_ids'], [first.id])
         self.assertEqual(self.record(other)['e_nf']['video_ids'], [second.id, other_first.id])
-        self.save_video(first, right_ce=1)
+        self.save_video(first, flag=1)
         self.assertEqual(self.record()['e_nf']['video_ids'], [low.id])
         self.assertAlmostEqual(cache.zscore(self.ranking.rank_key('e_nf'), self.user.id), -0.8)
-        self.save_video(first, right_ce=0)
+        self.save_video(first, flag=0)
         self.save_video(second, mode=MS_TextChoices.Mode.RKC)
         self.assertEqual(self.record(other)['e_nf']['video_ids'], [other_first.id])
         with self.captureOnCommitCallbacks(execute=True):
