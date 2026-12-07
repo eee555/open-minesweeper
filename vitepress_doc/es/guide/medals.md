@@ -46,7 +46,7 @@ Para las medallas de habilidad en un solo nivel, una, dos y tres estrellas indic
 Abre **Personalizar colores de medallas** en una página de medalla o **Colores de medallas** en Configuración para cambiar los cinco colores de puntuación o sobrescribir un umbral individual. Los cambios afectan solo a tu vista y se guardan en este navegador. Se ofrecen opciones de reinicio y exportación/importación de JSON.
 
 ::: tip Ordinario, NF y FL
-NF significa jugar sin banderas; FL significa jugar con banderas. El sitio determina el estilo según las acciones de clic derecho efectivas en la repetición. El Desarrollo Ordinario, la Velocidad y el Dominio aceptan cualquiera de los dos estilos, por lo que una repetición NF puede calificar para ambos títulos ordinarios y su versión NF.
+NF significa jugar sin banderas; FL significa jugar con banderas. El sitio determina el estilo según el número de banderas colocadas en la repetición (0 para NF, más de 0 para FL). El Desarrollo Ordinario, la Velocidad y el Dominio aceptan cualquiera de los dos estilos, por lo que una repetición NF puede calificar para ambos títulos ordinarios y su versión NF.
 
 Precisión mantiene los dos estilos separados: las repeticiones NF cuentan para la Precisión NF, mientras que las repeticiones FL cuentan para la Precisión. Una repetición no puede contar para ambos.
 :::

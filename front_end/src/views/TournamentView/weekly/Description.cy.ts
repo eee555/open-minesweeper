@@ -24,7 +24,7 @@ describe('<Weekly Description />', () => {
     it('explains eligibility for NF', () => {
         mountDescription(WeeklyTournamentFormat.NF);
         cy.get('body').should('contain.text', 'Format: NF.');
-        cy.get('body').should('contain.text', 'Standard mode with 0 effective right clicks (NF)');
+        cy.get('body').should('contain.text', 'Standard mode with 0 flags (NF)');
         cy.get('body').should('contain.text', 'The default scores are 60s');
     });
 
@@ -37,14 +37,14 @@ describe('<Weekly Description />', () => {
     it('explains eligibility for Strict NG NF', () => {
         mountDescription(WeeklyTournamentFormat.QWCNF);
         cy.get('body').should('contain.text', 'Format: Strict NG NF.');
-        cy.get('body').should('contain.text', 'Strict NG mode with 0 effective right clicks (NF; distinct from Speed NG)');
+        cy.get('body').should('contain.text', 'Strict NG mode with 0 flags (NF; distinct from Speed NG)');
     });
 
     it('uses the upstream strict NG wording in Chinese', () => {
         i18n.global.locale.value = 'zh-cn';
         mountDescription(WeeklyTournamentFormat.QWCNF);
         cy.get('body').should('contain.text', '本场为强无猜NF赛制');
-        cy.get('body').should('contain.text', '强无猜模式，且有效右键为 0（NF；不同于竞速无猜）');
+        cy.get('body').should('contain.text', '强无猜模式，且标雷数为0（NF；不同于竞速无猜）');
         cy.get('body').should('contain.text', '局数不够的');
     });
 

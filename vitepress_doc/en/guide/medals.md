@@ -46,7 +46,7 @@ For single-level ability medals, one, two and three stars indicate Beginner, Int
 Open **Customize medal colors** on a medal page, or **Medal colors** in Settings, to change the five score colors or override an individual threshold. Changes affect your view only and are saved in this browser. Reset and JSON import/export are available.
 
 ::: tip Ordinary, NF and FL
-NF means playing without flags; FL means playing with flags. The site determines the style from effective right-click actions in the replay. Ordinary Breakthrough, Speed and Mastery accept either style, so one NF replay can qualify for both an ordinary title and its NF counterpart.
+NF means playing without flags; FL means playing with flags. The site determines the style from the number of flags placed in the replay (0 for NF, greater than 0 for FL). Ordinary Breakthrough, Speed and Mastery accept either style, so one NF replay can qualify for both an ordinary title and its NF counterpart.
 
 Precision keeps the two styles separate: NF replays count toward NF Precision, while FL replays count toward Precision. A replay cannot count toward both.
 :::

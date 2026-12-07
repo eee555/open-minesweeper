@@ -26,9 +26,9 @@ There is one Speed Weekly tournament per week. An administrator chooses its form
 | Format | Eligible replays |
 | --- | --- |
 | Classic | Standard, including NF |
-| NF | Standard with zero effective right clicks |
+| NF | Standard with zero flags |
 | Hardcore NG | Hardcore no-guessing, including NF |
-| Hardcore NG NF | Hardcore no-guessing with zero effective right clicks |
+| Hardcore NG NF | Hardcore no-guessing with zero flags |
 
 All four formats add the fastest 2 Expert and 5 Intermediate times. Intermediate times must be below 60 seconds and Expert times below 240 seconds. Missing games count as these respective limits. Hardcore NG is distinct from Speed NG.
 

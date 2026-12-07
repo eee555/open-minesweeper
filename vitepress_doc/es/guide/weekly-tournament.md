@@ -26,9 +26,9 @@ Hay un solo torneo de Velocidad Semanal por semana. Un administrador elige el fo
 | Formato | Repeticiones válidas |
 | --- | --- |
 | Clásico | Modo estándar, incluido NF |
-| NF | Modo estándar sin clics derechos efectivos |
+| NF | Modo estándar sin banderas |
 | Sin adivinar estricto | Modo sin adivinar estricto, incluido NF |
-| Sin adivinar estricto NF | Modo sin adivinar estricto sin clics derechos efectivos |
+| Sin adivinar estricto NF | Modo sin adivinar estricto sin banderas |
 
 Los cuatro formatos suman los mejores tiempos de 2 partidas de nivel experto y 5 de nivel intermedio. Los tiempos intermedios deben ser inferiores a 60 segundos y los expertos inferiores a 240 segundos. Las partidas ausentes se cuentan como estos límites respectivos. El modo sin adivinar estricto es distinto del modo sin adivinar de velocidad.
 

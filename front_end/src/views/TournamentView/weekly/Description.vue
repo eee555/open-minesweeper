@@ -25,9 +25,9 @@ const i18nMessages = {
         line2: '局数不够的，中级按照60秒，高级按照240秒补全。',
         rule: {
             c: '@:{\'mode.std\'}模式（包括 NF）',
-            n: '@:{\'mode.std\'}模式，且有效右键为 0（NF）',
+            n: '@:{\'mode.std\'}模式，且标雷数为0（NF）',
             q: '@:{\'mode.code06\'}模式（包括 NF；不同于@:{\'mode.code05\'}）',
-            f: '@:{\'mode.code06\'}模式，且有效右键为 0（NF；不同于@:{\'mode.code05\'}）',
+            f: '@:{\'mode.code06\'}模式，且标雷数为0（NF；不同于@:{\'mode.code05\'}）',
         },
     } },
     en: { local: {
@@ -35,9 +35,9 @@ const i18nMessages = {
         line2: 'The default scores are 60s for intermediate and 240s for expert, when there are not enough games uploaded.',
         rule: {
             c: '@:{\'mode.std\'} mode (NF included)',
-            n: '@:{\'mode.std\'} mode with 0 effective right clicks (NF)',
+            n: '@:{\'mode.std\'} mode with 0 flags (NF)',
             q: '@:{\'mode.code06\'} mode (NF included; distinct from @:{\'mode.code05\'})',
-            f: '@:{\'mode.code06\'} mode with 0 effective right clicks (NF; distinct from @:{\'mode.code05\'})',
+            f: '@:{\'mode.code06\'} mode with 0 flags (NF; distinct from @:{\'mode.code05\'})',
         },
     } },
     es: { local: {
@@ -45,9 +45,9 @@ const i18nMessages = {
         line2: 'Los puntajes por defecto son de 60 segundos para intermedios y 240 segundos para expertos, cuando no hay suficientes juegos subidos.',
         rule: {
             c: 'modo @:{\'mode.std\'} (NF incluido)',
-            n: 'modo @:{\'mode.std\'} con 0 clics derechos efectivos (NF)',
+            n: 'modo @:{\'mode.std\'} con 0 banderas (NF)',
             q: 'modo @:{\'mode.code06\'} (NF incluido; distinto del @:{\'mode.code05\'})',
-            f: 'modo @:{\'mode.code06\'} con 0 clics derechos efectivos (NF; distinto del @:{\'mode.code05\'})',
+            f: 'modo @:{\'mode.code06\'} con 0 banderas (NF; distinto del @:{\'mode.code05\'})',
         },
     } },
 };

@@ -21,7 +21,7 @@ describe('<SpeedRanking /> child routes', () => {
     it('opens PB directly, switches rankings, follows history and redirects the speed entry', () => {
         function checkImprovementHelp(text: string) {
             cy.get('[data-cy=ranking-improve]').focus();
-            cy.get('[data-cy=ranking-improve-content]').should('be.visible').and('contain.text', text).and('contain.text', 'zero effective right clicks');
+            cy.get('[data-cy=ranking-improve-content]').should('be.visible').and('contain.text', text).and('contain.text', 'zero flags');
             cy.get('[data-cy=ranking-improve]').blur();
             cy.shouldBeAbsentOrHidden('[data-cy=ranking-improve-content]');
         }
