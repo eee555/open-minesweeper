@@ -14,14 +14,14 @@ Open Minesweeper (开源扫雷网) was founded on December 3, 2023. It is a non-
 
 We believe in the power of the Minesweeper community. Whether you are a developer, a tournament organizer, a content creator, or just a player, there is a place for you here. To join us, see "Contact Us" at the bottom of the [website](https://openms.top).
 
-> **Frontend**: Vue 3 + TypeScript + Vite + Element Plus + PrimeVue + Tailwind CSS + WASM  
+> **Frontend**: Vue 3 + TypeScript + Vite + Element Plus + PrimeIcons + Tailwind CSS + WASM  
 > **Backend**: Django + django-ninja + MySQL + Redis  
 > **Replay parsing**: ms-toollib (Rust-compiled WASM / Python library)  
 > **Deployment**: Nginx + uWSGI + acme.sh  
 > **Content moderation**: Baidu Brain  
 > **License**: MIT License
 
-To run everything locally you need to start the backend, the frontend, and the medal worker at the same time. Test accounts and addresses are in [本地启动.md](本地启动.md).
+To run everything locally you need to start the backend, the frontend, and the background task worker at the same time. Addresses, test accounts, and leaderboard rebuild commands are in "Local development and debugging" below.
 
 ## Setup steps:
 
@@ -106,6 +106,57 @@ Frontend (open another terminal and return to the repository root):
 5. If you use npm and the backend is not deployed, run `npm run frontend` and unblock CORS in the browser, for example with the "CORS unblock" extension.
 
 Special debugging parameters are located at the end of `back_end\saolei\saolei\settings.py`.
+
+### Local development and debugging
+
+Make sure MySQL and Redis are running. To view medals, sign in with a test account, or verify medal refresh after an upload, run three terminals at the same time: backend web, frontend, and the background task worker. All commands start at the repository root and use PowerShell.
+
+Backend web: in `back_end/saolei`, run:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py runserver --nostatic
+```
+
+Address: `http://127.0.0.1:8000`.
+
+Frontend: open another terminal in `front_end`:
+
+```powershell
+npm run dev
+```
+
+Open `http://localhost:8080`. `npm run dev` talks to the local backend; `npm run frontend` talks to the remote site and must not be used to check local medals.
+
+Background task worker: open a third terminal, still in `back_end/saolei`:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py db_worker
+```
+
+Keep this terminal running. Medals are not recalculated when a page opens. Without the worker, existing medals can still be displayed, but refresh tasks triggered by uploads, re-uploads, or time corrections will not run, and the initial backfill will not complete. The web backend does not reload the worker when it reloads its own code; restart this terminal after changing task or medal logic. Windows local development uses `db_worker`; production still starts `db_worker_robust` through the existing `start.sh`.
+
+`db_worker` executes queued tasks; `runapscheduler` above triggers scheduled tasks. Start `runapscheduler` only when debugging scheduled jobs. If the worker exits or reports an error, keep the output for investigation. When a task stays in READY for a long time, first confirm the worker is still running, then check whether `run_after` has elapsed. A new upload corrects an abnormally late scheduled time for the same player to the current refresh delay cap.
+
+If replays are present but leaderboards are empty, run the existing rebuild commands in `back_end/saolei`; pause uploads and replay edits while rebuilding:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py rebuild_speed_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_strict_ng_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_pb_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_top_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_eff_ranks
+```
+
+These commands keep replays, accounts, and medal records and do not need to be run on every start. Backend tests use a separate MySQL test database but share the default Redis configuration; leaderboard regression tests clear leaderboard keys, so isolate Redis before running them locally.
+
+Test accounts:
+
+| User id | Password | Medal page |
+| --- | --- | --- |
+| 2 | `admin123456` | `http://localhost:8080/#/player/2/medals` |
+| 48 | `user123456` | `http://localhost:8080/#/player/48/medals` |
+
+The username comes from the imported snapshot and is not fixed to `admin` or `user`. You can also sign in, click your own name, and then click "Medals". To backfill existing replays, wait for the worker, open the medal page once more, and refresh after a few seconds. The first visit queues a historical scan; no additional upload is needed.
 
 ### Installing production dependencies
 

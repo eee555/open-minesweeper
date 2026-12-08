@@ -18,7 +18,7 @@
 | `page_404/`、`src_page_ms404/` | 独立的 404 小游戏页 |
 | `.github/workflows/` | CI 定义，提交前自检项即来源于此 |
 
-本地安装与启动的完整步骤见 `README.md` 与 `本地启动.md`。
+本地安装与启动的完整步骤见 `README.md` 或 `README_en.md`。
 
 ## 补充代码约定
 
@@ -88,9 +88,9 @@ service 层负责业务逻辑、业务状态、数据有效性和一致性校验
 API文档由Ninja API自动生成。
 
 VitePress的更新需求：
-- 数据库和缓存操作：`vitepress_doc\guide\development\cache.md`
-- 管理命令：`vitepress_doc\guide\development\management-commands.md`
-- 信号接收器：`vitepress_doc\guide\development\signals.md`
+- 数据库和缓存操作：`vitepress_doc\zh\guide\development\cache.md`
+- 管理命令：`vitepress_doc\zh\guide\development\management-commands.md`
+- 信号接收器：`vitepress_doc\zh\guide\development\signals.md`
 
 ## APP结构
 
@@ -235,7 +235,7 @@ cy.mount(ComponentUnderTest, {
 
 # VitePress文档风格
 
-除了[开发文档](vitepress_doc\guide\development)外，其他文档都至少需要中文和英文版本。除了开发文档外，其他文档面向的是普通用户，应尽量简洁，避免提及技术细节，削减本就符合常理和直觉的内容，侧重于一些特殊、反直觉的规则。
+除了[开发文档](vitepress_doc\zh\guide\development)（及对应语言目录）外，其他文档都至少需要中文和英文版本。除了开发文档外，其他文档面向的是普通用户，应尽量简洁，避免提及技术细节，削减本就符合常理和直觉的内容，侧重于一些特殊、反直觉的规则。
 
 # Codex 专用工作流
 
