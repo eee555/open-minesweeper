@@ -15,7 +15,8 @@ import requests
 
 from accountlink.classic.client import request_classic_bind, verify_classic_callback
 from accountlink.classic.services import _import_classic_replay, _store_classic_request
-from accountlink.models import AccountClassicMinesweeper, AccountLinkQueue, ClassicBindRequest, ClassicReplay, Platform
+from accountlink.models import AccountClassicMinesweeper, AccountLinkQueue, ClassicBindRequest, ClassicReplay
+from accountlink.utils import Platform
 from config.text_choices import MS_TextChoices
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse

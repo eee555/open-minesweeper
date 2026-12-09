@@ -13,10 +13,10 @@ from ninja.decorators import decorate_view
 from ninja.errors import HttpError
 from ninja.orm import create_schema
 
-from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, Platform, VideoMSGames
+from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, VideoMSGames
 from accountlink.msgames.tasks import task_sync_msgames
-from accountlink.services import msgames_video_import_one
-from accountlink.utils import is_memorial_admin
+from accountlink.services import is_memorial_admin, msgames_video_import_one
+from accountlink.utils import Platform
 from userprofile.decorators import admin_csrf_required, login_required_error
 from utils.exceptions import ExceptionToResponse
 

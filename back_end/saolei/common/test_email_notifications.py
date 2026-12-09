@@ -11,7 +11,8 @@ from django.utils import timezone
 from django.utils.translation import get_language, override
 from django_tasks_db.models import DBTaskResult
 
-from accountlink.models import AccountLinkQueue, Platform
+from accountlink.models import AccountLinkQueue
+from accountlink.utils import Platform
 from config.text_choices import MS_TextChoices
 from identifier.models import Identifier
 from identifier.utils import verify_identifier

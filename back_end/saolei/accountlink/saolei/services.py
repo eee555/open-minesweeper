@@ -21,8 +21,9 @@ from videomanager.services import find_identical_video, set_import_upload_time
 from videomanager.utils import calculate_original_hash
 from .client import saolei_client
 from .utils import SUPPORTED_SOFTWARE, video_defaults
-from ..models import AccountLinkQueue, AccountSaolei, Platform, SaoleiApiVideo
+from ..models import AccountLinkQueue, AccountSaolei, SaoleiApiVideo
 from ..services import save_verified_account_link
+from ..utils import Platform
 
 logger = logging.getLogger('accountlink')
 

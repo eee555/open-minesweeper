@@ -18,8 +18,9 @@ from .api import MineracerAccountLinkSessionOut
 from .mineracer.client import poll_mineracer_account_link, request_mineracer_account_link
 from .mineracer.dtos import MINERACER_ERROR_ACCOUNT_NOT_FOUND, MINERACER_ERROR_INVALID_DEVICE_CODE, MINERACER_ERROR_LINK_SUPERSEDED, MINERACER_STATUS_CONFIRMED, MINERACER_STATUS_EXPIRED, MINERACER_STATUS_FAILED, MINERACER_STATUS_PENDING, MineracerAccountLinkPollResponse, MineracerAccountLinkSession, MineracerAccountLinkStartResponse
 from .mineracer.sessions import _get_mineracer_session, _save_mineracer_session, _save_user_pending_mineracer_session
-from .models import AccountBilibili, AccountLinkQueue, AccountMineracer, AccountMinesweeperGames, Platform
-from .utils import isPrivate, private_platforms, update_bilibili_account
+from .models import AccountBilibili, AccountLinkQueue, AccountMineracer, AccountMinesweeperGames
+from .services import update_bilibili_account
+from .utils import Platform, PRIVATE_PLATFORMS
 
 
 @override_settings(RATELIMIT_ENABLE=False)
@@ -283,12 +284,10 @@ class AccountLinkTestCase(TestCase):
         self.assertLess(account.opus_count, 1000)
 
     def test_private_platforms(self):
-        self.assertIn(Platform.QQ, private_platforms)
-        self.assertTrue(isPrivate(Platform.QQ))
-        self.assertIn(Platform.DISCORD, private_platforms)
-        self.assertTrue(isPrivate(Platform.DISCORD))
-        self.assertFalse(isPrivate(Platform.BILIBILI))
-        self.assertFalse(isPrivate(Platform.SAOLEI))
+        self.assertIn(Platform.QQ, PRIVATE_PLATFORMS)
+        self.assertIn(Platform.DISCORD, PRIVATE_PLATFORMS)
+        self.assertNotIn(Platform.BILIBILI, PRIVATE_PLATFORMS)
+        self.assertNotIn(Platform.SAOLEI, PRIVATE_PLATFORMS)
 
 
 class MineracerFakeResponse:

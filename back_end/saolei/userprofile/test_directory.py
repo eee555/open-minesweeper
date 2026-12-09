@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 from django.test import override_settings, TestCase
 from django.utils.dateparse import parse_datetime
 
-from accountlink.models import AccountLinkQueue, Platform
+from accountlink.models import AccountLinkQueue
+from accountlink.utils import Platform
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 

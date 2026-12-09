@@ -16,7 +16,8 @@ from django.db import IntegrityError, transaction
 from django.test import Client, override_settings, TestCase
 from django.utils import timezone
 
-from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, AccountSaolei, AccountWorldOfMinesweeper, Platform
+from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, AccountSaolei, AccountWorldOfMinesweeper
+from accountlink.utils import Platform
 from config.text_choices import MS_TextChoices
 from identifier.models import Identifier
 from msuser.models import UserMS

@@ -15,10 +15,11 @@ from ninja.errors import HttpError
 
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
-from .models import AccountLinkQueue, AccountSaolei, Platform
+from .models import AccountLinkQueue, AccountSaolei
 from .saolei.bind import fetch_remote_bind_request, SAOLEI_PUBLIC_BASE
 from .saolei.cache import load_bind_evidence
 from .saolei.services import confirm_saolei_account_link
+from .utils import Platform
 
 BIND_BASE = '/api/accountlink/saolei/bind'
 TOKEN = 'ab' * 24

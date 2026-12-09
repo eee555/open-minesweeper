@@ -7,7 +7,8 @@ from django.tasks import TaskResultStatus
 from django.utils import timezone as django_timezone
 from django_tasks_db.models import DBTaskResult
 
-from accountlink.models import AccountLinkQueue, Platform
+from accountlink.models import AccountLinkQueue
+from accountlink.utils import Platform
 from config.common import TASK_CLEANUP_CONFIGS
 from config.customranking import CUSTOM_PLUCK_LEVELS
 from config.text_choices import MS_TextChoices
