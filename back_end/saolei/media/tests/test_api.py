@@ -1,5 +1,3 @@
-"""作品页 API 回归：查询、归属核验、降级边界、管理员审核与 CSRF。"""
-
 from datetime import datetime, timedelta, timezone as datetime_timezone
 from unittest.mock import patch
 
@@ -8,12 +6,19 @@ from django.utils import timezone
 
 from accountlink.models import AccountGitHub, AccountLinkQueue
 from userprofile.models import UserProfile
+
 from .. import cache, services
 from ..clients import MediaFetchError, MediaMetadata
 from ..models import Media, UserMedia
 from ..utils import MediaFormat, MediaStatus
 
+
+"""作品页 API 回归：查询、归属核验、降级边界、管理员审核与 CSRF。"""
+
+
 REFERENCE = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+
+
 TARGET = datetime(2026, 2, 1, tzinfo=datetime_timezone.utc)
 
 

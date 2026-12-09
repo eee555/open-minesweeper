@@ -7,9 +7,10 @@ from django.utils import timezone
 
 from config.text_choices import Medal_TextChoices
 from userprofile.models import UserProfile
+
+from .fixtures import DefinitionFixture
 from ..models import MedalGrant
 from ..services import evaluate_player
-from .fixtures import DefinitionFixture
 from ..utils import NOVICE_REALNAME
 
 

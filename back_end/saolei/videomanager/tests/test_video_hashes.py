@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 
 from userprofile.models import UserProfile
+
 from ..models import ExpandVideoModel, VideoModel
 from ..utils import calculate_original_hash
 

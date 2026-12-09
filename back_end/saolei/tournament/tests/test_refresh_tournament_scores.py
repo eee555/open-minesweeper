@@ -9,6 +9,7 @@ from tournament.gsc.utils import gsc_encode_best
 from tournament.models import GSCParticipant, GSCTournament, Tournament, TournamentUser, WeeklyParticipant
 from tournament.weekly.utils import weekly_encode_best
 from videomanager.models import VideoModel
+
 from .base import timedelta, timezone, TournamentTestCaseBase
 
 

@@ -5,10 +5,10 @@ from unittest.mock import patch
 from django.db import close_old_connections, connection
 from django.test import override_settings, skipUnlessDBFeature, TransactionTestCase
 
+from .test_state_cache import MedalStateFixture
 from .. import cache
 from ..models import MedalGrant
 from ..services import _flush_player_states, refresh_player_medals, replace_pins
-from .test_state_cache import MedalStateFixture
 
 
 @override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'medal-cache-concurrency'}})

@@ -1,23 +1,25 @@
+import base64
 from dataclasses import replace
 from io import StringIO
 import json
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
+
 from django.core.management import call_command
 from django.db import connection, IntegrityError, transaction
-from django.test import Client, override_settings, TestCase
+from django.test import Client, override_settings, SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from redis.exceptions import ConnectionError as RedisConnectionError
+
 from config.global_settings import MAX_SAFE_INTEGER
 from userprofile.models import UserProfile
+
 from .archive import pack_replay, unpack_replay
 from .cache import MiniGameRankingCache
 from .models import MiniGameBestScore
 from .services import get_player_scores, get_ranking, get_ranking_summary, submit_score
 from .utils import GAME_RANKINGS, RANKINGS
-import base64
-from pathlib import Path
-from django.test import SimpleTestCase
 
 
 def reaction_recording(level):

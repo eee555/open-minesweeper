@@ -14,6 +14,7 @@ import requests
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
+
 from ..api import MineracerAccountLinkSessionOut
 from ..mineracer.client import poll_mineracer_account_link, request_mineracer_account_link
 from ..mineracer.dtos import MINERACER_ERROR_ACCOUNT_NOT_FOUND, MINERACER_ERROR_INVALID_DEVICE_CODE, MINERACER_ERROR_LINK_SUPERSEDED, MINERACER_STATUS_CONFIRMED, MINERACER_STATUS_EXPIRED, MINERACER_STATUS_FAILED, MINERACER_STATUS_PENDING, MineracerAccountLinkPollResponse, MineracerAccountLinkSession, MineracerAccountLinkStartResponse
@@ -390,6 +391,7 @@ MINERACER_TEST_CACHES = {
         'LOCATION': 'mineracer-session-cache',
     },
 }
+
 
 MINERACER_TEST_SETTINGS = {
     'MINERACER_START_URL': 'https://mineracer.example.test/api/partner/link/start',

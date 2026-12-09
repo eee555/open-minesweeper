@@ -22,6 +22,7 @@ from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
 from videomanager.models import ExpandVideoModel, VideoModel
 
+
 CLASSIC_TEST_SETTINGS = {
     'RATELIMIT_ENABLE': False,
     'CLASSIC_BIND_URL': 'https://classic.example.test/v1/ext/bind/request',
@@ -30,6 +31,7 @@ CLASSIC_TEST_SETTINGS = {
     'CLASSIC_TIMEOUT': 5,
     'CLASSIC_CALLBACK_TOLERANCE_SECONDS': 300,
 }
+
 
 CLASSIC_SECRETS = {'classic_bind_api_key': 'test-api-key', 'classic_callback_app_secret': 'test-app-secret'}
 

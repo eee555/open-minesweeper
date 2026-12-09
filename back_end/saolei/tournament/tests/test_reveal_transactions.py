@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -12,6 +12,7 @@ from config.text_choices import MS_TextChoices, Tournament_TextChoices
 from medal.tasks import enqueue_player_refresh, task_refresh_player_medals
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
+
 from ..models import Tournament
 from ..services import reveal_videos_for_tournament
 

@@ -14,11 +14,12 @@ from django_tasks_db.models import DBTaskResult
 from config.text_choices import MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
+
+from .test_app import MedalTestCase
 from ..cache import read_player_state, write_player_state
 from ..models import MedalGrant, MedalScan, PlayerProgress
 from ..services import _aggregate_level, _flush_player_states, player_summary, refresh_player_medals, set_player_override
 from ..tasks import enqueue_player_backfill, enqueue_player_refresh, player_refresh_pending, task_backfill_player_medals, task_refresh_player_medals
-from .test_app import MedalTestCase
 from ..utils import NOVICE_MODES, open_modes, REFRESH_COALESCE_DELAY
 
 

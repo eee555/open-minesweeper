@@ -7,6 +7,7 @@ from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
+
 from .cache import NFIOERankingCache
 from .services import rebuild_player_record
 from .utils import empty_record, encode_score, MAX_TIMEMS, RANK_STATS, record_scores

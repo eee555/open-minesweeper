@@ -20,6 +20,7 @@ from tournament.services import delete_participants_without_videos
 from tournament.tasks import task_disqualify_participant
 from utils.parser import MSVideoParser
 from videomanager.models import VideoModel
+
 from .base import TournamentTestCaseBase
 
 

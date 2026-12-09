@@ -1,24 +1,27 @@
+from collections import Counter
 from datetime import datetime, timezone
 from io import StringIO
 import json
+from math import ceil
 import os
-import psutil
-import tempfile
 from pathlib import Path
+import tempfile
 from types import SimpleNamespace
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+from django.conf import settings
 from django.core.management import call_command
 from django.tasks import TaskResultStatus
 from django.test import override_settings, SimpleTestCase, TestCase
 from django.urls import resolve, Resolver404
 from django_tasks_db.models import DBTaskResult, get_date_max
-from . import services, cache as monitor_cache, server_metrics
-from collections import Counter
-from math import ceil
-from django.conf import settings
+import psutil
 from redis.exceptions import ConnectionError as RedisConnectionError
+
 from minigame.utils import RANKINGS
 from speedranking.pb_derived.cache import PBDerivedCache
+
+from . import cache as monitor_cache, server_metrics, services
 
 
 @override_settings(RATELIMIT_ENABLE=False)

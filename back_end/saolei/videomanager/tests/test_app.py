@@ -7,9 +7,9 @@ import requests
 from common.services import new_video_by_file
 from msuser.models import UserMS
 from userprofile.models import UserProfile
+
 from ..models import ExpandVideoModel, VideoModel
 from ..view_utils import refresh_video
-# Create your tests here.
 
 
 class VideoManagerTestCase(TestCase):

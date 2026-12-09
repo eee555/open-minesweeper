@@ -1,8 +1,3 @@
-"""玩家认证有向图、独占维护会话与统一准入的后端回归测试。
-
-所有图写入均为请求内的同步事务；测试直接断言请求完成后的数据库状态。
-"""
-
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -12,22 +7,41 @@ from django.utils import timezone
 from django_tasks_db.models import DBTaskResult
 
 from msuser.models import UserMS
+
 from ..models import UserProfile, UserVerifyEdge
 from ..services import user_metadata
 from ..utils import has_identity_access
 from ..verification.cache import read_maintenance
 from ..verification.utils import MAINTENANCE_KEY
 
+
+"""玩家认证有向图、独占维护会话与统一准入的后端回归测试。
+
+所有图写入均为请求内的同步事务；测试直接断言请求完成后的数据库状态。
+"""
+
+
 TEST_CACHES = {
     'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'verification-default'},
     'saolei_website': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'verification-sessions'},
 }
 
+
 STATUS_URL = '/api/userprofile/verification/status'
+
+
 VERIFY_URL = '/api/userprofile/verification/verify'
+
+
 SET_VERIFIED_URL = '/api/userprofile/admin/verification/set-verified'
+
+
 GRAPH_URL = '/api/userprofile/admin/verification/graph'
+
+
 MAINTENANCE_URL = '/api/userprofile/admin/verification/maintenance'
+
+
 GRAPH_UPDATE_URL = '/api/userprofile/admin/verification/graph-update'
 
 

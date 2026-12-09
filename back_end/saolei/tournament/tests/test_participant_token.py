@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from tournament.api import TournamentParticipantOut
 from tournament.weekly.api import WeeklyRegisterOut
+
 from .base import GSCParticipant, timedelta, timezone, TournamentParticipant, TournamentTestCaseBase, WeeklyParticipant
 
 

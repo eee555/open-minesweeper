@@ -1,5 +1,3 @@
-"""GitHub 仓库元数据契约、网络错误与来源边界，所有请求离线。"""
-
 import json
 from unittest.mock import patch
 
@@ -8,6 +6,9 @@ import requests
 
 from ..clients import fetch_media_metadata_optional, MediaFetchError
 from ..utils import MediaFormat
+
+
+"""GitHub 仓库元数据契约、网络错误与来源边界，所有请求离线。"""
 
 
 class GitHubRepositoryTests(SimpleTestCase):

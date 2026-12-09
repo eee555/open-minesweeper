@@ -19,6 +19,7 @@ from msuser.models import UserMS
 from tournament.models import Tournament
 from tournament.services import reveal_videos_for_tournament
 from userprofile.models import UserProfile
+
 from ..cache import cache, serialize_video_update, video_updates_cache, VIDEO_UPDATES_MIN_KEEP, VIDEO_UPDATES_RETENTION_MS, VideoUpdatesCache
 from ..models import ExpandVideoModel, VideoModel
 

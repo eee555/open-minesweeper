@@ -1,19 +1,22 @@
 from datetime import timedelta
 from io import StringIO
+from unittest.mock import patch
 from urllib.parse import urlencode
+
 from django.core.management import call_command, CommandError
 from django.db import connection
+from django.db.models import QuerySet
 from django.test import override_settings, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+
 from config.text_choices import MS_TextChoices, Tournament_TextChoices
 from identifier.models import Identifier
 from tournament.models import Tournament, TournamentParticipant
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
+
 from .models import UserMS
-from unittest.mock import patch
-from django.db.models import QuerySet
 
 
 class UserMSAdminApiTests(TestCase):

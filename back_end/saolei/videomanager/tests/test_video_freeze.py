@@ -10,6 +10,7 @@ from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from utils.ranking_lock import RankingRefreshBusy
+
 from ..models import ExpandVideoModel, VideoModel
 from ..services import freeze_video_by_id
 

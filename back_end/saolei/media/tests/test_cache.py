@@ -1,5 +1,3 @@
-"""作品排行缓存回归：双基准折算、绝对分数写入与无锁重建。"""
-
 from datetime import datetime, timezone as datetime_timezone
 from unittest.mock import patch
 
@@ -7,11 +5,18 @@ from django.test import TestCase
 from django.utils import timezone
 
 from userprofile.models import UserProfile
+
 from .. import cache, services
 from ..models import Media
 from ..utils import decay, MediaFormat, MediaStatus
 
+
+"""作品排行缓存回归：双基准折算、绝对分数写入与无锁重建。"""
+
+
 REFERENCE = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+
+
 TARGET = datetime(2026, 2, 1, tzinfo=datetime_timezone.utc)
 
 

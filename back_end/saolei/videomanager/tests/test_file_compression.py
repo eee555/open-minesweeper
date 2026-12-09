@@ -15,6 +15,7 @@ import msrc
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from utils.parser import MSVideoParser
+
 from ..files import compress_original, CompressionConfigurationError, original_file
 from ..models import ExpandVideoModel, VideoModel
 from ..services import compress_video_file

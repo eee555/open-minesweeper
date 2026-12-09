@@ -11,11 +11,12 @@ from django.utils import timezone
 from config.text_choices import Medal_TextChoices, MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
-from .. import services
+
 from . import test_app as tests
+from .fixtures import DefinitionFixture
+from .. import services
 from ..models import MedalGrant, MedalOverride, MedalOverrideLog, PlayerProgress
 from ..services import evaluate_player, grant_manual, MedalError, player_summary, revoke_manual, set_player_override, write_stage
-from .fixtures import DefinitionFixture
 from ..utils import NOVICE_REALNAME
 
 

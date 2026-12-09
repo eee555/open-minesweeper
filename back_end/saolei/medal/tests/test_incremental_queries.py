@@ -8,11 +8,12 @@ from django.utils import timezone
 from tournament.models import Tournament, TournamentParticipant
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
+
+from .test_app import MedalTestCase
+from .test_state_cache import MedalStateFixture
 from ..cache import delete_player_states, read_player_state, write_player_state
 from ..models import MedalGrant, MedalScan, PlayerMedalSummary, PlayerProgress
 from ..services import _flush_player_states, player_states, refresh_player_medals, replace_pins, set_player_override
-from .test_state_cache import MedalStateFixture
-from .test_app import MedalTestCase
 from ..utils import NOVICE_MODES, SHAREHOLDER_CODE, STATE_CACHE_SECONDS
 
 

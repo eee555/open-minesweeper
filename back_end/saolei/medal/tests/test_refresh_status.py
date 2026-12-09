@@ -1,8 +1,8 @@
 from django.tasks import TaskResultStatus
 from django_tasks_db.models import DBTaskResult
 
-from ..tasks import enqueue_player_backfill, enqueue_player_refresh, player_refresh_pending
 from .test_app import MedalShellFixture
+from ..tasks import enqueue_player_backfill, enqueue_player_refresh, player_refresh_pending
 
 
 class MedalRefreshStatusTests(MedalShellFixture):

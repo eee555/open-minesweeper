@@ -6,6 +6,7 @@ from django.test import SimpleTestCase
 
 from tournament.cache import TOURNAMENT_USER_SCORE_CURRENT_TIME_KEY, TournamentCache
 from tournament.utils import tournament_score_decay_factor, tournament_score_reference_time
+
 from .base import award_tournament_rank_scores, cache, call_command, StringIO, timedelta, TOURNAMENT_USER_CACHE_KEYS, TournamentTestCaseBase, TournamentUser, WeeklyParticipant
 
 

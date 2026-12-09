@@ -1,4 +1,4 @@
-﻿from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from threading import Barrier, Event
 from unittest import skipUnless
@@ -20,6 +20,7 @@ from userprofile.models import UserProfile
 from userprofile.services import update_user_names
 from videomanager.events import videos_bulk_changed
 from videomanager.models import ExpandVideoModel, VideoModel
+
 from ..services import refresh_player_medals
 from ..tasks import _release_queue_lock, enqueue_player_backfill, enqueue_player_refresh, task_backfill_player_medals, task_refresh_player_medals
 

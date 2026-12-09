@@ -19,11 +19,13 @@ from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
 from utils.test_parser import abort_parser_process
 from videomanager.models import VideoModel
+
+from .test_saolei_api import bound_account, FIXTURE, remote_page, remote_video
 from ..models import AccountLinkQueue, AccountSaolei, SaoleiApiVideo
 from ..saolei.client import ThrottledTransport
 from ..saolei.services import save_video_details, sync_saolei_metadata_daily
 from ..saolei.tasks import enqueue_saolei_hourly_import, task_import_saolei_hourly
-from .test_saolei_api import bound_account, FIXTURE, remote_page, remote_video
+
 
 BASE = '/api/accountlink/saolei'
 

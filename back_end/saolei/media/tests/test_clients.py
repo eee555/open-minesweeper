@@ -1,19 +1,17 @@
-"""外站元数据适配回归：字段映射与错误分类，全部离线。"""
-
 from datetime import datetime, timedelta, timezone as datetime_timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from curl_cffi.requests.exceptions import ConnectionError as CurlConnectionError
-from curl_cffi.requests.exceptions import ConnectTimeout
-from curl_cffi.requests.exceptions import RequestException as CurlRequestException
-from curl_cffi.requests.exceptions import Timeout as CurlTimeout
+from curl_cffi.requests.exceptions import ConnectionError as CurlConnectionError, ConnectTimeout, RequestException as CurlRequestException, Timeout as CurlTimeout
 from django.test import SimpleTestCase
 from django.utils import timezone
 from saolei_api import TransportError
 
 from ..clients import fetch_media_metadata, fetch_media_metadata_optional, MediaFetchError
 from ..utils import MediaFormat
+
+
+"""外站元数据适配回归：字段映射与错误分类，全部离线。"""
 
 
 def _raise_timeout(coroutine):

@@ -1,13 +1,27 @@
+from contextvars import Context
 from io import StringIO
+from multiprocessing import get_context
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+from time import monotonic, sleep
+from unittest import expectedFailure
 from unittest.mock import patch
+
 from django.core.management import call_command
+from django.http import HttpResponse
 from django.tasks import TaskContext
-from django.test import override_settings, SimpleTestCase, TestCase, RequestFactory
+from django.test import override_settings, RequestFactory, SimpleTestCase, TestCase
 from django_tasks_db.models import DBTaskResult
+from filelock import ReadWriteLock, Timeout
+
 from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
+from utils.ranking_lock import ranking_access, TopRankingWriteMiddleware
 from videomanager.models import ExpandVideoModel, VideoModel
+
 from .cache import TopRankingCache
 from .services import rebuild_soft_ranks, write_records
 from .tasks import task_refresh_soft_ranks
@@ -17,17 +31,6 @@ from ..pb.cache import PBRankingCache
 from ..saolei.cache import SpeedRankingCache
 from ..saolei.utils import RANK_STATS, RANKING_NAMES
 from ..services import add_videos_to_speed_ranks, remove_videos_from_speed_ranks
-from contextvars import Context
-from multiprocessing import get_context
-from pathlib import Path
-import sys
-from tempfile import TemporaryDirectory
-from threading import Event, Thread
-from time import monotonic, sleep
-from unittest import expectedFailure
-from django.http import HttpResponse
-from filelock import ReadWriteLock, Timeout
-from utils.ranking_lock import ranking_access, TopRankingWriteMiddleware
 
 
 class TopSelectionTests(SimpleTestCase):

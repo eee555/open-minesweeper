@@ -1,5 +1,3 @@
-"""公开作品筛选与数值游标：同值边界、精度、删除和查询成本。"""
-
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -9,10 +7,15 @@ from django.test import override_settings, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from userprofile.models import UserProfile
+
 from .. import cache, services
 from ..cursors import CURSOR_SALT, decode_cursor, encode_cursor
 from ..models import Media
 from ..utils import MediaStatus
+
+
+"""公开作品筛选与数值游标：同值边界、精度、删除和查询成本。"""
+
 
 REFERENCE = datetime(2026, 1, 1, tzinfo=timezone.utc)
 

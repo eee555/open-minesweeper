@@ -1,4 +1,4 @@
-﻿from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, nullcontext
 from datetime import timedelta
 import json
@@ -19,19 +19,27 @@ from identifier.services import bind_identifier, unbind_identifier
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
+
+from .test_app import MedalTestCase
 from .. import services
 from ..models import MedalGrant, PlayerProgress
 from ..services import evaluate_player, refresh_player_medals
 from ..tasks import task_refresh_player_medals
-from .test_app import MedalTestCase
 from ..utils import NOVICE_LEVELS, NOVICE_REVIEW
 
+
 OFFICIAL, IDENTIFIER = MS_TextChoices.State.OFFICIAL, MS_TextChoices.State.IDENTIFIER
+
+
 RANK_DEPENDENCIES = [
     'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks',
     'remove_videos_from_speed_ranks', 'remove_videos_from_custom_pluck_ranks', 'remove_videos_from_eff_ranks',
 ]
+
+
 RANDOM_LEVELS = {'b': (20000, 2500, 10, 40), 'i': (120000, 18000, 50, 120), 'e': (300000, 55000, 100, 250)}
+
+
 RANDOM_MODES = [MS_TextChoices.Mode.STD] * 17 + [MS_TextChoices.Mode.JSW, MS_TextChoices.Mode.QWC, MS_TextChoices.Mode.RKC]
 
 

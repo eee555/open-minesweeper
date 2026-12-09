@@ -4,6 +4,7 @@ from django.test import override_settings, TestCase
 from requests.exceptions import Timeout
 
 from msuser.models import UserMS
+
 from ..models import EmailVerifyRecord, UserProfile
 from ..services import register_user
 

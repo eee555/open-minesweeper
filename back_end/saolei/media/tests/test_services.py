@@ -1,5 +1,3 @@
-"""作品服务层回归：投稿、投喂、状态转换、退款与低频管理命令。"""
-
 from datetime import datetime, timedelta, timezone as datetime_timezone
 from io import StringIO
 from unittest.mock import patch
@@ -13,15 +11,19 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from config.common import TASK_CLEANUP_CONFIGS
 from userprofile.models import UserProfile
+
 from .. import cache
 from ..models import Media, MediaLikes, UserMedia
-from ..services import (
-    create_media, get_balance, get_daily_likes_used, get_me_state, hard_delete_media, like_media, MediaServiceError,
-    reject_media, reopen_media, set_media_banned, sync_user_scores, verify_media,
-)
+from ..services import create_media, get_balance, get_daily_likes_used, get_me_state, hard_delete_media, like_media, MediaServiceError, reject_media, reopen_media, set_media_banned, sync_user_scores, verify_media
 from ..utils import decay, MediaFormat, MediaStatus
 
+
+"""作品服务层回归：投稿、投喂、状态转换、退款与低频管理命令。"""
+
+
 REFERENCE = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+
+
 TARGET = datetime(2026, 2, 1, tzinfo=datetime_timezone.utc)
 
 

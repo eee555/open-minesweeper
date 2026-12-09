@@ -14,11 +14,12 @@ from accountlink.utils import Platform
 from config.text_choices import Medal_TextChoices, MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, STNB_COEFFICIENTS, VideoModel
+
+from .fixtures import DefinitionFixture
 from ..models import MedalContribution, MedalGrant, MedalPins, MedalScan, PlayerProgress
 from ..services import active_definitions, evaluate_min_video_id, evaluate_player, player_summary, refresh_player_medals, replace_pins, write_stage
 from ..signals import enqueue_medal_refresh_on_video
 from ..tasks import task_backfill_player_medals, task_refresh_player_medals
-from .fixtures import DefinitionFixture
 from ..utils import BVS_SCALE, MAX_PINS, NOVICE_LEVELS, NOVICE_LEVELS_NF, NOVICE_MODES, NOVICE_REALNAME, NOVICE_REVIEW, NOVICE_SAOLEI, open_modes, reached_asc_stage, REFRESH_COALESCE_DELAY, SHAREHOLDER_CODE, STANDARD_LEVELS, THRP_SCALE, to_units
 
 

@@ -1,6 +1,7 @@
 from tournament.models import TournamentParticipant, TournamentUser, WeeklyParticipant
 from tournament.services import award_tournament_rank_scores
 from tournament.tasks import task_disqualify_participant
+
 from .base import MS_TextChoices, timedelta, timezone, Tournament_TextChoices, TournamentTestCaseBase, VideoModel
 
 

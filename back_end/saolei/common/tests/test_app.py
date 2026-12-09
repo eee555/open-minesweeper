@@ -33,11 +33,16 @@ from tournament.models import GSCParticipant, GSCTournament
 from userprofile.models import UserProfile
 from utils.parser import MSVideoParser
 from videomanager.models import ExpandVideoModel, VideoModel
+
 from .. import api as common_api
 
 
 FIXTURE_DIR = Path(__file__).resolve().parent / 'test_fixtures' / 'video_upload_ranking'
+
+
 EXPERT_PERSONAL_PLUCK = 0.16342814596696364
+
+
 CUSTOM_PLUCK_FIXTURE_PLUCK = 6.493148642054213
 
 

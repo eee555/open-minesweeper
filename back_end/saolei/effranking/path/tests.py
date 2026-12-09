@@ -9,6 +9,7 @@ from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
+
 from .cache import PathRankingCache
 from .services import best_candidate, prepare_remove_videos, rebuild_player_record
 from .utils import candidate_for_video, METRICS, RECORD_FIELDS

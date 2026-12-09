@@ -3,20 +3,23 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
-from django.test import SimpleTestCase, override_settings, TestCase
-from .download_public_data import download, PublicClient
-from .public_snapshot import video_from_snapshot, import_snapshot_rows, initialize_local_data, validate_import
-from .utils import snapshot_pages, validate_snapshot, file_entry, read_json, write_json
+
 from django.core.management.base import CommandError
 from django.db import connection, IntegrityError
+from django.test import override_settings, SimpleTestCase, TestCase
+from ninja.testing import TestClient
 import requests
+
 from config.text_choices import MS_TextChoices
 from identifier.models import Identifier
 from msuser.models import UserMS
-from videomanager.models import VideoModel
-from ninja.testing import TestClient
 from userprofile.models import UserProfile
+from videomanager.models import VideoModel
+
 from .api import api
+from .download_public_data import download, PublicClient
+from .public_snapshot import import_snapshot_rows, initialize_local_data, validate_import, video_from_snapshot
+from .utils import file_entry, read_json, snapshot_pages, validate_snapshot, write_json
 
 
 class PublicSnapshotNFTests(SimpleTestCase):
