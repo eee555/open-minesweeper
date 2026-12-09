@@ -13,7 +13,8 @@ import httpx
 from msgames_api import AccessDeniedError, Client as MSGamesClient, ParseError, RecordMetric, RequestError
 from msgames_api.parsers import parse_profile, parse_records
 
-from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, Platform, VideoMSGames
+from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, VideoMSGames
+from accountlink.utils import Platform
 from accountlink.msgames.client import download_replay, fetch_profile, fetch_replays
 from accountlink.msgames.tasks import task_sync_msgames
 from accountlink.msgames.utils import normalize_profile, normalize_replays, supports_replay, upload_date_upper_bound

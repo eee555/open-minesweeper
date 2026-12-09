@@ -19,7 +19,7 @@ from .bind import router as bind_router
 from .client import saolei_client
 from .services import check_binding, import_saolei_video, pending_saolei_videos, sync_saolei_page, update_saolei_account_info
 from ..models import AccountSaolei, SaoleiApiVideo
-from ..utils import is_memorial_admin
+from ..services import is_memorial_admin
 
 router = Router()
 router.add_router('/bind', bind_router)

@@ -2,7 +2,8 @@ from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
 
-from accountlink.models import AccountLinkQueue, Platform
+from accountlink.models import AccountLinkQueue
+from accountlink.utils import Platform
 from config.text_choices import MS_TextChoices
 from tournament.models import TournamentParticipant
 from userprofile.models import UserProfile
