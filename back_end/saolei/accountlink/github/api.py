@@ -19,8 +19,8 @@ from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
 from .cache import cancel_flow, consume_flow, create_flow, invalidate_flow, require_active_flow
 from .client import authorization_url, authorized_user_id, oauth_client
-from ..models import AccountGitHub
 from .services import unlink_github_account
+from ..models import AccountGitHub
 from ..services import save_verified_account_link
 from ..utils import Platform
 
