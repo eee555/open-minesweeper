@@ -89,9 +89,8 @@ import '@/styles/vendors/element-plus-table.css';
 import { ElTable, ElTableColumn } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 
-import DisqualifyParticipant from '../common/DisqualifyParticipant.vue';
-
 import PlayerName from '@/components/PlayerName.vue';
+import DisqualifyParticipant from '@/components/tournament/DisqualifyParticipant.vue';
 import { ms_to_s } from '@/utils';
 import type { GSCParticipant } from '@/utils/gsc';
 

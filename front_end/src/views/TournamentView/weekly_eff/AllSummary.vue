@@ -58,10 +58,9 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import DisqualifyParticipant from '../common/DisqualifyParticipant.vue';
-
 import BaseTable from '@/components/common/BaseTable.vue';
 import PlayerName from '@/components/PlayerName.vue';
+import DisqualifyParticipant from '@/components/tournament/DisqualifyParticipant.vue';
 import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
 import type { WeeklyEffParticipant } from '@/utils/weeklyEff';
 

@@ -144,19 +144,17 @@ import { ElDialog, ElOption, ElSelect } from 'element-plus';
 import { computed, onMounted, onScopeDispose, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import MediaFeedButton from './MediaFeedButton.vue';
-import MediaSourceLink from './MediaSourceLink.vue';
-
 import BaseButton from '@/components/common/BaseButton.vue';
 import BaseTable from '@/components/common/BaseTable.vue';
 import BaseTextButton from '@/components/common/BaseTextButton.vue';
+import MediaFeedButton from '@/components/media/MediaFeedButton.vue';
+import MediaSourceLink from '@/components/media/MediaSourceLink.vue';
 import PlayerName from '@/components/PlayerName.vue';
 import type { MediaFormatValue, MediaItem, MediaLikeResult, MediaMe, MediaWorksQuery, MediaWorksSort } from '@/services/mediaService';
 import { fetchMediaMe, fetchMediaWorks } from '@/services/mediaService';
 import { store } from '@/store';
-import { AccountLinkPlatform } from '@/utils/accountlinks';
+import { AccountLinkPlatform, platforms } from '@/utils/accountlinks';
 import { mediaEmbedUrl, mediaExternalUrl, mediaLanguages } from '@/utils/media';
-import { platforms } from '@/views/UserView/AccountLinks/platforms';
 
 import '@/components/media/media.css';
 

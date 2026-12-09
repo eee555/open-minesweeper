@@ -6,9 +6,10 @@
 import type { PropType } from 'vue';
 import { computed } from 'vue';
 
+import AllSummary from './AllSummary.vue';
+
 import { calculateMiniGSCScores, MiniGSCParticipant } from '@/utils/minigsc';
 import type { VideoAbstract } from '@/utils/videoabstract';
-import AllSummary from '@/views/TournamentView/minigsc/AllSummary.vue';
 
 const props = defineProps({
     videos: { type: Array as PropType<VideoAbstract[]>, default: () => [] },
