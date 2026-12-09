@@ -3,13 +3,11 @@ from io import StringIO
 import json
 from unittest.mock import patch
 from uuid import uuid4
-
 from django.core.management import call_command
 from django.db import connection, IntegrityError, transaction
 from django.test import Client, override_settings, TestCase
 from django.test.utils import CaptureQueriesContext
 from redis.exceptions import ConnectionError as RedisConnectionError
-
 from config.global_settings import MAX_SAFE_INTEGER
 from userprofile.models import UserProfile
 from .archive import pack_replay, unpack_replay
@@ -17,6 +15,9 @@ from .cache import MiniGameRankingCache
 from .models import MiniGameBestScore
 from .services import get_player_scores, get_ranking, get_ranking_summary, submit_score
 from .utils import GAME_RANKINGS, RANKINGS
+import base64
+from pathlib import Path
+from django.test import SimpleTestCase
 
 
 def reaction_recording(level):
@@ -462,3 +463,12 @@ class MiniGameRankingTests(TestCase):
         with patch('django_ratelimit.core.time.time', return_value=1800000000):
             statuses = [self.client.get('/api/minigame/rankings', REMOTE_ADDR=address).status_code for _ in range(6)]
         self.assertEqual(statuses, [200] * 5 + [429])
+
+
+class MiniGameReplayArchiveTests(SimpleTestCase):
+    def test_shared_browser_and_python_7z_archives(self):
+        fixtures = json.loads((Path(__file__).parent / 'fixtures' / 'replay-archives.json').read_text(encoding='utf-8'))
+        for writer in ('browser', 'python'):
+            with self.subTest(writer=writer):
+                self.assertEqual(unpack_replay(base64.b64decode(fixtures[writer])), fixtures['replay'])
+        self.assertEqual(unpack_replay(pack_replay(fixtures['replay'])), fixtures['replay'])
