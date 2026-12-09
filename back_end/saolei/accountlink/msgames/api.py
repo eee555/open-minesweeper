@@ -14,9 +14,9 @@ from ninja.errors import HttpError
 from ninja.orm import create_schema
 
 from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, VideoMSGames
-from accountlink.utils import Platform
 from accountlink.msgames.tasks import task_sync_msgames
 from accountlink.services import is_memorial_admin, msgames_video_import_one
+from accountlink.utils import Platform
 from userprofile.decorators import admin_csrf_required, login_required_error
 from utils.exceptions import ExceptionToResponse
 

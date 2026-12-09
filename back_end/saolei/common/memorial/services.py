@@ -3,8 +3,8 @@ import logging
 from django.db import transaction
 
 from accountlink.models import AccountLinkQueue, PLATFORM_CONFIG
-from accountlink.utils import Platform
 from accountlink.services import delete_account
+from accountlink.utils import Platform
 from common.services import bind_import_identifier, import_video_by_file
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse

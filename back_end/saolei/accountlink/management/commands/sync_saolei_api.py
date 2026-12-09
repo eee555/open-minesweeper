@@ -6,10 +6,10 @@ from django.db.models import Q
 from saolei_api import AuthenticationError, RateLimitError, SaoleiError
 
 from accountlink.models import AccountLinkQueue, AccountSaolei
-from accountlink.utils import Platform
 from accountlink.saolei.client import saolei_client
 from accountlink.saolei.services import check_binding, import_pending_saolei_videos, pending_saolei_videos, sync_saolei_metadata
 from accountlink.saolei.utils import SUPPORTED_SOFTWARE
+from accountlink.utils import Platform
 from utils.exceptions import ExceptionToResponse
 from videomanager.models import VideoModel
 

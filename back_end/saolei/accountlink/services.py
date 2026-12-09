@@ -19,9 +19,9 @@ from videomanager.services import find_identical_video, set_import_upload_time
 from videomanager.utils import calculate_original_hash
 from .github.services import unlink_github_account
 from .models import AccountBilibili, AccountLinkQueue, AccountMinesweeperGames, AccountWorldOfMinesweeper, PLATFORM_CONFIG, VideoMSGames
-from .utils import Platform
 from .msgames.client import download_replay as download_msgames_replay, fetch_profile as fetch_msgames_profile, fetch_replays as fetch_msgames_replays
 from .msgames.utils import upload_date_upper_bound
+from .utils import Platform
 from .wom.client import fetch_wom_profile
 
 logger = logging.getLogger('accountlink')

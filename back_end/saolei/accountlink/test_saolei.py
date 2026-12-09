@@ -9,8 +9,8 @@ from msuser.models import UserMS
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
 from .models import AccountLinkQueue, AccountSaolei
-from .utils import Platform
 from .tasks import task_saolei_profile, task_saolei_video_import, task_saolei_video_import_bulk
+from .utils import Platform
 
 
 class SaoleiCrawlingDisabledTests(SimpleTestCase):

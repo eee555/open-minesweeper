@@ -14,8 +14,8 @@ from utils.exceptions import ExceptionToResponse
 from .cache import active_key, create_flow, require_active_flow
 from .client import authorized_user_id
 from ..models import AccountGitHub, AccountLinkQueue
-from ..utils import Platform
 from ..services import save_verified_account_link
+from ..utils import Platform
 
 BASE = '/api/accountlink/github'
 TEST_CACHES = {

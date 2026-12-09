@@ -14,11 +14,11 @@ from msgames_api import AccessDeniedError, Client as MSGamesClient, ParseError, 
 from msgames_api.parsers import parse_profile, parse_records
 
 from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, VideoMSGames
-from accountlink.utils import Platform
 from accountlink.msgames.client import download_replay, fetch_profile, fetch_replays
 from accountlink.msgames.tasks import task_sync_msgames
 from accountlink.msgames.utils import normalize_profile, normalize_replays, supports_replay, upload_date_upper_bound
 from accountlink.services import msgames_video_import_one, update_msgames_account, update_msgames_video_list
+from accountlink.utils import Platform
 from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
