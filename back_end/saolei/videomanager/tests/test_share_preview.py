@@ -80,7 +80,7 @@ class PreviewFilesTests(SimpleTestCase):
         five_row, five_column = next((row, column) for row, values in enumerate(cells) for column, value in enumerate(values) if value == 5)
         size = SHARE_PREVIEW_CELL_SIZE
         coordinates = ((0, 2), (0, 0), (1, 0), (2, 0), (3, 0), (0, 1), (1, 1), (2, 1), (3, 1), (2, 3), (1, 2))
-        with Image.open(BytesIO(render_preview(board))) as encoded, Image.open(Path(__file__).with_name('share_preview_assets') / 'WinmineXP.png') as atlas:
+        with Image.open(BytesIO(render_preview(board))) as encoded, Image.open(Path(__file__).parents[1] / 'share_preview_assets' / 'WinmineXP.png') as atlas:
             image = encoded.convert('RGB')
             source = atlas.convert('RGB')
             self.assertLessEqual(len(source.getcolors()), 16)

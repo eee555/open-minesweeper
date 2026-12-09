@@ -114,7 +114,7 @@ class MemorialUploadTests(MemorialFixtures, TestCase):
         self.when = timezone.now() - timedelta(days=3650)
 
     def replay(self, name='standard_gsc.evf'):
-        path = Path(__file__).parent / 'test_fixtures/video_upload_ranking' / name
+        path = Path(__file__).parents[1] / 'test_fixtures/video_upload_ranking' / name
         return SimpleUploadedFile(name, path.read_bytes())
 
     def upload(self, when=None, name='standard_gsc.evf', identifiers=()):

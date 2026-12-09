@@ -32,7 +32,7 @@ from ..saolei.services import import_saolei_video, save_catalogue_page, sync_sao
 from ..utils import Platform
 
 
-FIXTURE = Path(__file__).resolve().parents[1] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf'
+FIXTURE = Path(__file__).resolve().parents[2] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf'
 
 
 def remote_video(remote_id=1, **changes):

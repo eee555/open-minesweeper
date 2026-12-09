@@ -38,7 +38,7 @@ class ReplayCompressionTests(TestCase):
         )
 
     def test_new_replay_writes_only_a_verified_archive(self):
-        data = (Path(__file__).parents[1] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf').read_bytes()
+        data = (Path(__file__).parents[2] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf').read_bytes()
         source = ContentFile(data, name='original.evf')
         parser = MSVideoParser(source)
         original_hash = hashlib.sha256(data).hexdigest()[:24]
@@ -66,7 +66,7 @@ class ReplayCompressionTests(TestCase):
         read.assert_not_called()
 
     def test_new_replay_roundtrip_failure_stores_original_and_allows_manual_retry(self):
-        data = (Path(__file__).parents[1] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf').read_bytes()
+        data = (Path(__file__).parents[2] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf').read_bytes()
         source = ContentFile(data, name='original.evf')
         parser = MSVideoParser(source)
         original_hash = hashlib.sha256(data).hexdigest()[:24]
@@ -98,7 +98,7 @@ class ReplayCompressionTests(TestCase):
             self.assertEqual(restored.read(), data)
 
     def test_new_replay_format_mismatch_stores_original(self):
-        data = (Path(__file__).parents[1] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf').read_bytes()
+        data = (Path(__file__).parents[2] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf').read_bytes()
         parser = MSVideoParser(ContentFile(data, name='original.evf'))
         wrong_format = msrc.compress(data, algorithm_version=1)
         with patch('videomanager.files.msrc.compress', return_value=wrong_format), self.assertLogs('videomanager', level='WARNING'):
@@ -256,7 +256,7 @@ class ReplayCompressionTests(TestCase):
         self.assertEqual(video.compression_format, 0)
 
     def test_compressed_replay_remains_usable_for_refresh_and_hash_backfill(self):
-        fixture = Path(__file__).parents[1] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf'
+        fixture = Path(__file__).parents[2] / 'common/test_fixtures/video_upload_ranking/beginner_personal.evf'
         data = fixture.read_bytes()
         video = self.video(data)
         self.assertIsNone(video.cpath)
