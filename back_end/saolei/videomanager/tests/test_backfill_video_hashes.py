@@ -10,7 +10,6 @@ from django.test import override_settings, TestCase
 
 from msuser.models import UserMS
 from userprofile.models import UserProfile
-
 from ..models import ExpandVideoModel, VideoModel
 
 

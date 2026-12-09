@@ -5,7 +5,6 @@ from django.test import TestCase
 from django.utils import timezone
 
 from userprofile.models import UserProfile
-
 from .. import cache, services
 from ..models import Media
 from ..utils import decay, MediaFormat, MediaStatus

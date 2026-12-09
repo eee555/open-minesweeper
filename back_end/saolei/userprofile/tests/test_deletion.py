@@ -6,7 +6,6 @@ from config.text_choices import MS_TextChoices
 from identifier.models import Identifier
 from msuser.models import UserMS
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from ..models import UserProfile
 
 

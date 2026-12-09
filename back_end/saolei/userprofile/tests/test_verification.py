@@ -7,7 +7,6 @@ from django.utils import timezone
 from django_tasks_db.models import DBTaskResult
 
 from msuser.models import UserMS
-
 from ..models import UserProfile, UserVerifyEdge
 from ..services import user_metadata
 from ..utils import has_identity_access

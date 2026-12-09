@@ -12,7 +12,6 @@ from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
 from videomanager.services import set_import_upload_time
-
 from . import test_app as tests
 from ..cache import delete_player_states
 from ..models import PlayerProgress

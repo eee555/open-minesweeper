@@ -13,7 +13,6 @@ from speedranking.services import _news_targets, _publish_lsf_news, _publish_pb_
 from speedranking.top.cache import TopRankingCache
 from speedranking.top.services import complete_update
 from speedranking.top.utils import SOFT_FIELDS
-
 from .cache import ALL_KEY, cache, EVENTS_KEY, flush, index_key, publish, read_events, TTL_SECONDS
 from .services import emit
 

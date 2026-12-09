@@ -12,7 +12,6 @@ from django_redis import get_redis_connection
 
 from msuser.models import UserMS
 from userprofile.models import UserProfile
-
 from ..models import ExpandVideoModel, VideoModel
 from ..schema import PARSED_VIDEO_FIELDS, VIDEO_METADATA_FIELDS
 

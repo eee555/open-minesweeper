@@ -20,7 +20,6 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from minigame.utils import RANKINGS
 from speedranking.pb_derived.cache import PBDerivedCache
-
 from . import cache as monitor_cache, server_metrics, services
 
 

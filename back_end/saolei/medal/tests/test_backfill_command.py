@@ -7,7 +7,6 @@ from django.utils import timezone
 from django_tasks_db.models import DBTaskResult
 
 from userprofile.models import UserProfile
-
 from . import test_app as tests
 from ..models import MedalGrant, MedalScan, PlayerMedalSummary, PlayerProgress
 from ..services import evaluate_player, replace_pins, set_player_override

@@ -13,7 +13,6 @@ from msuser.models import UserMS
 from tournament.models import TournamentUser, WeeklyParticipant, WeeklyTournament
 from userprofile.models import UserProfile
 from utils.ranking_lock import RankingRefreshBusy
-
 from ..models import ExpandVideoModel, VideoModel
 
 

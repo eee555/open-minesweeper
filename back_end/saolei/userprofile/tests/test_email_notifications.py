@@ -11,7 +11,6 @@ from django.test import override_settings, TestCase, TransactionTestCase
 from django.utils import timezone
 
 from msuser.models import UserMS
-
 from ..mail import reserve_email_quota, send_budgeted_email
 from ..models import EmailSentQuota, UserProfile
 from ..services import send_email, user_metadata

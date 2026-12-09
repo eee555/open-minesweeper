@@ -11,7 +11,6 @@ from django.utils import timezone
 from config.text_choices import Medal_TextChoices, MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
-
 from . import test_app as tests
 from .fixtures import DefinitionFixture
 from .. import services

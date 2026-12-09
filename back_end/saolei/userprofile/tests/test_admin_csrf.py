@@ -7,7 +7,6 @@ from django.test import Client, override_settings, RequestFactory, TestCase
 
 from config.tournaments import GSC_Defaults
 from tournament.gsc.decorators import GSC_admin_required
-
 from ..decorators import admin_csrf_required, banned_blocked, login_required_error
 from ..models import UserProfile
 

@@ -15,7 +15,6 @@ from ninja.errors import HttpError
 
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
-
 from ..models import AccountLinkQueue, AccountSaolei
 from ..saolei.bind import fetch_remote_bind_request, SAOLEI_PUBLIC_BASE
 from ..saolei.cache import load_bind_evidence

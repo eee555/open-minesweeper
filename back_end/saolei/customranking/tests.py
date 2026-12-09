@@ -13,7 +13,6 @@ from config.customranking import CUSTOM_PLUCK_LEVELS
 from config.text_choices import MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, MAX_TIMEMS, VideoModel
-
 from .cache import get_player_pluck_records, PLuckRankingCache, read_records, video_to_score
 from .services import add_videos_to_custom_pluck_ranks, refresh_custom_pluck_rank_range, remove_videos_from_custom_pluck_ranks
 

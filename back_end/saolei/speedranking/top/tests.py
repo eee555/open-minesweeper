@@ -21,7 +21,6 @@ from msuser.models import UserMS
 from userprofile.models import UserProfile
 from utils.ranking_lock import ranking_access, TopRankingWriteMiddleware
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .cache import TopRankingCache
 from .services import rebuild_soft_ranks, write_records
 from .tasks import task_refresh_soft_ranks

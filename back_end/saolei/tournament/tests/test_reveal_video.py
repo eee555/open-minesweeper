@@ -4,7 +4,6 @@ from django.test import override_settings
 
 from customranking.cache import get_player_pluck_records
 from videomanager.cache import cache, video_updates_cache
-
 from .base import GSCParticipant, MS_TextChoices, refresh_gsc_scores, Tournament_TextChoices, TournamentTestCaseBase, VideoModel
 
 

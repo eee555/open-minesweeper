@@ -22,7 +22,6 @@ from msuser.models import UserMS
 from userprofile.models import EmailSentQuota, UserProfile
 from userprofile.utils import EmailNotificationType
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from ..email_notifications.mail import NotificationEmail
 from ..email_notifications.services import DISPLAY_LIMIT, notification_objects
 from ..email_notifications.tasks import enqueue_notification, task_send_staff_notification

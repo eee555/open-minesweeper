@@ -12,7 +12,6 @@ import requests
 
 from msuser.models import UserMS
 from utils.exceptions import ExceptionToResponse
-
 from . import client
 from ..models import EmailVerifyRecord, QQConnectIdentity, UserProfile
 

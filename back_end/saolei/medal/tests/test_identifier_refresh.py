@@ -19,7 +19,6 @@ from identifier.services import bind_identifier, unbind_identifier
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .test_app import MedalTestCase
 from .. import services
 from ..models import MedalGrant, PlayerProgress

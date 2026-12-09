@@ -6,7 +6,6 @@ from django.utils import timezone
 
 from accountlink.models import AccountGitHub, AccountLinkQueue
 from userprofile.models import UserProfile
-
 from .. import cache, services
 from ..clients import MediaFetchError, MediaMetadata
 from ..models import Media, UserMedia

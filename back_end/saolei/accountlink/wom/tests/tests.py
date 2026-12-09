@@ -13,7 +13,6 @@ from accountlink.models import AccountWorldOfMinesweeper
 from accountlink.services import update_wom_account
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
-
 from ..client import _RequestError, fetch_wom_profile
 from ..utils import normalize_wom_profile
 

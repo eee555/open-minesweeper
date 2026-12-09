@@ -33,7 +33,6 @@ from tournament.models import GSCParticipant, GSCTournament
 from userprofile.models import UserProfile
 from utils.parser import MSVideoParser
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .. import api as common_api
 
 

@@ -27,7 +27,6 @@ from utils.parser import MSVideoParser
 from videomanager.cache import cache as update_cache, video_updates_cache
 from videomanager.files import original_file
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from ..models import AccountLinkQueue, AccountSaolei, SaoleiApiVideo
 from ..saolei.services import import_saolei_video, save_catalogue_page, sync_saolei_catalogue, update_saolei_account_info
 from ..utils import Platform

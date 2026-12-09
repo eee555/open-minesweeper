@@ -21,7 +21,6 @@ from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from utils.parser import pack_board_bitmap
-
 from ..cache import reserve_share_preview_cleanup, SHARE_PREVIEW_COUNT_KEY, SHARE_PREVIEW_PENDING_KEY
 from ..config import SHARE_PREVIEW_CELL_SIZE, SHARE_PREVIEW_MAX_COLUMNS, SHARE_PREVIEW_MAX_ROWS, SHARE_PREVIEW_VERSION
 from ..models import ExpandVideoModel, VideoModel

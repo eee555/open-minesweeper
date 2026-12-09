@@ -10,7 +10,6 @@ from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, MAX_TIMEMS, VideoModel
-
 from .cache import PBRankingCache
 from .utils import encode_score, member, record_field, record_from_score, SCORE_TIME_FACTOR, upload_time_from_score
 from ..cache import cache

@@ -14,7 +14,6 @@ from tournament.utils import TOURNAMENT_FINISH_DELAY
 from tournament.weekly_eff.services import calculate_weekly_eff_best, refresh_weekly_eff_best_scores, refresh_weekly_eff_scores
 from tournament.weekly_eff.signals import update_best_score_on_weekly_eff_participant_save
 from tournament.weekly_eff.tasks import task_weekly_eff_finish
-
 from .base import timedelta, TournamentTestCaseBase
 
 

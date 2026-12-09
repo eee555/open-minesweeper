@@ -11,7 +11,6 @@ from customranking.cache import PLuckRankingCache
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .models import Identifier
 from .services import bind_identifier, set_safe, unbind_identifier
 

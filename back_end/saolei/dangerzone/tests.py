@@ -15,7 +15,6 @@ from identifier.models import Identifier
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
-
 from .api import api
 from .download_public_data import download, PublicClient
 from .public_snapshot import import_snapshot_rows, initialize_local_data, validate_import, video_from_snapshot

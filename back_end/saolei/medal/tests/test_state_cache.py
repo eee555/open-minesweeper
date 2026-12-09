@@ -14,7 +14,6 @@ from django_tasks_db.models import DBTaskResult
 from config.text_choices import MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .test_app import MedalTestCase
 from ..cache import read_player_state, write_player_state
 from ..models import MedalGrant, MedalScan, PlayerProgress

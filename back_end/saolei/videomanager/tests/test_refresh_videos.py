@@ -6,7 +6,6 @@ from django.db import OperationalError
 from django.test import SimpleTestCase
 
 from utils.exceptions import ExceptionToResponse
-
 from ..models import VideoModel
 from ..utils import VideoParseError
 from ..view_utils import refresh_video

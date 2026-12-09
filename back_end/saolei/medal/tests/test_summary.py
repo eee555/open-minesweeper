@@ -6,7 +6,6 @@ from django.utils import timezone
 
 from tournament.models import Tournament, TournamentParticipant
 from videomanager.models import VideoModel
-
 from . import test_app as tests
 from ..models import MedalGrant, MedalPins, MedalScan, PlayerMedalSummary, PlayerProgress
 from ..services import active_definitions, evaluate_player, MedalError, player_summary, replace_pins, set_player_override, write_stage

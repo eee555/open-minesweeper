@@ -8,7 +8,6 @@ from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .cache import PBDerivedCache
 from .services import compute_for_records, prepare_changes, remove_player
 from .utils import compute, FIELDS, PROBABILITIES, RANKINGS, SEGMENT_MEAN_PARTS, SEGMENT_WEIGHTS, SEGMENTS, ZERO_TT

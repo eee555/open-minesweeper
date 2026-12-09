@@ -3,7 +3,6 @@ from unittest.mock import patch
 from django.test import Client, override_settings, TestCase
 
 from userprofile.models import UserProfile
-
 from ..models import AccountDiscord, AccountLinkQueue, AccountQQ
 from ..utils import Platform
 

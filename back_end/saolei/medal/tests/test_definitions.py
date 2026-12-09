@@ -3,7 +3,6 @@ from dataclasses import FrozenInstanceError
 from django.test import SimpleTestCase
 
 from config.text_choices import Medal_TextChoices
-
 from ..definitions import all_definitions, DEFINITIONS, get_definition
 from ..services import active_definitions
 from ..utils import basic_definitions, NOVICE_MODES

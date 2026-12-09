@@ -15,7 +15,6 @@ from identifier.models import Identifier
 from tournament.models import Tournament, TournamentParticipant
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .models import UserMS
 
 

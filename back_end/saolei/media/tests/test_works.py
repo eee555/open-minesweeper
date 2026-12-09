@@ -7,7 +7,6 @@ from django.test import override_settings, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from userprofile.models import UserProfile
-
 from .. import cache, services
 from ..cursors import CURSOR_SALT, decode_cursor, encode_cursor
 from ..models import Media

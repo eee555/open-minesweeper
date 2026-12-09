@@ -13,7 +13,6 @@ from msuser.models import UserMS
 from userprofile.models import UserProfile
 from userprofile.services import has_sub200_expert_video
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .cache import SpeedRankingCache
 from .services import best_candidate
 from .utils import encode_zset_score, is_better, MAX_RECORD_UNITS, RANK_STATS, RANKING_NAMES, SCORE_TIME_FACTOR, TIME_STATS, TOTAL_PARTS

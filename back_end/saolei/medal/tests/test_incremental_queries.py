@@ -8,7 +8,6 @@ from django.utils import timezone
 from tournament.models import Tournament, TournamentParticipant
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
-
 from .test_app import MedalTestCase
 from .test_state_cache import MedalStateFixture
 from ..cache import delete_player_states, read_player_state, write_player_state

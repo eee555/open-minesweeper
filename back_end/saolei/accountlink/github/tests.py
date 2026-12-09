@@ -11,7 +11,6 @@ import requests
 
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
-
 from .cache import active_key, create_flow, require_active_flow
 from .client import authorized_user_id
 from ..models import AccountGitHub, AccountLinkQueue

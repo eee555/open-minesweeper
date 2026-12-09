@@ -11,7 +11,6 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from config.common import TASK_CLEANUP_CONFIGS
 from userprofile.models import UserProfile
-
 from .. import cache
 from ..models import Media, MediaLikes, UserMedia
 from ..services import create_media, get_balance, get_daily_likes_used, get_me_state, hard_delete_media, like_media, MediaServiceError, reject_media, reopen_media, set_media_banned, sync_user_scores, verify_media

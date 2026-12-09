@@ -15,7 +15,6 @@ from tournament.models import Tournament
 from tournament.services import reveal_videos_for_tournament
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
-
 from .cache import ThrpRankingCache
 from .services import rebuild_player_record
 from .utils import empty_record, encode_score, EPOCH, RANK_STATS, record_scores, SCORE_TIME_FACTOR

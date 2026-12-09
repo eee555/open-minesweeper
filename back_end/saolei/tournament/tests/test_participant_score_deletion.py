@@ -3,7 +3,6 @@ from unittest.mock import patch
 from django.db import transaction
 
 from tournament.models import GSCParticipant, TournamentParticipant, TournamentUser, WeeklyParticipant
-
 from .base import cache, timedelta, timezone, Tournament_TextChoices, TOURNAMENT_USER_CACHE_KEYS, TournamentTestCaseBase
 
 

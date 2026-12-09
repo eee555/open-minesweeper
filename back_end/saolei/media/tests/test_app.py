@@ -7,7 +7,6 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from userprofile.models import UserProfile
-
 from ..models import Media, MediaLikes, UserMedia
 from ..utils import decay, format_to_platform, MEDIA_HOT_DAILY_RETENTION, MediaFormat, MediaStatus, normalize_external_author_id, normalize_language, parse_media_url, real_hot
 
