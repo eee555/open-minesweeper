@@ -28,9 +28,10 @@ import { ElNotification } from 'element-plus';
 import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import MediaListPanel from './MediaListPanel.vue';
+
 import BaseButton from '@/components/common/BaseButton.vue';
 import { BaseIconRefresh } from '@/components/common/icon';
-import MediaListPanel from '@/components/media/MediaListPanel.vue';
 import SubmitMediaDialog from '@/components/media/SubmitMediaDialog.vue';
 import type { MediaItem, MediaMe } from '@/services/mediaService';
 import { MEDIA_DAILY_LIKE_LIMIT } from '@/services/mediaService';

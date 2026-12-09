@@ -33,8 +33,8 @@ import type { MS_Software } from '@/utils/ms_const';
 // label 只用作图片标签的替代文本，标签页显示的是 local.<id> 的本地化名称。
 // 每个资源单独成块，配合标签页的 lazy 渲染，只有切到该项时才加载对应内容。
 const sections: { id: string; label: string; software?: MS_Software; icon?: string; component: Component }[] = [
-    { id: 'metasweeper', label: 'Metasweeper', software: 'e', component: defineAsyncComponent(() => import('./MetasweeperHelper.vue')) },
-    { id: 'arbiter', label: 'Minesweeper Arbiter', software: 'a', component: defineAsyncComponent(() => import('./ArbiterHelper.vue')) },
+    { id: 'metasweeper', label: 'Metasweeper', software: 'e', component: defineAsyncComponent(() => import('@/components/resources/MetasweeperHelper.vue')) },
+    { id: 'arbiter', label: 'Minesweeper Arbiter', software: 'a', component: defineAsyncComponent(() => import('@/components/resources/ArbiterHelper.vue')) },
     { id: 'vienna', label: 'ViennaSweeper', software: 'r', component: defineAsyncComponent(() => import('./ViennaSweeperHelper.vue')) },
     { id: 'classic95', label: '95 Classic', software: 'x', component: defineAsyncComponent(() => import('./ClassicMinesweeper95.vue')) },
     { id: 'analyzer', label: 'OpenMinesweeper Video Analyzer', icon: analyzerIcon, component: defineAsyncComponent(() => import('./AnalyzerHelper.vue')) },

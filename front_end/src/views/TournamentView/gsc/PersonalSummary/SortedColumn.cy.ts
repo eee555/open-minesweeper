@@ -68,7 +68,7 @@ function exposedSumStat() {
     });
 }
 
-describe('<GSCPersonalSummary SortedColumn />', () => {
+describe('<PersonalSummary SortedColumn />', () => {
     it('sorts time ascending, filters NaN videos, fills defaults, and exposes the sum', () => {
         mountSortedColumn({
             videos: [
