@@ -9,8 +9,14 @@ from django_tasks_db.models import DBTaskResult
 from userprofile.models import UserProfile
 from .services import evaluate_player, refresh_player_medals
 from .utils import QUEUE_LOCK_TIMEOUT, REFRESH_COALESCE_DELAY
+from .weekly_annual import refresh_weekly_annual_medals
 
 logger = logging.getLogger(__name__)
+
+
+@task
+def task_refresh_weekly_annual_medals():
+    refresh_weekly_annual_medals()
 
 
 @task(priority=1)

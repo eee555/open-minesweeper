@@ -41,7 +41,7 @@ Los títulos de habilidad siguen separadamente a Principiante, Intermedio y Expe
 
 Estos títulos comparan tus resultados elegibles propios con umbrales fijos. Un resultado cualificado por cada métrica y nivel requerido es suficiente; no necesitas cinco resultados, una posición en la clasificación o un resultado mejor que otro jugador. Consulta [Datos](./minesweeper/stat.md) para más información sobre las métricas.
 
-Para las medallas de habilidad en un solo nivel, una, dos y tres estrellas indican Principiante, Intermedio y Experto. Tres estrellas forman un triángulo con una arriba y dos abajo. Los colores indican los rangos de puntuación dentro de cada dificultad; los números muestran el umbral exacto. Los colores coincidentes entre dificultades no implican tiempos iguales ni posiciones en la clasificación. Tres Niveles de Precisión es un logro transdificultad y no recibe estrellas de Experto.
+En las medallas sin bandera, el símbolo aparece calado en un círculo. En las medallas de habilidad de una sola dificultad, una, dos y tres estrellas indican Principiante, Intermedio y Experto. El icono y las estrellas comparten un color que indica el rango de puntuación dentro de esa dificultad. El número junto al icono indica el umbral exacto. Tres Niveles de Precisión significa que el jugador alcanzó el umbral en las tres dificultades.
 
 Abre **Personalizar colores de medallas** en una página de medalla o **Colores de medallas** en Configuración para cambiar los cinco colores de puntuación o sobrescribir un umbral individual. Los cambios afectan solo a tu vista y se guardan en este navegador. Se ofrecen opciones de reinicio y exportación/importación de JSON.
 
@@ -52,6 +52,8 @@ Precisión mantiene los dos estilos separados: las repeticiones NF cuentan para 
 :::
 
 ### Otros títulos
+
+Las dos medallas anuales de Velocidad Semanal 2026 aparecen en **Todas las medallas**, en la sección **Competencia**. Cuando se cierren los resultados anuales, los ganadores también verán sus premios en **Medallas ganadas**. En **Mayor puntuación total**, el caballo mira hacia la izquierda sobre una copa con asas. En **Mejor tiempo en una edición**, mira hacia la derecha y la crin se funde con la bandera a cuadros de la meta.
 
 **Socio Original** verifica si el ID de repetición más bajo que aún pertenece a ti en este sitio está por debajo de un umbral. Reconoce registros de repeticiones tempranas. No utiliza la fecha de registro de cuenta, la fecha de grabación del juego ni donaciones, y la repetición no necesita haber pasado por revisión.
 

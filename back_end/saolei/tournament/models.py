@@ -22,7 +22,7 @@ from tournament.utils import (
     MAX_TOURNAMENT_BEST,
     tournament_score_decay_factor,
 )
-from tournament.weekly.utils import WEEKLY_FORMAT_NAMES, WEEKLY_SCORE_CATEGORIES
+from tournament.weekly.utils import WEEKLY_CLASSIC_DEFAULT_SCORE, WEEKLY_FORMAT_NAMES, WEEKLY_SCORE_CATEGORIES
 from tournament.weekly_eff.utils import default_weekly_eff_et, default_weekly_eff_it, WEEKLY_EFF_DEFAULT_SCORE
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
@@ -419,7 +419,7 @@ class MiniGSCParticipant(TournamentParticipant):
 class WeeklyParticipant(TournamentParticipant):
     classic_et = models.JSONField(default=default_weekly_classic_et)
     classic_it = models.JSONField(default=default_weekly_classic_it)
-    classic_score = models.PositiveIntegerField(default=780000)
+    classic_score = models.PositiveIntegerField(default=WEEKLY_CLASSIC_DEFAULT_SCORE)
 
     class Meta:
         indexes = [

@@ -10,7 +10,7 @@ from videomanager.models import STNB_COEFFICIENTS, VideoModel
 from .cache import read_player_states, write_player_states
 from .definitions import all_definitions, get_definition
 from .models import MedalGrant, MedalOverride, MedalOverrideLog, MedalPins, MedalScan, PlayerMedalSummary, PlayerProgress
-from .utils import BVS_SCALE, MAX_PINS, next_threshold, NOVICE_LEVELS, NOVICE_LEVELS_NF, NOVICE_MODES, NOVICE_REALNAME, NOVICE_REVIEW, NOVICE_SAOLEI, open_modes, reached_asc_stage, reached_desc_stage, scale_units, SHAREHOLDER_CODE, STANDARD_LEVELS, threshold_index, THRP_SCALE, VIDEO_ONCE_CODES
+from .utils import BVS_SCALE, MAX_PINS, next_threshold, NOVICE_LEVELS, NOVICE_LEVELS_NF, NOVICE_MODES, NOVICE_REALNAME, NOVICE_REVIEW, NOVICE_SAOLEI, open_modes, reached_asc_stage, reached_desc_stage, scale_units, SHAREHOLDER_CODE, STANDARD_LEVELS, threshold_index, THRP_SCALE, VIDEO_ONCE_CODES, WEEKLY_ANNUAL_CODES
 
 
 class MedalError(Exception):
@@ -1303,7 +1303,7 @@ def set_player_override(actor, user_id, code, scope_key, mode, reason, stage=Non
     if mode == 'auto' and previous is None:
         return grant
     scoped_kinds = (Medal_TextChoices.Kind.MANUAL, Medal_TextChoices.Kind.EVENT_PLACE, Medal_TextChoices.Kind.GSC_STAT, Medal_TextChoices.Kind.GSC_PLACE)
-    bad_scope = scope_key != scope_key.strip() or (scope_key and definition is not None and definition.kind not in scoped_kinds)
+    bad_scope = scope_key != scope_key.strip() or (scope_key and definition is not None and (definition.kind not in scoped_kinds or code in WEEKLY_ANNUAL_CODES))
     if bad_scope and mode != 'auto' and not (mode == 'revoke' and (previous is not None or grant is not None)):
         raise MedalError('scope')
     logged_stage = None if grant is None else grant.stage

@@ -41,7 +41,7 @@ Ability titles track Beginner, Intermediate and Expert separately:
 
 These titles compare your own eligible results with fixed thresholds. One qualifying result per required metric and level is enough; you do not need five results, a leaderboard position or a better result than another player. See [Data](./minesweeper/stat.md) for more about the metrics.
 
-For single-level ability medals, one, two and three stars indicate Beginner, Intermediate and Expert. Three stars form a triangle with one above and two below. Colors indicate score tiers within each difficulty; numbers show the exact threshold. Matching colors across difficulties do not imply equal times or leaderboard positions. Three-Level Precision is a cross-difficulty achievement and does not receive Expert stars.
+On No Flag medals, the symbol is cut out of a solid circle. For single-level ability medals, one, two and three stars indicate Beginner, Intermediate and Expert. The icon and stars share a color that indicates the score tier within that difficulty. The number beside the icon shows the exact threshold. Three-Level Precision means the player reached the threshold at all three difficulties.
 
 Open **Customize medal colors** on a medal page, or **Medal colors** in Settings, to change the five score colors or override an individual threshold. Changes affect your view only and are saved in this browser. Reset and JSON import/export are available.
 
@@ -52,6 +52,8 @@ Precision keeps the two styles separate: NF replays count toward NF Precision, w
 :::
 
 ### Other Titles
+
+Both 2026 Speed Weekly awards are listed in **All medals** under **Competition**. After the annual results are finalized, winners will also see their awards in **Earned medals**. **Highest Total Points** shows a left-facing horse on a trophy cup. In **Best Single Event Time**, the horse faces right and its mane forms part of a checkered finish flag.
 
 **Original Shareholder** checks whether the lowest replay ID still belonging to you on this site is below a threshold. It recognizes early replay records. It does not use account registration date, game recording date or donations, and the replay does not need to have passed review.
 

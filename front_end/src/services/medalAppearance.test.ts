@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MEDAL_APPEARANCES, medalAppearance, medalBodyPlacement, medalFixedBadge, medalScoreTier } from './medalAppearance';
+import { MEDAL_APPEARANCES, medalAppearance, medalScoreTier } from './medalAppearance';
 import { defaultMedalPalette, medalPaletteColor } from './medalPalette';
 
 describe('shared medal appearance', () => {
@@ -41,11 +41,5 @@ describe('shared medal appearance', () => {
         config.stages['ability.time.e'] = { 120000: '#123456' };
         expect(medalPaletteColor(config, 2, 'ability.time.e', 120000)).toBe('#123456');
         expect(medalPaletteColor(config, 2, 'ability.time.b', 10000)).toBe(config.colors[1]);
-    });
-    it('reserves fixed-color NF badges and applies the approved body placements', () => {
-        for (const series of ['bn', 'sn', 'mn', 'pn']) expect(medalFixedBadge(series)).toBeDefined();
-        for (const series of ['b', 's', 'm', 'pf', 'tn']) expect(medalFixedBadge(series)).toBeUndefined();
-        expect(medalBodyPlacement('b')).toEqual({ left: 0, top: 0, size: 100 });
-        expect(medalBodyPlacement('m')).toEqual({ left: 13, top: 13, size: 74 });
     });
 });

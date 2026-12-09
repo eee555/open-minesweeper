@@ -7,7 +7,7 @@ from config.text_choices import MS_TextChoices, Tournament_TextChoices
 from tournament.cache import TournamentCache
 from tournament.models import TournamentUser, WeeklyParticipant, WeeklyTournament
 from tournament.utils import default_weekly_classic_et, default_weekly_classic_it, MAX_TOURNAMENT_BEST
-from .utils import weekly_encode_best, WEEKLY_SCORE_CATEGORIES, weekly_video_filters
+from .utils import WEEKLY_CLASSIC_DEFAULT_SCORE, weekly_encode_best, WEEKLY_SCORE_CATEGORIES, weekly_video_filters
 
 logger = logging.getLogger('tournament')
 tournament_cache = TournamentCache()
@@ -28,7 +28,7 @@ def refresh_weekly_scores(tournament: WeeklyTournament, *, batch_size=1000):
     for participant in participants:
         participant.classic_et = default_weekly_classic_et()
         participant.classic_it = default_weekly_classic_it()
-        participant.classic_score = 780000
+        participant.classic_score = WEEKLY_CLASSIC_DEFAULT_SCORE
 
     participants_by_user_id = {
         participant.user_id: participant

@@ -2,6 +2,7 @@ from datetime import timezone
 import logging
 
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.date import DateTrigger
 from captcha.models import CaptchaStore
 from django.utils import timezone as django_timezone
 from django_apscheduler import util
@@ -9,8 +10,11 @@ from django_apscheduler.models import DjangoJob, DjangoJobExecution
 
 from accountlink.saolei.services import sync_saolei_metadata_daily
 from accountlink.saolei.tasks import enqueue_saolei_hourly_import
+from medal.tasks import task_refresh_weekly_annual_medals
+from medal.utils import WEEKLY_ANNUAL_CLOSE
 from monitor.services import publish_monitor_snapshot
 from tournament.cache import TournamentCache
+from tournament.utils import TOURNAMENT_FINISH_DELAY
 from userprofile.models import EmailVerifyRecord
 from videomanager.cache import video_updates_cache
 from .services import cleanup_expired_tasks
@@ -68,6 +72,11 @@ def refresh_tournament_score_reference():
     logger.info('Tournament score annual reference refreshed: changed=%s', changed)
 
 
+@util.close_old_connections
+def queue_weekly_annual_medal_refresh():
+    task_refresh_weekly_annual_medals.enqueue()
+
+
 def register_jobs(scheduler):
     # Remove the persisted job before the job store restores its deleted callable.
     DjangoJob.objects.filter(id__in=[
@@ -114,6 +123,12 @@ def register_jobs(scheduler):
         replace_existing=True,
     )
     logger.info("Added annual job 'refresh_tournament_score_reference'.")
+
+    scheduler.add_job(
+        queue_weekly_annual_medal_refresh,
+        trigger=DateTrigger(run_date=max(WEEKLY_ANNUAL_CLOSE + TOURNAMENT_FINISH_DELAY, django_timezone.now())),
+        id='refresh_weekly_annual_medals', misfire_grace_time=None, max_instances=1, replace_existing=True,
+    )
 
     scheduler.add_job(
         delete_old_job_executions,

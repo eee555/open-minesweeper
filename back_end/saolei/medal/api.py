@@ -12,8 +12,8 @@ from userprofile.models import UserProfile
 from .schema import CatalogItemOut, EnqueuedOut, GrantIdOut, GrantPageOut, PinsIn, PinsOut, PlayerMedalOut, PlayerStateOut, RebuildIn, RefreshStatusOut, RevokeIn, StaffCatalogItemOut, StaffGrantIn, StaffOverrideIn, StaffOverrideOut, StaffPlayerMedalsOut
 from .services import catalog_for, grant_manual, list_grants, MedalError, player_states, player_summary, replace_pins, revoke_manual, set_player_override
 from .staff_services import staff_catalog, staff_player_state
-from .tasks import enqueue_player_backfill, enqueue_player_refresh, player_refresh_pending
-from .utils import GRANT_PAGE_SIZE, GRANT_PAGE_SIZE_MAX, STATE_ID_LIMIT
+from .tasks import enqueue_player_backfill, enqueue_player_refresh, player_refresh_pending, task_refresh_weekly_annual_medals
+from .utils import GRANT_PAGE_SIZE, GRANT_PAGE_SIZE_MAX, STATE_ID_LIMIT, WEEKLY_ANNUAL_CODES
 
 router = Router()
 
@@ -236,7 +236,10 @@ def update_staff_override(request, payload: StaffOverrideIn):
                 stage=payload.stage, granted_at=granted_at,
             )
             if payload.mode == 'auto':
-                transaction.on_commit(lambda: enqueue_player_refresh(payload.user_id))
+                if payload.code in WEEKLY_ANNUAL_CODES:
+                    transaction.on_commit(task_refresh_weekly_annual_medals.enqueue, robust=True)
+                else:
+                    transaction.on_commit(lambda: enqueue_player_refresh(payload.user_id))
     except MedalError as exc:
         _http_error(exc)
     return {'grant_id': None if grant is None else grant.id, 'mode': payload.mode, 'enqueued': payload.mode == 'auto'}

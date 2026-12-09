@@ -223,10 +223,6 @@ const i18nMessages = {
         filterOff: 'Filtro desactivado',
         clearFilters: 'Borrar filtros',
     } },
-    es: { local: {
-        empty: 'Sin repeticiones',
-        filterOff: 'Filtro desactivado',
-    } },
 };
 
 const { t } = useI18n({ messages: i18nMessages });

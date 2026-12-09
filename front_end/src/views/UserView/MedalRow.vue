@@ -1,12 +1,19 @@
 <template>
     <article class="medal-row">
         <div class="row-summary">
-            <MedalArt :series="item.series" :code="item.code" :stage="displayStage" :size="80" corner-plate />
+            <MedalArt :series="item.series" :code="item.code" :stage="displayStage" :size="80" :locked="annual && !earned" corner-plate />
             <div class="summary-copy">
                 <h3>{{ medalDisplayName(item.series, item.code, displayStage, locale) }}</h3>
                 <p>{{ caption.meaning }}</p>
-                <p>{{ t('local.current') }}: {{ earned ? stageLabel(item.stage) : t('local.locked') }}</p>
-                <p>{{ nextStage !== undefined ? `${t('local.next')}: ${stageLabel(nextStage)}` : t('local.maximum') }}</p>
+                <p v-if="annual">
+                    {{ earned ? t('local.earned') : t('local.locked') }}
+                </p>
+                <p v-else>
+                    {{ t('local.current') }}: {{ earned ? stageLabel(item.stage) : t('local.locked') }}
+                </p>
+                <p v-if="!annual">
+                    {{ nextStage !== undefined ? `${t('local.next')}: ${stageLabel(nextStage)}` : t('local.maximum') }}
+                </p>
                 <div class="summary-actions">
                     <BaseButton @click="preview(displayStage)">
                         {{ t('local.details') }}
@@ -23,7 +30,7 @@
                 </p>
             </div>
         </div>
-        <div class="track-area">
+        <div v-if="!annual" class="track-area">
             <div ref="track" class="stage-track" tabindex="0" :aria-label="caption.title" @keydown.left.prevent="scroll(-1)" @keydown.right.prevent="scroll(1)">
                 <button v-for="(stage, index) in item.thresholds" :key="stage" type="button" class="stage-node" :class="{ current: index === currentIndex, pending: index > currentIndex }" :aria-current="index === currentIndex ? 'step' : undefined" @click="preview(stage)">
                     <MedalArt :series="item.series" :code="item.code" :stage="stage" :size="56" corner-plate />
@@ -36,7 +43,9 @@
             <div>
                 <strong>{{ t('local.preview') }}: {{ previewCaption.title }}</strong>
                 <p>{{ previewCaption.meaning }}</p>
-                <p>{{ t('local.current') }}: {{ earned ? stageLabel(item.stage) : t('local.locked') }}</p>
+                <p v-if="!annual">
+                    {{ t('local.current') }}: {{ earned ? stageLabel(item.stage) : t('local.locked') }}
+                </p>
                 <template v-if="earned && previewStage === item.stage">
                     <p v-if="item.granted_at">
                         {{ t('local.granted') }}: {{ item.granted_at }}
@@ -69,6 +78,7 @@ import MedalArt from './MedalArt.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import type { MedalItem } from '@/services/medalService';
 import { medalArtPlate, medalCaption, medalDisplayName, medalStageLabel } from '@/services/medalService';
+import { isWeeklyAnnualSeries } from '@/utils/medal_const';
 
 const props = defineProps({
     item: { type: Object as PropType<MedalItem>, required: true },
@@ -80,6 +90,7 @@ defineEmits<{ pick: [] }>();
 const track = useTemplateRef<HTMLDivElement>('track');
 const previewStage = ref<number | null>(null);
 const earned = computed(() => props.item.grant_id !== null && props.item.stage !== null);
+const annual = computed(() => isWeeklyAnnualSeries(props.item.series));
 const currentIndex = computed(() => (earned.value ? props.item.thresholds.indexOf(props.item.stage ?? -1) : -1));
 const nextStage = computed(() => props.item.next_threshold ?? props.item.thresholds[currentIndex.value + 1]);
 const displayStage = computed(() => props.item.stage ?? props.item.thresholds[0] ?? 1);
@@ -118,6 +129,7 @@ watch(() => props.item.stage, () => {
 const i18nMessages = {
     'zh-cn': { local: {
         current: '当前已达',
+        earned: '已获得',
         locked: '未获得',
         next: '下一目标',
         maximum: '已达最高档',
@@ -137,6 +149,7 @@ const i18nMessages = {
     } },
     en: { local: {
         current: 'Currently reached',
+        earned: 'Earned',
         locked: 'Not earned',
         next: 'Next target',
         maximum: 'Highest tier reached',
@@ -156,6 +169,7 @@ const i18nMessages = {
     } },
     es: { local: {
         current: 'Actualmente alcanzado',
+        earned: 'Conseguido',
         locked: 'No conseguido',
         next: 'Objetivo siguiente',
         maximum: 'Nivel más alto alcanzado',
@@ -234,7 +248,6 @@ p, .stage-status {
     gap: 6px;
     padding: 8px 4px;
     border: 0;
-    border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--ui-text-color-primary);
     font: inherit;
@@ -245,10 +258,10 @@ p, .stage-status {
     color: var(--ui-text-color-secondary);
 }
 .stage-node.current {
-    border-color: var(--ui-color-primary);
     background: var(--ui-fill-color-light);
 }
-.stage-node.pending :deep(.art-stage) {
+.stage-node.pending :deep(.art-stage),
+.stage-node.pending :deep(.difficulty) {
     opacity: .55;
 }
 .stage-label {

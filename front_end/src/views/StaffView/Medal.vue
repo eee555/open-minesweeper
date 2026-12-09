@@ -35,7 +35,7 @@
                 </label>
                 <label>
                     {{ t('local.scope') }}
-                    <ElInput v-model="scope" :disabled="saving || (mode !== 'auto' && !!definition && !staffMedalAllowsScope(definition))" :aria-label="t('local.scope')" />
+                    <ElInput v-model="scope" :disabled="saving || !canEditScope" :aria-label="t('local.scope')" />
                 </label>
                 <p class="help">
                     {{ t('local.scopeHelp') }}
@@ -143,6 +143,12 @@ const validUser = computed(() => userId.value !== undefined && Number.isSafeInte
 const definition = computed(() => catalog.value.find((item) => item.code === code.value));
 const stages = computed(() => (definition.value ? staffMedalStages(definition.value) : []));
 const currentOverride = computed(() => player.value?.overrides.find((item) => item.definition_code === code.value && item.scope_key === scope.value.trim()));
+const currentGrant = computed(() => player.value?.grants.find((item) => item.definition_code === code.value && item.scope_key === scope.value.trim()));
+const canEditScope = computed(() => {
+    if (mode.value === 'auto' || !definition.value || staffMedalAllowsScope(definition.value)) return true;
+    if (mode.value !== 'revoke') return false;
+    return [...player.value?.grants ?? [], ...player.value?.overrides ?? []].some((item) => item.definition_code === code.value && item.scope_key !== '');
+});
 const medalOptions = computed(() => [...new Set([
     ...catalog.value.map((item) => item.code),
     ...player.value?.overrides.map((item) => item.definition_code) ?? [],
@@ -156,7 +162,7 @@ const input = computed<MedalOverrideInput>(() => ({
     reason: reason.value.trim(),
     ...mode.value === 'grant' ? { stage: stage.value, granted_on: grantedOn.value } : {},
 }));
-const canSave = computed(() => isStaff.value && viewing.value && !loading.value && !saving.value && player.value?.user_id === userId.value && validMedalOverride(input.value, definition.value, !!currentOverride.value));
+const canSave = computed(() => isStaff.value && viewing.value && !loading.value && !saving.value && player.value?.user_id === userId.value && validMedalOverride(input.value, definition.value, !!currentOverride.value, !!currentGrant.value));
 let playerRequest = 0;
 let catalogRequest = 0;
 
@@ -247,8 +253,8 @@ watch(userId, () => {
 watch(code, () => {
     stage.value = undefined;
 }, { flush: 'sync' });
-watch([definition, mode], () => {
-    if (mode.value !== 'auto' && definition.value && !staffMedalAllowsScope(definition.value)) scope.value = '';
+watch(canEditScope, (enabled) => {
+    if (!enabled) scope.value = '';
 });
 
 function deactivate() {

@@ -58,6 +58,7 @@ class APSchedulerRegistrationTests(TestCase):
                 'delete_overdue_emailverifyrecord',
                 'delete_overdue_tasks',
                 'refresh_tournament_score_reference',
+                'refresh_weekly_annual_medals',
                 'refresh_monitor_snapshot',
                 'sync_saolei_metadata_daily',
                 'import_saolei_hourly',
@@ -141,6 +142,18 @@ class APSchedulerRegistrationTests(TestCase):
         self.assertTrue(job.coalesce)
         self.assertEqual(job.max_instances, 1)
         self.assertEqual(job.trigger.get_next_fire_time(now, now), datetime(2027, 1, 1, tzinfo=datetime_timezone.utc))
+
+    def test_weekly_annual_medal_job_runs_after_season_or_on_late_startup(self):
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from common.apscheduler import register_jobs
+
+        scheduled = datetime(2027, 1, 4, 1, tzinfo=datetime_timezone.utc)
+        for now in (scheduled - timedelta(days=1), scheduled + timedelta(days=1)):
+            with self.subTest(now=now), patch('common.apscheduler.django_timezone.now', return_value=now):
+                scheduler = BackgroundScheduler()
+                register_jobs(scheduler)
+                job = scheduler.get_job('refresh_weekly_annual_medals')
+                self.assertEqual(job.trigger.run_date, max(now, scheduled))
 
 
 class LogPollTests(TestCase):

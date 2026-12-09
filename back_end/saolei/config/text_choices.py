@@ -57,6 +57,8 @@ class Medal_TextChoices:
         MODES = 'o', ('走马观花')
         SAOLEI = 'a', ('旧迹新篇')
         SHAREHOLDER = 'h', ('原始股东')
+        WEEKLY_ANNUAL_TOTAL = 'wt', ('2026年竞速打卡赛·总分第一')
+        WEEKLY_ANNUAL_BEST = 'wb', ('2026年竞速打卡赛·最好单次成绩')
 
     class Kind(TextChoices):
         PB = 'p', ('pb')
