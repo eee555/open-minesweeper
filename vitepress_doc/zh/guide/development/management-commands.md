@@ -1,10 +1,47 @@
 # 后端自定义管理命令
 
-本文档记录自定义 Django 管理命令及本地数据初始化入口。均在 `back_end/saolei` 目录下执行，管理命令的完整参数可通过 `--help` 查看：
+本文档记录自定义 Django 管理命令及本地数据初始化入口。除单独注明外，均在 `back_end/saolei` 目录下执行，管理命令的完整参数可通过 `--help` 查看：
 
 ```bash
 python manage.py <command> --help
 ```
+
+## 邮件翻译目录
+
+邮件使用 Django 原生 i18n。先安装完整 GNU gettext 工具（Debian/Ubuntu：`sudo apt-get install gettext`；Windows 按 [Django 官方说明](https://docs.djangoproject.com/en/6.1/topics/i18n/translation/#gettext-on-windows)安装并将 bin 目录加入当前终端 PATH），需包含 `xgettext`、`msgmerge`、`msguniq`、`msgattrib` 和 `msgfmt`。
+
+从 `back_end/saolei/common` 执行内置命令，可避免扫描虚拟环境和无关资源：
+
+```bash
+python ../manage.py makemessages -l zh_Hans -l es
+# 编辑 locale 中的 .po 译文后：
+python ../manage.py compilemessages
+```
+
+英文为源文案，简体中文和西班牙语目录分别是 `common/locale/zh_Hans` 和 `common/locale/es`。只提交 UTF-8 无 BOM 的 `.po`，不提交生成的 `.mo`；修改译文后须编译并重启 worker。CI 与生产 `start.sh` 已在测试或启动前编译，编译失败不继续启动。通知运行约定见仓库 `back_end/saolei/common/email_notifications/README.md`。
+
+## 录像分享预览
+
+### `prepare_share_preview`
+
+位置：`videomanager/management/commands/prepare_share_preview.py`。使用随代码发布的棋盘图块生成固定的 `MEDIA_ROOT/thumbnail/placeholder-v2.png`，不读取录像、不扫描历史目录。
+
+```bash
+python manage.py prepare_share_preview
+```
+
+首次部署先安装 `requirements.txt` 中的 Pillow，再运行本命令；每次 `SHARE_PREVIEW_VERSION` 变更后也须重新运行，为新版本准备占位图。完成后重启 Web 和现有单个 `db_worker_robust`。Nginx 复用现有 `/internal-media/` alias；需确保 worker 能遍历父目录、读取图片。DEBUG 也只返回 `X-Accel-Redirect`，图片验收通过 Nginx 入口进行。首版不暴露分享 UI，由维护者用 `/video/<id>` 手动验证 QQ 卡片后，再开放 UI。
+
+### `cleanup_share_previews`
+
+位置：`videomanager/management/commands/cleanup_share_previews.py`。只入队 `videomanager.tasks.task_cleanup_share_previews` 并输出任务 ID；目录扫描、删除及 Redis 回写都由现有单 worker 完成。
+
+```bash
+python manage.py cleanup_share_previews
+python manage.py cleanup_share_previews --count-only
+```
+
+默认按实际目录数量检查 2 万张阈值，达到后按 mtime 删除最旧文件，目标约 1.6 万张；不足阈值时只回写计数。`--count-only` 只重新计数，不删除文件。Redis 的 `video:share-preview:count` 只供触发参考，任务最后扫描剩余文件并覆盖；并发新增、删除造成的误差允许存在。命令不会额外启动 worker，不加文件锁，也不提供同步扫描路径。
 
 ## 数据库迁移
 
@@ -19,6 +56,28 @@ python manage.py migrate --database default
 ```
 
 原生参数照常使用，部署脚本无需改动。迁移前关闭已有连接，以新超时重新连接；命令成功或异常退出时都恢复原配置并关闭迁移连接。非 MySQL 数据库沿用原行为。此处设置的是客户端读写等待时间，不是整个迁移任务的总时限，也不调整数据库服务器的锁等待超时。
+
+## 邮件额度首次初始化
+
+部署和 CI 自动生成迁移。首次部署邮件额度表后，在恢复请求和 worker 前核实供应商今日已用量；默认重置时区已配置为 UTC+8。然后通过现有 `python manage.py shell` 初始化单条记录：
+
+```python
+from zoneinfo import ZoneInfo
+from django.conf import settings
+from django.utils import timezone
+from userprofile.models import EmailSentQuota
+
+used_today = 123  # 示例：替换为供应商当日已使用量
+EmailSentQuota.objects.update_or_create(
+    pk=1,
+    defaults={
+        'quota_date': timezone.localdate(timezone.now(), ZoneInfo(settings.EMAIL_QUOTA_TIME_ZONE)),
+        'count': used_today,
+    },
+)
+```
+
+也可以等待新的供应商额度日期开始后再恢复发信。初始化仅用于首次切换，不能在正常重启时重置已有计数；执行期间保持请求与 worker 停止，避免覆盖并发占额。通知随全站邮件开关 `EMAIL_SKIP` 启用（`EMAIL_SKIP=False` 时生效），仍需管理员在本人设置中主动订阅。
 
 ## 纪念账号建档
 
@@ -40,7 +99,7 @@ ID 和资料仅为示例，须替换为已核实的空缺；另支持 `--firstna
 
 ### `sync_saolei_api`
 
-位置：`accountlink/management/commands/sync_saolei_api.py`。使用服务器 `secrets.json` 的 `saolei_api_key`，只处理已验证且关联一致的扫雷网账号。首批由此命令完成；迁移后已开放新 Ninja API 与前端手动同步，并增加每日自动同步任务。站长命令不受用户 `auto_sync` 开关影响；涉及文件导入的阶段无视 `import_rejected` 标记，会重试所有尚未关联本站录像的白名单来源，是导入失败后的强制重试通道。
+位置：`accountlink/management/commands/sync_saolei_api.py`。使用服务器 `secrets.json` 的 `saolei_api_key`，只处理已验证且关联一致的扫雷网账号。首批由此命令完成；迁移后已开放新 Ninja API 与前端手动同步，并增加每日自动同步任务。管理命令默认跳过 `auto_sync=False` 的账号，资料、目录和文件导入阶段都适用；只有显式指定 `--ignore-auto-sync` 才忽略开关，且不修改开关本身。涉及文件导入的阶段无视 `import_rejected` 标记，会重试所有尚未关联本站录像的白名单来源，是导入失败后的强制重试通道。
 
 部署时先使用已有 `backfill_video_hashes` 补齐存量原文件哈希，再运行 `makemigrations accountlink --noinput` 并核对生成结果，最后运行 `migrate`。迁移文件按仓库惯例不跟踪，编号取决于服务器已有历史；应生成删除旧 `VideoSaolei`、创建独立 `SaoleiApiVideo` 及账号字段变更的结构迁移，保留账号绑定、本站录像、扩展记录及文件。首次运行可先指定一个扫雷网账号 ID 核对结果，再处理全部绑定：
 
@@ -50,9 +109,12 @@ python manage.py sync_saolei_api --all-linked --full
 python manage.py sync_saolei_api --all-linked
 python manage.py sync_saolei_api --all-linked --phase metadata
 python manage.py sync_saolei_api --all-linked --phase videos --limit 100
+python manage.py sync_saolei_api --account-id 101 --phase videos --ignore-auto-sync
 ```
 
 `--account-id` 可重复指定；`--all-linked` 表示全部已验证绑定，两者必须选择其一。`--full` 从 0 重新扫描目录，不清空数据、不回退账号成功游标；去掉此选项用于增量和中断续跑。`--page-size` 默认为 200，取值 1 至 1000。
+
+`--account-id`、`--all-linked` 和 `--full` 都不会隐式绕过自动同步开关；必须额外指定 `--ignore-auto-sync`。未指定该参数时，在每个账号元数据阶段和每条文件下载前复查开关；已经开始的操作仍可能完成。因开关关闭而跳过的账号不算绑定错误，也不计为导入失败。
 
 `--phase` 默认为 `all`：先完成选中账号的资料、目录和批量详情同步（`video_info` 每批最多 50 个 ID，刷新元数据），再按录像 ID 逐个下载导入。`--phase metadata` 只更新元数据，不下载文件；`--phase videos` 不请求 `stats`、`video_list` 或 `video_info`，直接按录像 ID 下载待导入来源。`--limit` 是整轮导入的尝试次数上限（失败也计入），默认不限；`--full` 不能与 `--phase videos` 一起使用。涉及文件导入的阶段要求所有存量录像的原文件哈希完整，metadata 阶段不要求。
 
@@ -70,7 +132,7 @@ python manage.py sync_saolei_api --all-linked --phase videos --limit 100
 
 ### `refresh_media_rankings`
 
-位置：`media/management/commands/refresh_media_rankings.py`。低频人工命令，用于推进热度基准、从数据库全量重建四个作品排行 zset，以及只读巡检；**不加入部署流程，也不加入 `start.sh` / `stop.sh`**。原 `rebuild_media_rankings` 与 `check_media_rankings` 已合并进此命令，APScheduler 的月度 `refresh_media_hot_reference` 作业与 media 后台同步任务均已删除。
+位置：`media/management/commands/refresh_media_rankings.py`。低频人工维护数据库热度基准和作者聚合榜，不加入部署流程或调度器。作品列表已经直接使用 MySQL，此命令不再维护单件作品排行。
 
 ```bash
 python manage.py refresh_media_rankings --check
@@ -80,19 +142,17 @@ python manage.py refresh_media_rankings --reference 2026-12-01T00:00:00+00:00
 python manage.py refresh_media_rankings --batch-size 500
 ```
 
-`--check` 只读：按 `decay(T_db, T_r)` 把每个 `verified` 作品的 `hot_value` 折算成期望分数并累加出作者维度分数，与四个 zset 逐一比较（相对/绝对容差 `1e-6`）。一致时输出 `matches the database` 并正常退出；发现多余成员、缺失成员、分数不符或 `T_r` 缺失时抛 `CommandError`，以非零退出码报出漂移样例和修复建议，便于外部巡检按退出码告警。数据库始终是权威值；巡检不再输出 FAILED / 积压同步任务数（media 没有后台任务），也不需要避开月度刷新窗口。
+`--check` 按 `decay(T_db, T_r)` 汇总数据库的已审核作品，比较 `media:rank:user:hot`、`media:rank:user:likes` 与 Redis 基准，容差 `1e-6`。缺失或漂移时非零退出，并给出修复提示。`--max-examples` 默认 10，必须为正。
 
-`--rebuild-only` 不推进 `T`，只按当前 `T_r` 从数据库全量重建四个 zset，用于修复竞态或 Redis 故障造成的漂移；空库时删除旧的四个 zset。不带 `--check` 且不带 `--rebuild-only` 时，`--reference`（默认当前时刻，ISO 8601 UTC，不得早于当前 `T_db`）先在数据库事务内用 `F()` 把全表 `hot_value` 乘 `decay(T_db_old, T_new)` 并写入新 `T_db`，再全量重建并发布 `T_r`。对同一 `--reference` 重跑不会重复缩放数据库。`--batch-size`（默认 1000，必须为正）与 `--max-examples`（默认 10，必须为正）分别控制重建批量与巡检样例数。
+`--rebuild-only` 保持当前基准，只重建作者两榜。其他写入模式先把全表 `hot_value` 乘 `decay(T_db_old, T_new)` 并推进 `hot_value_updated_at`，再发布作者榜和新 `T_r`。`--reference` 默认当前时刻，不得早于 `T_db`；相同 reference 重跑不重复缩放。`--batch-size` 默认 1000，必须为正。
 
-全量重建只取 `status='verified'`，写入 `media:rebuild:<uuid>:*` 临时 key，最后在**一个 `MULTI/EXEC`** 里 `rename` 四个正式 zset 并 `SET media:hot:anchor`；失败时删除临时 key、旧榜保留。命令**不持锁、不阻塞请求写**：执行期间正式 key 上的增量可能被 `rename` 覆盖而短暂漂移，已确认接受；数据库始终正确，重跑或下一次请求路径写入即可收敛。Redis 发布失败时命令抛 `CommandError`，提示 `T_db` 已是权威值、重跑命令即可，不阻断服务。
-
-热度基准 `T` 仍需推进，理由是防止 `1 / decay(T, now)` 长期指数增长到浮点上溢；double 下至少以年为单位即可，因此按年人工执行一次 `--reference` 即可。`T_r` 在首次调用 `get_hot_reference()`（作者榜读取或请求路径缓存同步）时以 `T_db` 用 `SET NX` 初始化，空库时四个 zset 为空即正确，部署流程不需要全量重建。
+重建写入 `media:rebuild:<uuid>:*`，最后用一次 `MULTI/EXEC` 替换作者两榜和 anchor；空库时删除作者两榜。并发增量可能被覆盖，接受短暂漂移，失败时报 `CommandError`，数据库始终是事实来源，可重跑纠偏。推进基准是罕见事件，不为此兼容列表查询竞态；用户刷新即可开始新查询。
 
 ### 失败检测
 
-数据库是事实来源，Redis 是排序索引。请求路径的缓存同步异常只在 `logs/media.log` 留 `media` error 日志，不回滚数据库、不产生 FAILED 任务，也没有任务重启或积压统计。检测手段是 `refresh_media_rankings --check`：以非零退出码暴露四个 zset 与数据库的漂移（含 `T_r` 缺失），建议接入外部定时巡检告警；修复手段是 `--rebuild-only`（只纠偏）或带 `--reference` 的低频基准推进。
+作者榜同步失败会写入 `logs/media.log`，可使用 `--check` 检测，`--rebuild-only` 修复。单件作品的排序、筛选和滚动加载直接查 MySQL，不再使用 Redis 排行；排查应检查查询、索引、筛选条件和当前游标。
 
-审核通过的作品出现在发表时间排序却没出现在实时热度 / 累计投喂时，先运行 `--check`；报 `missing member` 说明四个 zset 尚未同步，执行 `--rebuild-only` 即可。表格的实时热度 / 累计投喂排序读 Redis zset，发表时间排序直接查数据库；`likes` / `hot_value` 为 0 的作品仍会入榜但排在末尾，作品数超过一页时需要翻页。点击表头会重新拉列表，也可用表格上方的刷新按钮手动重拉。
+全部旧进程退出后，只删除废弃的 `media:rank:hot`、`media:rank:likes`，不能清空作者两榜及 `media:hot:anchor`。
 
 ## 勋章补发
 
@@ -158,7 +218,7 @@ python manage.py rebuild_minigame_ranks --ranking-key left-click-b-50-v1
 
 ### `compact_video_cache`
 
-精简 `newest_queue` 与四种自定义 pluck 榜详情 Hash 的重复展示字段，并删除已停止维护的 `freeze_queue`、`review_queue`。不扫描 Redis keyspace，也不重建最新队列成员；并发修改或删除的成员不会被旧值覆盖或重新加入。
+精简四种自定义 pluck 榜详情 Hash 的重复展示字段，并删除已停止维护的 `newest_queue`、`freeze_queue`、`review_queue`。不扫描 Redis keyspace，不修改共享录像变更索引及动态快照；并发修改或删除的 pluck 成员不会被旧值覆盖或重新加入。
 
 ```bash
 python manage.py compact_video_cache --dry-run
@@ -189,12 +249,12 @@ python -m dangerzone.init_local_test --no-weekly
 
 默认快照目录为 `tmp/public-data`。下载使用 `--output-dir`，导入使用 `--snapshot-dir` 指定其他目录。下载仅请求公开 API，每次响应完成后至少等待 1.25 秒；`--interval` 可增加间隔。已完成的快照不会刷新已有数据，获取新数据需换目录；旧版快照可通过重新运行下载入口补齐用户标识。
 
-导入保留用户/录像 ID、公开属性及用户标识归属，并自动重建录像计数、上传额度、竞速榜（含强无猜普通/NF）、效率 Thrp 榜、pluck 纪录缓存和录像状态队列。`--no-weekly` 仅跳过创建周赛，不影响重建。
+导入保留用户/录像 ID、公开属性及用户标识归属，并自动重建录像计数、上传额度、竞速榜（含强无猜普通/NF）、效率榜（Thrp、NF IOE、TPE、Path）、pluck 纪录缓存和录像状态队列。`--no-weekly` 仅跳过创建周赛，不影响重建。
 
 - 管理员：ID `2`，密码 `admin123456`；普通账号：ID `48`，密码 `user123456`。用户名保留生产数据；可通过 `--admin-password` / `--user-password` 指定其他密码。
 - 其他用户禁用密码登录；仅 ID `2` 获得本地管理员权限，邮箱统一为 `user-{id}@example.invalid`。
 - 快照不包含原密码、邮箱、录像文件、头像文件和比赛关联。录像可用于列表和排行测试，不能在本地播放或重新解析；录像计数无法排除缺失关联的已公开比赛录像。
-- `--skip-details` 优先使用已有详情，其余录像使用列表数据。缺失指标保持 NULL，录像内标识可能为空；保留列表提供的 `right_ce` 用于 NF 判断，不凭旧模式推测。
+- `--skip-details` 优先使用已有详情，其余录像使用列表数据。缺失指标保持 NULL，录像内标识可能为空；保留列表提供的 `flag` 用于 NF 判断，不凭旧模式推测。
 - `--metadata-index` 跳过录像列表的重复解析，仅供不依赖 Pluck 的测试使用，不可与 `--skip-details` 同用。
 
 下载选项、快照格式与兼容限制统一见仓库中的 `back_end/saolei/dangerzone/readme.md`。
@@ -205,15 +265,18 @@ python -m dangerzone.init_local_test --no-weekly
 
 位置：`effranking/management/commands/rebuild_eff_ranks.py`
 
-从录像数据库重建效率榜。`--ranking-name` 支持 `thrp`（默认，包含高级 NF 满分列表）、`nf_ioe` 和 `tpe`；`--batch-size` 默认 1000，必须为正数。新增大榜后需显式执行，将历史录像纳入缓存，不需要个人纪录数据迁移。
+从录像数据库重建效率榜。`--ranking-name` 支持 `thrp`（默认，包含高级 NF 满分列表）、`nf_ioe`、`tpe` 和 `path`；`--batch-size` 默认 1000，必须为正数。新增大榜后需显式执行，将历史录像纳入缓存，不需要个人纪录数据迁移。
 
 ```bash
 python manage.py rebuild_eff_ranks
 python manage.py rebuild_eff_ranks --ranking-name nf_ioe
 python manage.py rebuild_eff_ranks --ranking-name tpe
+python manage.py rebuild_eff_ranks --ranking-name path
 ```
 
 `tpe` 会同时重建 TPE、TPE2、TPE3 的六项个人纪录和九个排序 zset。新增公式上线后需执行一次，补齐历史纪录；无需数据库迁移。
+
+`path` 重建九项独立个人纪录及十二个排序 zset，仅替换 Path 的十三个 key。首版沿用现有索引，规则与测量依据见 `back_end/saolei/effranking/path/README.md`。
 
 首次建榜或缓存丢失后执行，API 不回源数据库。执行前暂停录像上传、审核、修改、删除、标识绑定/解绑和比赛公开等写入。命令先构建临时榜，成功后原子替换，失败保留旧榜。规则见 `back_end/saolei/effranking/README.md`。
 
@@ -295,7 +358,7 @@ python manage.py rebuild_top_soft_ranks
 
 位置：`tournament/management/commands/rebuild_tournament_cache.py`
 
-清空并重建 `tournament:normal` 和 `tournament:normal:participants`，包含 `NORMAL` 状态的金羊杯、竞速打卡赛、效率打卡赛及其参赛关系。执行时暂停报名及比赛状态写入，避免全量重建覆盖增量更新。
+清空并重建 `tournament:normal` 和 `tournament:normal:participants`，包含 `NORMAL` 状态的金羊杯、小金羊杯、竞速打卡赛、效率打卡赛及其参赛关系。小金羊杯的成绩公开选择只存 Redis，不在此命令重建范围。执行时暂停报名及比赛状态写入，避免全量重建覆盖增量更新。
 
 ```bash
 python manage.py rebuild_tournament_cache
@@ -335,7 +398,7 @@ python manage.py rebuild_tournament_current_score_cache
 
 位置：`customranking/management/commands/rebuild_custom_pluck_cache.py`
 
-重建自定义 pLuck 排行的 Redis 缓存。
+直接从 `VideoModel` 按玩家、配置选取最佳录像，重建自定义 pLuck 排行的 Redis 缓存，不维护额外的数据库纪录表。命令先清空指定配置的缓存再分批写入，执行时暂停相关写入；失败后排查并重跑。正常部署保留现有 Redis 数据，无需执行本命令。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -442,11 +505,11 @@ python manage.py refresh_video_counts
 
 位置：`tournament/management/commands/refresh_tournament_scores.py`
 
-同步重算指定比赛的成绩、排名、积分和参赛用户的历史最佳成绩，无需后台 worker。只接受已颁奖且有结束时间的 GSC、经典竞速打卡赛或效率打卡赛。
+同步重算指定比赛的成绩、排名、积分和参赛用户的历史最佳成绩，无需后台 worker。只接受已颁奖且有结束时间的 GSC、小金羊杯、竞速打卡赛或效率打卡赛。竞速支持经典、NF、强无猜、强无猜NF 四种赛制，分别筛选录像并更新所属赛制的积分和 best。
 
 命令按有效录像重算成绩，按新旧积分差额修正累计积分，并同步 Redis；不会重复累计积分或回退最后计分时间。执行期间避免修改该届录像、参赛者，并暂停相关用户的积分结算。数据库写入在一个事务内，失败会回滚；Redis 不随数据库回滚，排除故障后需重跑以恢复一致性。
 
-重算规则按比赛类型及成绩来源区分。经典打卡赛及 GSC 的录像来源成绩只统计现存且符合计分条件的录像，已删除录像的成绩贡献作废，由剩余录像或赛制默认值补位。GSC 的 `manual_scores=true` 按参赛者设置，保留其 9 项手工成绩，不从部分/空录像重算，但仍参与全场排名及积分更新；录像来源只统计符合模式、级别与 3BV 条件的 OFFICIAL 录像。匿名选手共同排名但不获得积分。
+重算规则按比赛类型及成绩来源区分。竞速打卡赛及 GSC 的录像来源成绩只统计现存且符合计分条件的录像，已删除录像的成绩贡献作废，由剩余录像或赛制默认值补位。竞速保留 2 高 5 中及 60/240 秒上限，NF 按 `flag=0` 筛选，强无猜按 `mode='06'` 筛选；普通经典/强无猜均包含各自 NF。GSC 的 `manual_scores=true` 按参赛者设置，保留其 9 项手工成绩，不从部分/空录像重算，但仍参与全场排名及积分更新；录像来源只统计符合模式、级别与 3BV 条件的 OFFICIAL 录像。小金羊杯规则相同，但只取 10B+5I+3E 共 18 条录像，写入三个 JSON 字段（完整录像 ID 与成绩）及独立的 `t18` / `minigsc_total` / `minigsc_best`，不修改 GSC 的 37 局成绩与纪录。手工补录的成绩来自站外录像，接口提交 10/5/3 条成绩、不接受录像 ID，服务端统一把录像 ID 写入 `0` 并计算首末与求和。匿名选手共同排名但不获得积分。
 
 普通删除录像不立即重算或撤分；显式执行本命令时才按上述规则更新成绩、名次和积分。删除参赛记录的信号则会撤回本人积分，本命令用于修正剩余名次和积分。历史补录后的操作顺序见 [GSC 历史录像补录](./gsc-history-import.md#重试与人工重算)。新增赛种或赛制时须提供自己的删除及重算实现，再接入命令，不能默认复用另一赛种的成绩来源规则。
 
@@ -463,7 +526,7 @@ python manage.py refresh_tournament_scores 123
 
 位置：`tournament/management/commands/refresh_tournament_user_stats.py`
 
-补齐已颁奖比赛参赛者缺失的 `TournamentUser`，刷新历史总分、GSC/竞速/效率分项积分与历史 best，并同步 Redis；效率 best 的年/周分字段重建，不做浮点编码。不修改实时 `score_current`。运行时避免与结算或取消资格任务重叠。
+补齐已颁奖比赛参赛者缺失的 `TournamentUser`，刷新历史总分、GSC/小金羊杯/竞速/效率分项积分与历史 best，并同步 Redis。竞速的经典/NF/强无猜/强无猜NF 总积分和 best 分别重建，`weekly_total` 汇总四个赛制；不会把经典赛里的 NF 成绩另记为 NF 赛制纪录。效率 best 的年/周分字段重建，不做浮点编码。不修改实时 `score_current`。运行时避免与结算或取消资格任务重叠。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -472,6 +535,20 @@ python manage.py refresh_tournament_scores 123
 ```bash
 python manage.py refresh_tournament_user_stats
 ```
+
+#### 竞速赛制首次上线 {#weekly-formats-deployment}
+
+暂停比赛相关写入及 worker，在 `back_end/saolei` 执行：
+
+```bash
+python manage.py makemigrations tournament
+python manage.py migrate
+python manage.py refresh_tournament_user_stats
+python manage.py rebuild_tournament_cache
+python manage.py rebuild_tournament_user_cache
+```
+
+迁移仍由 Django 自动生成。核对旧经典积分和 best 不变、新赛制默认值不入榜后再恢复 worker。历史经典赛中的 NF 录像不另记为 NF 赛制积分或 best，无需重跑全部历史比赛结算。赛制规则见[打卡赛指南](../weekly-tournament.md)，缓存字段及默认值见[缓存结构](./cache.md)。
 
 ## 数据清理
 
@@ -507,15 +584,11 @@ python manage.py delete_legacy_speedranking_cache
 
 `--dry-run` 仅列出匹配的 key 并统计数量。
 
-### `delete_newest_queue`
+### 录像变更缓存清理
 
-位置：`videomanager/management/commands/delete_newest_queue.py`
+独立最新队列及 `delete_newest_queue` 命令已移除。`runapscheduler` 每小时整点直接执行 `common.apscheduler.cleanup_video_updates`，原子删除超过 24 小时且不属于全局最近 1000 条的索引和动态快照，不经过 Django Tasks。删除记录也占位；低活跃时最近 1000 条保留超过 24 小时，不足 1000 条时全部保留。
 
-裁剪 Redis 最新录像队列，读取 Hash 并在 Python 中按上传时间排序，保留最新 1000 条，上传时间相同时保留 ID 较大的录像。不再按 7 天期限删除；不足 1000 条时全部保留。写入时不裁剪，允许暂时超过上限，由后台任务每天 01:08 统一裁剪；也可运行本命令立即清理。
-
-```bash
-python manage.py delete_newest_queue
-```
+部署后重启后端和调度器。调度器启动时注销旧的每日清理任务；`compact_video_cache` 可清理遗留队列 key。
 
 ## 后台任务与定时任务
 
@@ -565,7 +638,7 @@ python manage.py refresh_monitor_snapshot
 | `sync_saolei_metadata_daily` | 每天 03:30（调度器时区，当前 UTC） | APScheduler 直接同步启用账号的资料和增量目录，每批最多 50 个 ID 补取详情及 URL；不下载文件、不创建 Django Task |
 | `import_saolei_hourly` | 每小时整点 | 入队一条低优先级 Django Task，按 `remote_id` 升序逐个下载启用账号的待导入录像，整轮最多尝试 100 条（含失败）；任何失败都标记来源并交由 `sync_saolei_api` 重试；上一轮未完成时不重复入队 |
 | `delete_old_job_executions` | 每天 00:03 | 清理超过 7 天的 APScheduler 执行记录 |
-| `delete_newest_queue` | 每天 01:08 | 按上传时间保留最新 1000 条，允许两次清理之间暂时超过上限 |
+| `cleanup_video_updates_hourly` | 每小时整点 | 直接执行 `common.apscheduler.cleanup_video_updates`，清理超过 24 小时且不属于最近 1000 条的录像变更索引和动态快照 |
 | `delete_overdue_emailverifyrecord` | 每周一 01:03 | 清理 1 小时以前的邮箱验证码 |
 | `delete_overdue_captcha` | 每周一 01:05 | 清理过期图形验证码 |
 | `delete_overdue_tasks` | 每周一 01:10（`settings.TIME_ZONE`，当前为 UTC） | 按 `config/common.py` 的保留期限分批清理成功的后台任务，删除总量不限 |

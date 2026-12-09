@@ -1,7 +1,7 @@
 <template>
     <ElConfigProvider :locale="locale === 'es' ? es : undefined">
         <Menu>
-            <main class="common-layout">
+            <main class="common-layout" :class="{ 'common-layout--home': route.name === 'home' }">
                 <VideoPlayer />
                 <VideoInfoProgress />
                 <router-view />
@@ -33,6 +33,7 @@ import { ElConfigProvider, ElDialog } from 'element-plus';
 import es from 'element-plus/es/locale/lang/es';
 import { onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 
 import BaseButtonConfirm from './components/common/BaseButtonConfirm.vue';
 import Footer from './components/Footer.vue';
@@ -42,6 +43,7 @@ import { local } from './store';
 import Menu from './views/Menu.vue';
 
 const { locale } = useI18n();
+const route = useRoute();
 const isDark = useDark();
 useToggle(isDark);
 watch(isDark, (v) => {
@@ -110,17 +112,10 @@ body {
     overflow: auto;
     padding: 1rem;
 }
-</style>
 
-<style lang="less">
-// 傻逼PrimeVue的bug，开发者还不当回事
-// https://github.com/primefaces/primevue/issues/4093
-// ElementPlus也不支持表格分页，只能先吃着PrimeVue这坨屎
-.p-datatable-filter-overlay-popover {
-    z-index: 3000 !important;
-}
-
-.p-select-overlay {
-    z-index: 3000 !important;
+.common-layout--home {
+    container: home-layout / inline-size;
+    display: flex;
+    flex-direction: column;
 }
 </style>

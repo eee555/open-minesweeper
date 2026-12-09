@@ -7,66 +7,66 @@
                     <NewsQueue ref="newsPb" category="pb" :is-active="active_news_tab === 'pb'" />
                     <NewsQueue ref="newsLsf" category="lsf" :is-active="active_news_tab === 'lsf'" />
                     <NewsQueue ref="newsEff" category="eff" :is-active="active_news_tab === 'eff'" />
+                    <NewestQueue ref="newest" :is-active="active_news_tab === 'newest'" />
                 </ElTabs>
                 <BaseTextButton
                     class="home-news-refresh" size="small" underline="never"
-                    :disabled="refreshing" :aria-label="t('local.refresh')" @click="refreshCurrentTab"
+                    :disabled="refreshing || coolingDown" :aria-label="t('local.refresh')" @click="refreshCurrentTab"
                 >
-                    <BaseIconRefresh />
+                    <BaseIconTick v-if="coolingDown && !refreshing" class="text-success" />
+                    <BaseIconRefresh v-else :loading="refreshing" />
                     <span>{{ t('local.refresh') }}</span>
                 </BaseTextButton>
             </div>
-            <NormalTournamentQueue />
+            <aside class="home-sidebar">
+                <NormalTournamentQueue />
+                <HomeLinks />
+            </aside>
         </div>
-        <ElTabs v-model="active_tab" type="border-card" style="margin-top: 2%;">
-            <NewestQueue :is-active="active_tab === 'newest'" />
-            <ReviewQueue />
-        </ElTabs>
     </div>
 </template>
 
 <script setup lang='ts'>
 import '@/styles/vendors/element-plus-tabs.less';
 import { ElTabs } from 'element-plus';
-import { ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import HomeLinks from './HomeLinks.vue';
 import NewestQueue from './NewestQueue.vue';
 import NewsQueue from './NewsQueue.vue';
 import NormalTournamentQueue from './NormalTournamentQueue.vue';
-import ReviewQueue from './ReviewQueue.vue';
 
 import BaseTextButton from '@/components/common/BaseTextButton.vue';
-import { BaseIconRefresh } from '@/components/common/icon';
+import { BaseIconRefresh, BaseIconTick } from '@/components/common/icon';
 
-interface NewsQueueHandle {
+interface QueueHandle {
     refresh: () => Promise<void>;
+    loading: boolean;
+    coolingDown?: boolean;
 }
 
-const active_tab = ref('newest');
 const active_news_tab = ref('all');
 
-const newsAll = useTemplateRef<NewsQueueHandle>('newsAll');
-const newsPb = useTemplateRef<NewsQueueHandle>('newsPb');
-const newsLsf = useTemplateRef<NewsQueueHandle>('newsLsf');
-const newsEff = useTemplateRef<NewsQueueHandle>('newsEff');
-const refreshing = ref(false);
+const newsAll = useTemplateRef<QueueHandle>('newsAll');
+const newsPb = useTemplateRef<QueueHandle>('newsPb');
+const newsLsf = useTemplateRef<QueueHandle>('newsLsf');
+const newsEff = useTemplateRef<QueueHandle>('newsEff');
+const newest = useTemplateRef<QueueHandle>('newest');
 
-function currentQueue(): NewsQueueHandle | null {
+const currentQueue = computed(() => {
+    if (active_news_tab.value === 'newest') return newest.value;
     if (active_news_tab.value === 'pb') return newsPb.value;
     if (active_news_tab.value === 'lsf') return newsLsf.value;
     if (active_news_tab.value === 'eff') return newsEff.value;
     return newsAll.value;
-}
+});
+const refreshing = computed(() => currentQueue.value?.loading ?? false);
+const coolingDown = computed(() => currentQueue.value?.coolingDown ?? false);
 
 async function refreshCurrentTab() {
-    if (refreshing.value) return;
-    refreshing.value = true;
-    try {
-        await currentQueue()?.refresh();
-    } finally {
-        refreshing.value = false;
-    }
+    if (refreshing.value || coolingDown.value) return;
+    await currentQueue.value?.refresh();
 }
 
 const i18nMessages = {
@@ -80,48 +80,59 @@ const { t } = useI18n({ messages: i18nMessages });
 <style lang='less'>
 .home-content {
     box-sizing: border-box;
-    container-type: inline-size;
+    display: grid;
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
     min-width: 0;
-    overflow: auto;
-    padding: 1%;
-}
-
-.bottom_tabs {
-    overflow: auto;
-}
-
-.aside-tip-title {
-    font-size: 14px;
-    display: flex;
-    align-items: center;
-    margin-top: 5%;
-}
-
-.text-button:hover {
-    cursor: pointer;
 }
 
 .home-top-row {
     align-items: stretch;
     display: grid;
-    gap: 2%;
+    gap: 12px;
     grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    min-height: 0;
+    min-width: 0;
 }
 
 .home-news-tabs-wrapper {
     display: grid;
+    min-height: 0;
     min-width: 0;
     position: relative;
 }
 
 .home-news-tabs {
-    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     min-width: 0;
 }
 
 /* 给 header 右侧的刷新按钮留出空间，避免与 tab 项重叠。 */
 .home-news-tabs > .el-tabs__header {
+    flex: none;
     padding-inline-end: 96px;
+}
+
+.home-news-tabs > .el-tabs__content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.home-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+}
+
+.home-sidebar > * {
+    flex: none;
 }
 
 .home-news-refresh {
@@ -134,9 +145,23 @@ const { t } = useI18n({ messages: i18nMessages });
     z-index: 1;
 }
 
-@container (max-width: 900px) {
+@container home-layout (max-width: 900px) {
+    .home-content {
+        flex: none;
+        grid-template-rows: auto;
+    }
+
     .home-top-row {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .home-news-tabs {
+        min-height: 300px;
+    }
+
+    .home-news-tabs > .el-tabs__content,
+    .home-sidebar {
+        overflow: visible;
     }
 }
 </style>

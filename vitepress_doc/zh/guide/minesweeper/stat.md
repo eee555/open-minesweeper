@@ -10,7 +10,7 @@ description: 扫雷数据指标详解，包括3BV、ZiNi、bvs、rqp、ioe、stn
 - **单局数据**是每个录像特有的数据。单局数据又分为基础数据和导出数据。
   - [基础数据](#基础数据)是不依赖其他任何数据的数据。基础数据又分为局面数据和输入数据。
     - [局面数据](#局面数据)由雷的排布决定，包括[bv, op, is](#bv-op-is), [zini](#zini), [cell](#cell)。
-    - [输入数据](#输入数据)由玩家输入的鼠标操作决定，包括[time](#time), [path](#path), [cl, ce](#cl-ce), [bvdone, opdone](#bvdone-opdone)。
+    - [输入数据](#输入数据)由玩家输入的鼠标操作决定，包括[time](#time), [path](#path), [cl, ce](#cl-ce), [flag](#flag), [bvdone, opdone](#bvdone-opdone)。
   - [导出数据](#导出数据)是为了评估一局水准，结合若干基础数据计算得到的数据。
     - 基于bv和time的有[bvs, rqp, qg, ios, rv](#bvs-rqp-qg-ios-rv)。
     - 用于评估点击速度的有[ces, cls](#ces-cls)。
@@ -89,6 +89,9 @@ cellx代表数字x的数量。x取值为0到8。
 - 双击点歪；取消双击；试探双击不成功。
 
 不同标准主要的分歧点在于右键无效点击。Minesweeper Arbiter认为`ce`指所有使得局面变化的操作，因此标错雷、取消标雷都算作有效点击。开源扫雷网与元扫雷则更严格，还认为只有正确操作才算`ce`。
+
+### `flag`
+`flag`是标过雷的格子数量：在一个格子上重复标雷不重复计数；标错雷也计入；取消标雷不取消已有计数。
 
 ### `bvdone`, `opdone`
 bvdone意思是已完成bv，opdone意思是已完成op。

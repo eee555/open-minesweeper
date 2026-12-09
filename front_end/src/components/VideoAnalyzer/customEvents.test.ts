@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultAnalyzerConfig } from './config';
 import { counterVariables } from './counter';
 import type { CounterEvent, CounterValues } from './counter';
-import { defaultCustomEvent, eventLineDash, eventOccurs, prepareCustomEvents } from './customEvents';
+import { defaultCustomEvent, eventLineDash, eventOccurs, prepareCustomEvents, prepareCustomEventsAsync } from './customEvents';
 import type { CustomEventDefinition } from './customEvents';
 
 function event(eventIndex: number, timeMs: number, left: number): CounterEvent {
@@ -100,6 +100,22 @@ describe('custom events', () => {
         expect(prepared.get('state')?.pulses).toEqual([{ timeMs: 2, eventIndex: 3 }]);
     });
 
+    it('shares cumulative and rolling sums between synchronous and asynchronous event preparation', async () => {
+        const events = [event(0, 0, 99), event(1, 0, 1), event(2, 2, 3), event(3, 3, 8)];
+        const definitions = [definition('s(left)'), { ...definition('s(left, 2)'), key: 'rolling' }];
+        const prepared = prepareCustomEvents(definitions, events, 3);
+        expect(prepared.get('clicks')?.pulses.map((pulse) => pulse.value)).toEqual([1, 2, 5, 13]);
+        expect(prepared.get('rolling')?.pulses.map((pulse) => pulse.value)).toEqual([1, 2, 4, 11]);
+        expect(await prepareCustomEventsAsync(definitions, events, 3, () => Promise.resolve())).toEqual(prepared);
+    });
+
+    it('uses raw mouse coordinates for cell-based conditions and carries them through event-free milliseconds', () => {
+        const events = [event(0, 0, 0), event(1, 2, 0), event(2, 4, 0)];
+        for (const [index, [x, y]] of [[0, 0], [24, 47], [65535, 65535]].entries()) Object.assign(events[index].values, { x, y, pix_size: 16 });
+        const prepared = prepareCustomEvents([definition('floor(x / pix_size) == 1 and floor(y / pix_size) == 2')], events, 5).get('clicks');
+        expect(prepared?.pulses).toEqual([{ timeMs: 2, eventIndex: 1 }, { timeMs: 3, eventIndex: 1 }]);
+    });
+
     it('does not fabricate events before a replay loads and provides independent style defaults', () => {
         expect(prepareCustomEvents([definition('true')], [], 0).get('clicks')).toEqual({ pulses: [], spans: [] });
         expect(prepareCustomEvents([], [event(0, 0, 1)], 1).size).toBe(0);
@@ -109,5 +125,17 @@ describe('custom events', () => {
         expect(defaultCustomEvent().marker.size).toBe(8);
         expect(defaultCustomEvent().line.width).toBe(2);
         expect(['solid', 'dash', 'dot'].map((style) => eventLineDash(style as CustomEventDefinition['line']['style']))).toEqual(['none', '6 3', '1 3']);
+    });
+
+    it('prepares custom events asynchronously with the same results and progress', async () => {
+        const events = [event(0, 0, 0), event(1, 1, 1)];
+        const definitions = [definition('left')];
+        const progress: [number, number][] = [];
+        const prepared = await prepareCustomEventsAsync(definitions, events, 2, (done, total) => {
+            progress.push([done, total]);
+            return Promise.resolve();
+        });
+        expect(prepared.get('clicks')).toEqual(prepareCustomEvents(definitions, events, 2).get('clicks'));
+        expect(progress.at(-1)).toEqual([1, 1]);
     });
 });

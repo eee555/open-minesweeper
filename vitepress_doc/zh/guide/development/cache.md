@@ -5,6 +5,33 @@ description: 开源扫雷网Redis/Django缓存结构详解，包括录像队列�
 
 # 缓存结构
 
+## 录像分享预览
+
+首版只上线后端，不展示分享 UI。维护者通过 `/video/<id>` 手动验证 QQ 卡片；当前图片接口为 `/api/video/share/v2/<id>.png`。两个端点都只允许 `state` 为 `c/d` 且 `ongoing_tournament=False` 的录像，本人及管理员也不能通过分享端点取得未公开比赛录像。
+
+`VideoModel.board` 位图与 `level` 生成完成棋盘，最多 24×30、16px/格，直接取用随代码发布的 WinmineXP 原生像素图块；OG 宽高与绘图共用尺寸计算。缺少 board 时使用固定的 192×192 占位图。PNG 缓存在 `MEDIA_ROOT/thumbnail/<video_id>-v2-<board和level摘要>.png`，样式版本同时进入对外图片 URL。重新解析后的新摘要不会读取旧缓存，旧版本及旧摘要文件按冷数据回收。删除录像在提交后尽力删除当前已知缓存，不枚举目录。
+
+图片始终通过 `X-Accel-Redirect` 交给现有 Nginx `/internal-media/` location；Django 响应体为空，包括 DEBUG 和占位图。目录不可写、生成失败或转发后文件被清理时允许请求失败，不提供 PNG 直返或 Nginx 错误回跳。图片响应使用 `Cache-Control: no-cache`；站外平台已有卡片的更新时机由平台决定。本地图片验证也需要 Nginx。
+
+Redis 使用 `saolei_website` 连接，只有两个固定键：
+
+| 键 | 值与生命周期 |
+| --- | --- |
+| `video:share-preview:count` | PNG 数量参考值，无 TTL；新增后递增，删除后尽力递减，允许并发失真。 |
+| `video:share-preview:cleanup-pending` | 入队批次 token，`SET NX`，TTL 300 秒；合并重复入队，不作为执行锁。任务结束或入队失败后尽力释放本批次标记。 |
+
+参考计数达到 2 万张，或缺失、无效、为负时，由图片请求入队 `videomanager.tasks.task_cleanup_share_previews`。请求不扫描目录，Redis/入队错误只记录日志。现有单 `db_worker_robust` 串行扫描实际 PNG 数量，达到阈值后按 mtime 从旧到新删除到约 1.6 万张，再重新扫描并回写数量；不凭 Redis 值决定删除量。允许扫描、生成、删除及回写之间的竞态，不使用文件锁或 Redis 执行锁，2 万张不是严格磁盘配额。
+
+清理仅匹配本功能的文件名，不跟随符号链接，不删除临时文件、共用占位图或其他目录内容。手动清理和只校准计数也通过管理命令入队，见[管理命令](./management-commands.md)。首版部署前运行 `prepare_share_preview` 准备共用占位图；没有历史缩略图预热步骤。
+
+## 邮件通知额度
+
+邮件额度不放在 Redis，使用 `userprofile.EmailSentQuota` 的固定主键 `1`，只保存 `quota_date` 与当日保守占额数 `count`。通知与验证码共用 2000 封上限，跨日原地重置，不保存历史行。日期按 `EMAIL_QUOTA_TIME_ZONE` 计算，默认 `Asia/Shanghai`（UTC+8），已对齐确认的供应商重置时区。
+
+并发首次创建先单独提交唯一主键插入，避免 MySQL 重复键共享锁与随后行锁升级产生死锁；随后在独立事务中锁行，重新读取日期、检查限额并加一，提交后才连接 SMTP。失败或超时不退额，同日重启不清零。首次部署应先同步平台当日已用量，之后不重复初始化。
+
+订阅位保存在 `UserProfile.email_notification_mask`，通知语言保存在 `UserProfile.language`（`zh-cn`、`en`、`es`，默认 `en`）。两者只随本人登录及资料响应返回，不进入公开用户缓存；可分别修改，保存时锁定用户行，仅更新提供的偏好。通知复用现有 Django Tasks 数据库队列，没有通知项或摘要表，也不使用 Redis 待发缓存。
+
 ## QQ 登录临时状态
 
 `userprofile/qqconnect/cache.py` 使用 Django 默认 cache，键前缀 `userprofile:qq:`，TTL 统一为 600 秒：`flow:{state}` 保存模式、appid、会话 HMAC 与绑定用户 ID；`active:{session_hmac}` 和 `user:{user_id}` 标识当前有效授权；`used:{state}` 一次性占用或标记撤销。原始 Session key 不进入这些缓存值。
@@ -49,7 +76,7 @@ MSGames 手动列表同步使用 `accountlink.msgames.tasks.task_sync_msgames`�
 
 删除 `UserProfile` 时，`userprofile.signals.delete_user_ms` 在同一删除事务内按真实 `userms_id` 删除关联 `UserMS`，其 `Identifier` 按外键级联删除。实例和 QuerySet 删除均生效；从 `UserMS` 发起的级联沿用原删除收集器，避免重复清理。历史上没有关联用户的 `UserMS` 可用 [cleanup_orphan_userms](./management-commands.md#cleanup-orphan-userms) 分批清理；该命令不写 Redis，已关联用户的记录保留。
 
-纪念账号没有专用缓存，旧身份及 Redis 残留由站长在服务器上使用已有工具清理，尤其不能遗漏普通录像删除后保留的 `newest_queue` 快照。公开姓名与头像沿用现有更新周期，不在网站启动时强制失效；`is_memorial` 行缓存列缺省为 false，其他浏览器可在正常更新前暂时显示旧姓名。建档和补录像规则见 `back_end/saolei/userprofile/README.md`。
+纪念账号没有专用缓存，旧身份及 Redis 残留由站长在服务器上使用已有工具清理，也需核对录像变更缓存中保留的删除记录。公开姓名与头像沿用现有更新周期，不在网站启动时强制失效；`is_memorial` 行缓存列缺省为 false，其他浏览器可在正常更新前暂时显示旧姓名。建档和补录像规则见 `back_end/saolei/userprofile/README.md`。
 
 用户数据库页 `/database/users` 通过 `GET /api/userprofile/query` 直接读库，不使用用户资料 IndexedDB 缓存：录像统计变化不会更新 `UserProfile.date_updated`。查询集中在 `common.services`，每个非空页执行计数、用户及统计、当前页已验证关联 ID 三次查询。`AccountLinkQueue(platform, identifier)` 联合索引用于平台 ID 精确查询，用户外键索引用于分页后的批量读取。接口用法见仓库 `back_end/saolei/userprofile/README.md`。
 
@@ -69,17 +96,15 @@ redis-cli -n 0 DEL io_s_old io_r_old io_s_spds io_r_spds cpus
 
 ## 作品排行
 
-GitHub 仓库使用 `Media.format='g_r'`，`suffix` 保存仓库数字 ID 字符串，继续复用原有四个 ZSET、审核与投喂逻辑，不新增缓存、任务或调度。`MediaOut` 返回 `format` / `suffix`，不再返回 `url` / `embed_url`：普通链接和 B 站嵌入地址由前端生成，GitHub 主页由浏览器按需直接查询，不入本站持久化缓存。
+作品页 `/api/media/works` 直接查询 MySQL，支持类型和语言筛选，默认 `sort=submitted` 按投稿时间 `submitted_at` 倒序，也支持按热度、累计投喂或发表时间 `created_at` 倒序，以原始排序值和 ID 进行游标分页。没有 COUNT / OFFSET，不缓存单件作品排行。四个排序索引为 `(hot_value DESC, id DESC)`、`(likes DESC, id DESC)`、`(created_at DESC, id DESC)`、`(submitted_at DESC, id DESC)`，均不包含 `status`；类型复用 `(format, suffix)` 唯一索引前缀，语言新增单列索引，允许 MySQL 选择过滤和额外排序。旧 `/ranking` 已移除，管理员仍使用 `/latest`。
 
-作品页实时热度 / 累计投喂排序与排行榜页《作品》tab 使用五个固定 Redis key（DB `saolei_website`）：`media:rank:hot`、`media:rank:likes` 是作品维度 zset，`media:rank:user:hot`、`media:rank:user:likes` 是作者维度求和 zset，`media:hot:anchor` 保存 Redis 侧热度基准 `T_r`（ISO 8601 UTC）。四个 zset 没有 TTL，只有 `verified` 作品入榜；`pending` 作品可以投喂但只写数据库，审核通过时按 DB 当前值补齐。作品页按发表时间排序（原《最新》tab）直接查库；待审核作品不再有作品页入口，仅在个人主页与管理端可见。五个固定 key 已纳入服务器监控快照的固定内存统计清单，**没有临时锁 key**。
+Redis 只保留三个固定键：作者汇总榜 `media:rank:user:hot`、`media:rank:user:likes`，以及存储 Redis 热度基准 `T_r` 的 `media:hot:anchor`，没有 TTL。两个 ZSET 只汇总 `verified` 作品；全表统一的 `T_db = Media.hot_value_updated_at` 是数据库基准，作者缓存热度按 `decay(T_db, T_r)` 折算。作品游标接口不再读取或返回 anchor，作者榜响应 anchor 仍为 `T_r`。三个键均纳入监控固定内存清单。
 
-热度采用双基准（维护说明见 `back_end/saolei/media/README.md`）：`T_db` 是 `Media.hot_value_updated_at` 的全表统一值，数据库的 `hot_value` 全部以它为基准；`T_r` 存 `media:hot:anchor`，四个 zset 的 hot 分数以它为基准。两者各自内部自洽、不要求相等，相差一个共同因子 `decay(T_db, T_r)`，排序一致。`T_r` 缺失时首次读写按 `T_db` 用 `SET NX` 初始化；`likes` 不衰减。作品分页响应返回 `T_db`，作品字段与实时热度以 DB 为准；作者榜响应返回 `T_r` 与 zset 原值，由前端按 `0.99 ** ((now - T_r) / 1 天)` 折算，两处 anchor 不可混用。
+投喂已审核作品、审核通过和站长硬删除后，通过 `services.sync_user_scores()` 在数据库聚合作者已审核作品总分，使用 `cache.set_user_scores()` 在一个 `pipeline(transaction=True)` 中覆盖作者两个绝对分数，无剩余作品则移除该作者。请求路径保留 1 秒 Redis 超时；失败只记日志，不回滚业务、不排任务或重试。待审核投稿不改变作者榜，不触发同步。
 
-**写入在请求路径完成**：投喂（仅 `verified`）、审核通过、投稿与站长硬删除在数据库事务提交后调用 `services.sync_media_scores()`，重查 DB 得到该作者所有 `verified` 作品的绝对分数，由 `cache.set_media_scores()` 用一个显式 `pipeline(transaction=True)` 覆盖四个 zset（作品不存在则 `ZREM`）。请求路径使用 1 秒短超时的 Redis 客户端（`MEDIA_SOCKET_TIMEOUT`，现网缓存连接是 5 秒），不吃掉普通 API 的 2 秒网关预算。Redis 异常只记 `media` error 日志：不回滚已提交的数据库事务、不入队后台任务、不重试补偿，残留漂移由低频管理命令纠正。`MULTI/EXEC` 没有回滚，因此绝不把抛异常当作「未写入」；一律写绝对 `ZADD` 而不是 `ZINCRBY`，迟到、乱序或响应丢失都不会重复累加。没有 `media:cache:lock`、`WATCH`、`ZUNIONSTORE`、模型信号或 `on_commit` 回调。
+低频人工 [refresh_media_rankings](./management-commands.md#refresh-media-rankings) 继续支持 `--reference` 推进全表 `T_db`，并重建作者两榜和 `T_r`；`--rebuild-only` 只纠偏，`--check` 只读比较作者榜与数据库。重建先写 `media:rebuild:*` 临时键，再原子发布；并发增量被重建覆盖的短暂漂移沿用原有约定。推进 `T_db` 是罕见维护事件，不兼容此时查询竞态，不额外检测或使游标失效。
 
-`T` 仍需低频推进以防 `1 / decay(T, now)` 长期指数增长到浮点上溢，但不需要月度作业：APScheduler 的 `refresh_media_hot_reference` 作业、media 的后台同步任务、任务清理配置与任务重启服务均已删除。低频人工执行 [refresh_media_rankings](./management-commands.md#refresh-media-rankings)：`--reference` 在数据库事务内用 `F()` 把全表 `hot_value` 乘 `decay(T_db_old, T_new)` 并写入新 `T_db`，再全量重算四个 zset、与 `T_r` 一起原子发布；`--rebuild-only` 只纠偏；`--check` 只读巡检，按 `decay(T_db, T_r)` 从 DB 派生期望分数，漂移或 `T_r` 缺失以非零退出码告警，可接入外部定时巡检。命令不进部署流程、不持锁、不阻塞请求写；执行期间正式 key 上的增量可能被 `rename` 覆盖而短暂漂移，数据库始终正确，重跑即可收敛。
-
-驳回只发生在 `pending`，从未入榜，不需要回退。全量重建只读取 `verified` 行，写入 `media:rebuild:*` 临时 key 后在一次 `MULTI/EXEC` 里 `rename` 四个正式 zset 并发布 `T_r`；失败时旧榜保留并抛 `CommandError`，提示 `T_db` 已是权威值、重跑命令。缓存滞后时人工执行 `--rebuild-only` 恢复。
+新版本上线且旧进程全部退出后，定向删除废弃键 `media:rank:hot`、`media:rank:likes`。不要连带删除作者两榜或 anchor。GitHub 来源仍使用 `g_r` 与仓库数字 ID，不增加外站缓存或同步任务。
 
 ## 服务器监控快照
 
@@ -102,8 +127,8 @@ Redis 分类只读取业务代码直接确定的 DB 0 key，不执行 `SCAN`、`
 | 分类 | key 来源 |
 | --- | --- |
 | PB 榜 | `PBRankingCache.counts_key`；固定 hash 的 `HKEYS` 经校验后构造小榜 key；从 `UserProfile` 主键顺序每批最多 1,000 个 ID 构造用户 hash key。PB 衍生榜另由 `PBDerivedCache().keys()` 枚举 3 个成绩 hash 与 132 个小榜 key，均计入 `pb_rankings` 分类。元数据缺失不发现 key、不触发重建。 |
-| 其他排行榜 | 扫雷网与强无猜各自的 `SpeedRankingCache(name, stats=RANK_STATS).keys`（各两个大榜，共 36 个 key）、`TopRankingCache().keys`、`ThrpRankingCache().keys`、`NFIOERankingCache().keys`、`TPERankingCache().keys`、`MiniGameRankingCache().keys`、`MEDIA_CACHE_KEYS`（5 个媒体统计键）、四种自定义 pluck 配置的 rank/detail key、比赛用户榜 key 和积分时间 key；当前共 197 个 key。 |
-| 最新录像 | `newest_cache.key`（`newest_queue`）。 |
+| 其他排行榜 | 扫雷网与强无猜各自的 `SpeedRankingCache(name, stats=RANK_STATS).keys`（各两个大榜，共 36 个 key）、`TopRankingCache().keys`、`ThrpRankingCache().keys`、`NFIOERankingCache().keys`、`TPERankingCache().keys`、`PathRankingCache().keys`、`MiniGameRankingCache().keys`、`MEDIA_CACHE_KEYS`（3 个作者统计键）、四种自定义 pluck 配置的 rank/detail key、比赛用户榜 key 和积分时间 key；当前共 214 个 key。 |
+| 录像最近变更 | `video_updates_cache.key` 及 `video_updates_cache.metadata_key`，分别保存时间索引和动态快照。 |
 | 其他 | `INFO memory.used_memory` 减去前三类；包含其他业务、会话、同实例 DB 1 通用缓存、孤立/历史/临时 key 和 Redis 开销，不枚举 DB 1。 |
 
 所有已知 key 去重后以 `pipeline(transaction=False)` 每批最多 100 个执行 `MEMORY USAGE ... SAMPLES 5`，不存在的 key 为 0。该结果为估算，`redis.estimated=true`、`redis.samples=5`；总量为实例 `used_memory`，不同于进程 RSS/PSS。分类合计大于实例总量时不发布分布。两块共享 5 秒协作式采集预算，另限制最多 5,000 个进程和 50,000 个 key；阻塞中的 socket/查询仍受各自超时控制，因此 5 秒不是硬中断时限。
@@ -128,7 +153,7 @@ Redis 分类只读取业务代码直接确定的 DB 0 key，不执行 `SCAN`、`
 
 前端 `user-info` 的姓名列直接兼容隐藏标记 `hidden`，无需调整数据库版本或检查间隔。资料保存成功后，`invalidateUserInfo(id)` 删除该用户的本地缓存并通知已挂载的 `PlayerName` 重新读取公开姓名；失效前发出的响应不会写回旧值。缓存删除失败时不影响已保存的设置，跳过该用户的旧缓存并重置检查时间以便重试。资格及隐藏状态变更更新 `date_updated`，其他浏览器仍由现有 `infoupdated` 流程按正常周期更新。Redis 排行继续只引用用户 ID。缓存流程见仓库 `front_end/src/services/userService.md`；授权、展示与迁移约定见 `back_end/saolei/userprofile/README.md`。
 
-独立的本地初始化脚本 `dangerzone/init_local_test.py` 会清空本地 `saolei_website` Redis 数据库（包含会话），然后根据导入的公开录像重建竞速榜（扫雷网普通/NF、强无猜普通/NF、PB 普通/NF、PB 衍生三大榜、top 十八项及锚点）、效率 Thrp 榜、pluck 纪录缓存和录像状态队列。PB 衍生榜由 `rebuild_pb_ranks` 末尾统一重建，不单独扫描录像表。在 `back_end/saolei` 目录使用 `python -m dangerzone.init_local_test` 启动。只允许本地测试配置，并拒绝存在 `.production` 标记的环境；不注册 `import_public_data` 管理命令。详情及数据缺失限制见[本地公开数据快照](./management-commands.md#本地公开数据快照)。
+独立的本地初始化脚本 `dangerzone/init_local_test.py` 会清空本地 `saolei_website` Redis 数据库（包含会话），然后根据导入的公开录像重建竞速榜（扫雷网普通/NF、强无猜普通/NF、PB 普通/NF、PB 衍生三大榜、top 十八项及锚点）、效率榜（Thrp、NF IOE、TPE、Path）、pluck 纪录缓存和录像状态队列。PB 衍生榜由 `rebuild_pb_ranks` 末尾统一重建，不单独扫描录像表。在 `back_end/saolei` 目录使用 `python -m dangerzone.init_local_test` 启动。只允许本地测试配置，并拒绝存在 `.production` 标记的环境；不注册 `import_public_data` 管理命令。详情及数据缺失限制见[本地公开数据快照](./management-commands.md#本地公开数据快照)。
 
 ### 标识管理
 
@@ -156,9 +181,9 @@ PB 衍生榜由 `speedranking.pb_derived.cache.PBDerivedCache` 管理：三个 `
 
 ### 效率榜 `effranking`
 
-Thrp 使用一个个人纪录 hash 和五个排序 zset，NF IOE 独立使用一个 hash 和四个 zset，TPE/TPE2/TPE3 共用一个 hash 和九个 zset，见下方数据结构表。编码、选优和事务边界统一见 `back_end/saolei/effranking/README.md`；首次部署及缓存丢失后执行指定大榜的 [rebuild_eff_ranks](./management-commands.md#rebuild-eff-ranks)，查询不自动回源。
+Thrp 使用一个个人纪录 hash 和五个排序 zset，NF IOE 独立使用一个 hash 和四个 zset，TPE/TPE2/TPE3 共用一个 hash 和九个 zset，Path 独立使用一个 hash 和十二个 zset，见下方数据结构表。编码、选优和事务边界统一见 `back_end/saolei/effranking/README.md`；首次部署及缓存丢失后执行指定大榜的 [rebuild_eff_ranks](./management-commands.md#rebuild-eff-ranks)，查询不自动回源。
 
-本地公开快照初始化显式重建这三个效率大榜。
+本地公开快照初始化显式重建这四个效率大榜。
 
 ```dot
 digraph cache {
@@ -247,7 +272,7 @@ digraph cache {
         video_download [label="/api/video/download/{video_id}"];
         video_query [label="/api/video/query"];
         video_query_by_id [label="/api/video/query_by_id"];
-        newest_queue [label="/api/video/newest_queue"];
+        latest_video_updates [label="/api/video/updates/latest\n/api/video/updates"];
     }
 
     subgraph db_nodes {
@@ -257,7 +282,6 @@ digraph cache {
         accountlinkqueue_db [label="AccountLinkQueue\nplatform accounts"];
         accountlinkplatform_db [label="AccountSaolei\nAccountMinesweeperGames\nAccountBilibili\nAccountWorldOfMinesweeper\nAccountQQ", width=3.0, height=1.4];
         videosaolei_db [label="VideoSaolei"];
-        custom_pluck_db [label="CustomPluckRecord"];
         minigame_db [label="MiniGameBestScore"];
         identifier_db [label="Identifier"];
         userms_db [label="UserMS", width=3, height=3, fontsize=30];
@@ -274,7 +298,7 @@ digraph cache {
         pluck_rank_cache [label="customranking:pluck:{level}:rank\nzset"];
         pluck_detail_cache [label="customranking:pluck:{level}:detail\nhash"];
         minigame_cache [label="minigame:{rank|detail|ready}:v1:{ranking_key}\nzset / hash / string"];
-        newest_cache [label="newest_queue\nhash"];
+        video_updates_cache [label="video:recent-updates\nzset + metadata Hash"];
         tournament_cache [label="tournament:normal\nhash\nsubclass + data", width=2.6, height=1.0];
         participant_cache [label="tournament:normal:participants\nhash", width=3.2, height=0.9];
         tournament_user_rank_cache [label="tournament:user:{field}\nzset\nmember = user_id", width=3.4, height=1.0];
@@ -302,14 +326,12 @@ digraph cache {
             color="${#f59e0b|#d97706}"
         ];
         capture_video_update [label="capture_video_update"];
-        refresh_state_queue_on_video_save [label="refresh_state_queue_on_video_save"];
+        publish_video_updates_on_save [label="publish_video_updates_on_save"];
         delete_video_expansion [label="delete_video_expansion"];
         update_video_count_on_video_save [label="update_video_count_on_video_save"];
         update_video_count_on_video_delete [label="update_video_count_on_video_delete"];
         refresh_custom_pluck_rank_on_video_save [label="refresh_custom_pluck_rank_on_video_save"];
         refresh_custom_pluck_rank_on_video_delete [label="refresh_custom_pluck_rank_on_video_delete"];
-        update_custom_pluck_cache_on_record_save [label="update_custom_pluck_cache_on_record_save"];
-        update_custom_pluck_cache_on_record_delete [label="update_custom_pluck_cache_on_record_delete"];
         checkin_video_before_create [label="checkin_video_before_create"];
         add_created_video_to_checked_tournaments [label="add_created_video_to_checked_tournaments"];
         update_cache_on_tournament_delete [label="update_cache_on_tournament_delete"];
@@ -319,6 +341,7 @@ digraph cache {
         update_best_score_on_weekly_participant_save [label="update_best_score_on_weekly_participant_save", width=3.7, height=0.8];
         update_best_score_on_gsc_participant_delete [label="update_best_score_on_gsc_participant_delete", width=3.5, height=0.8];
         update_best_score_on_weekly_participant_delete [label="update_best_score_on_weekly_participant_delete", width=3.8, height=0.8];
+        select_weekly_tournament_before_participant_delete [label="select_weekly_tournament_before_participant_delete", width=4.2, height=0.8];
         update_best_score_on_weekly_eff_participant_save [label="update_best_score_on_weekly_eff_participant_save", width=3.9, height=0.8];
         update_best_score_on_weekly_eff_participant_delete [label="update_best_score_on_weekly_eff_participant_delete", width=4.0, height=0.8];
         remove_participant_cache_on_delete [label="remove_participant_cache_on_delete"];
@@ -365,7 +388,7 @@ digraph cache {
     task_db -> monitor_sampler;
     video_db -> monitor_sampler;
     userprofile_db -> monitor_sampler [label="PB user IDs"];
-    newest_cache -> monitor_sampler [label="MEMORY USAGE"];
+    video_updates_cache -> monitor_sampler [label="MEMORY USAGE"];
     monitor_sampler -> monitor_snapshot -> monitor_summary;
 
     // common API
@@ -383,12 +406,14 @@ digraph cache {
     video_db -> add_identifier;
     add_identifier -> identifier_db;
     add_identifier -> userms_db;
-    add_identifier -> custom_pluck_db;
+    add_identifier -> pluck_rank_cache [label="on_commit"];
+    add_identifier -> pluck_detail_cache [label="on_commit"];
     userms_db -> del_identifier;
     video_db -> del_identifier;
     del_identifier -> identifier_db;
     del_identifier -> userms_db;
-    del_identifier -> custom_pluck_db;
+    del_identifier -> pluck_rank_cache [label="on_commit"];
+    del_identifier -> pluck_detail_cache [label="on_commit"];
 
 
     // tournament API
@@ -503,9 +528,9 @@ digraph cache {
     task_gsc_finish -> participant_db [label="score/rank"];
     task_gsc_finish -> tournament_db [label="state write"];
     task_gsc_finish -> tournament_user_db [label="ensure_tournament_users: create missing"];
-    task_gsc_finish -> newest_cache [label="restore queues"];
-    task_gsc_finish -> freeze_cache [label="restore queues"];
-    task_gsc_finish -> review_cache [label="restore queues"];
+    task_gsc_finish -> video_updates_cache [label="publish updates"];
+    task_gsc_finish -> freeze_cache [label="publish updates"];
+    task_gsc_finish -> review_cache [label="publish updates"];
     task_gsc_finish -> pluck_rank_cache [label="restore pluck"];
     task_gsc_finish -> pluck_detail_cache [label="restore pluck"];
     task_gsc_finish -> task_award_tournament [label="enqueue"];
@@ -543,9 +568,9 @@ digraph cache {
     task_weekly_finish -> participant_db [label="score/rank"];
     task_weekly_finish -> tournament_db [label="state write"];
     task_weekly_finish -> tournament_user_db [label="ensure_tournament_users: create missing"];
-    task_weekly_finish -> newest_cache [label="restore queues"];
-    task_weekly_finish -> freeze_cache [label="restore queues"];
-    task_weekly_finish -> review_cache [label="restore queues"];
+    task_weekly_finish -> video_updates_cache [label="publish updates"];
+    task_weekly_finish -> freeze_cache [label="publish updates"];
+    task_weekly_finish -> review_cache [label="publish updates"];
     task_weekly_finish -> pluck_rank_cache [label="restore pluck"];
     task_weekly_finish -> pluck_detail_cache [label="restore pluck"];
     task_weekly_finish -> task_award_tournament [label="enqueue"];
@@ -564,7 +589,7 @@ digraph cache {
     tournament_user_db -> task_weekly_eff_finish [label="ensure users"];
     task_weekly_eff_finish -> participant_db [label="float scores/ranks"];
     task_weekly_eff_finish -> tournament_db [label="AWARDED"];
-    task_weekly_eff_finish -> newest_cache [label="reveal queues"];
+    task_weekly_eff_finish -> video_updates_cache [label="publish updates"];
     task_weekly_eff_finish -> task_award_tournament [label="enqueue"];
     task_weekly_eff_finish -> task_weekly_eff_refresh_best [label="enqueue"];
     participant_db -> task_weekly_eff_refresh_best [label="read"];
@@ -589,15 +614,15 @@ digraph cache {
     video_db -> video_query;
     userprofile_db -> video_query_by_id;
     video_db -> video_query_by_id;
-    newest_cache -> newest_queue;
+    video_updates_cache -> latest_video_updates;
 
     // videomanager signals
     video_db -> capture_video_update [label="pre_save"];
     video_db -> capture_video_update [label="read"];
-    video_db -> refresh_state_queue_on_video_save [label="post_save"];
-    video_db -> refresh_state_queue_on_video_save [label="O2O read"];
-    userprofile_db -> refresh_state_queue_on_video_save [label="FK read"];
-    refresh_state_queue_on_video_save -> newest_cache [label="write/delete"];
+    video_db -> publish_video_updates_on_save [label="post_save"];
+    video_db -> publish_video_updates_on_save [label="O2O read"];
+    userprofile_db -> publish_video_updates_on_save [label="FK read"];
+    publish_video_updates_on_save -> video_updates_cache [label="write/delete"];
     video_db -> delete_video_expansion [label="post_delete"];
     delete_video_expansion -> video_db [label="delete expansion in transaction"];
 
@@ -620,24 +645,14 @@ digraph cache {
 
     // customranking signals
     video_db -> refresh_custom_pluck_rank_on_video_save [label="post_save"];
-    video_db -> refresh_custom_pluck_rank_on_video_save [label="read best"];
-    userprofile_db -> refresh_custom_pluck_rank_on_video_save [label="FK read"];
-    custom_pluck_db -> refresh_custom_pluck_rank_on_video_save [label="read"];
-    refresh_custom_pluck_rank_on_video_save -> custom_pluck_db [label="write/delete"];
+    video_db -> refresh_custom_pluck_rank_on_video_save [label="on_commit read current / backfill"];
+    pluck_rank_cache -> refresh_custom_pluck_rank_on_video_save [label="read current record"];
+    pluck_detail_cache -> refresh_custom_pluck_rank_on_video_save [label="read current record"];
+    refresh_custom_pluck_rank_on_video_save -> pluck_rank_cache [label="on_commit write/delete"];
+    refresh_custom_pluck_rank_on_video_save -> pluck_detail_cache [label="on_commit write/delete"];
     video_db -> refresh_custom_pluck_rank_on_video_delete [label="post_delete / on_commit read remaining"];
-    refresh_custom_pluck_rank_on_video_delete -> custom_pluck_db [label="on_commit backfill/write/delete"];
     refresh_custom_pluck_rank_on_video_delete -> pluck_rank_cache [label="on_commit write/delete"];
     refresh_custom_pluck_rank_on_video_delete -> pluck_detail_cache [label="on_commit write/delete"];
-
-    custom_pluck_db -> update_custom_pluck_cache_on_record_save [label="post_save"];
-    video_db -> update_custom_pluck_cache_on_record_save [label="FK read"];
-    update_custom_pluck_cache_on_record_save -> pluck_rank_cache [label="write"];
-    update_custom_pluck_cache_on_record_save -> pluck_detail_cache [label="write"];
-
-    custom_pluck_db -> update_custom_pluck_cache_on_record_delete [label="post_delete"];
-    custom_pluck_db -> update_custom_pluck_cache_on_record_delete [label="on_commit read current"];
-    update_custom_pluck_cache_on_record_delete -> pluck_rank_cache [label="on_commit write/delete"];
-    update_custom_pluck_cache_on_record_delete -> pluck_detail_cache [label="on_commit write/delete"];
 
     // tournament signals
     video_db -> checkin_video_before_create [label="pre_save"];
@@ -686,8 +701,11 @@ digraph cache {
 
     participant_db -> update_best_score_on_weekly_participant_delete [label="post_delete"];
     participant_db -> update_best_score_on_weekly_participant_delete [label="query best"];
-    tournament_db -> update_best_score_on_weekly_participant_delete [label="FK/subclass read"];
-    tournament_user_db -> update_best_score_on_weekly_participant_delete [label="read"];
+    participant_db -> select_weekly_tournament_before_participant_delete [label="pre_delete"];
+    tournament_db -> select_weekly_tournament_before_participant_delete [label="FK/subclass read"];
+    select_weekly_tournament_before_participant_delete -> update_best_score_on_weekly_participant_delete [label="instance.tournament / format"];
+    select_weekly_tournament_before_participant_delete -> revoke_rank_score_on_participant_delete [label="instance.tournament / format"];
+    tournament_user_db -> update_best_score_on_weekly_participant_delete [label="read/create"];
     update_best_score_on_weekly_participant_delete -> tournament_user_db [label="write best"];
 
     participant_db -> update_best_score_on_weekly_eff_participant_save [label="post_save"];
@@ -721,7 +739,7 @@ digraph cache {
 
 ## 缓存数据结构
 
-最新录像队列明确保持独立快照语义：删除 `VideoModel` 不移除 `newest_queue` 项，读取接口也不查询数据库过滤，因此可能返回已删除录像 ID。条目只按既有上限裁剪或由管理员单独移除。
+首页与爬虫统一使用最近变更缓存。删除录像只发布 ID，以空 JSON 覆盖旧动态快照，计入最近 1000 条；客户端先移除变化 ID 的旧条目和解析缓存，再重建仍能获取元信息及详情的录像，正常缺失直接跳过，不补齐名额。API 层统一过滤当前隐藏录像，已不存在的录像仅返回 ID。
 
 报名 HSET 的 field 仍按用户划分；`update_participant`、`remove_participant` 及比赛结束清理用同一 `WATCH / MULTI / EXEC` 读改写路径。清理扫描只枚举用户，修改时重读当前列表，避免覆盖另一场新报名；同时监听 NORMAL 比赛 HSET，避免比赛已移出缓存后迟到的保存回调重新加入报名。删除回调携带旧 participant ID，不删除同场后来重新创建的报名。这里没有新增 Redis 锁 key。
 
@@ -731,7 +749,7 @@ digraph cache {
 
 三个赛种的结束任务最早在原 `end_time + 1 小时` 执行，期间保留 NORMAL 和报名缓存；GSC 重启同样遵守该下限。这里只缓冲截止前已经进入保存流程的上传，不延长比赛/个人窗口，不改变积分衰减时间。异常保存超过一小时仍可能交错；个人窗口过后重置报名也不额外等待在途上传，本次不增加在途计数或结算锁。
 
-自定义 pluck 录像删除后，在事务提交时从剩余合格录像补位 `CustomPluckRecord` 和对应 Redis 项；纪录删除后的缓存同步也提交后重读当前数据库状态，回滚不发布这两项更新。
+自定义 pluck 纪录仅存 Redis。录像保存、删除和批量状态更新在事务提交后比较当前缓存；只有失效录像保持的分类才从剩余合格 `VideoModel` 补位，回滚不发布。更新失败记录日志，不阻断其他提交回调；不加 WATCH、锁或自动重试，异常纪录由管理员修复。
 
 比赛录像普通删除不立即重算，暂时保留已结算成绩、名次、积分和历史最好成绩，不刷新对应比赛积分与 best 排行。显式重算按赛种及成绩来源处理：打卡赛和 GSC 录像来源排除已删除录像，GSC 手工来源保留输入成绩，但两种来源均参与全场排名及积分更新。各新赛种须定义自己的删除、重算及 best 维护规则。站长 API 已返回受影响比赛 ID 并记录日志警告，隐藏中文页面已提供删除警告和确认；未来通知主办方的私信尚未实现，方案见仓库 `back_end/saolei/tournament/VIDEO_DELETION_PLAN.md`。
 
@@ -744,20 +762,24 @@ digraph cache {
 | `minigame` | `minigame:rank:v1:{ranking_key}` | zset | `member = player_id`，score 为原始整数毫秒。 |
 | `minigame` | `minigame:detail:v1:{ranking_key}` | hash | `field = player_id`，value 为 `{score, achieved_at}` JSON。 |
 | `minigame` | `minigame:ready:v1:{ranking_key}` | string | `1` 表示整榜已初始化；空榜也保留，无 TTL。 |
-| `videomanager` | `newest_queue` | hash | `field = video_id`；JSON 仅包含 `state`、`time`、`player_id`。最新录像接口直接读取 Hash 快照并转换成元信息数组，不查询数据库；队列只写入公开录像，因此响应的 `ongoing_tournament` 为 `false`。解析字段由浏览器录像缓存补全；后台任务每天 01:08 按 `time` 保留最新 1000 条，时间相同时保留 ID 较大的录像，不再按天数过期。写入时不裁剪，允许暂时超过上限；裁剪使用 Python 排序和普通 Redis 删除操作，管理命令复用同一逻辑。`freeze_queue`、`review_queue` 已停止维护，遗留 key 由升级命令删除。 |
+| `videomanager` | `video:recent-updates:metadata` | hash | field 为录像 ID；JSON 保存玩家 ID、上传时间、审核状态和公开标记。删除时仅发布 ID，以空 JSON 覆盖旧快照；快照缺失时仍返回变化 ID，不增加删除标记。通过 django-redis 原生连接的 `transaction()` 和事务 pipeline 与时间索引原子批量更新和清理，不使用 Lua；WATCH 两个 key，并发冲突时重读后提交。首页与爬虫共享，不再维护 `newest_queue`。 |
+| `videomanager` | `video:recent-updates` | zset | member 为录像 ID，score 为不倒退的 Unix 毫秒发布时间。`GET /api/video/updates?since=...` 按修改时间升序返回全部保留变更，包含边界且不截断；`GET /api/video/updates/latest?since=...` 固定返回最近 1000 条变更，按修改时间降序返回，删除同样占位，并额外返回 `since_index`：前 `since_index` 条为 `updated_at >= since` 的新变更，其余为旧条目。`since` 为包含边界的毫秒时间戳，latest 可省略，默认 0。两个接口均返回 `{next_since, items}`，latest 另含 `since_index`，条目不带 `updated_at`；游标取本次读取的最大更新时间，未读取到记录时沿用 `since`。首页加载和手动刷新都请求带 `since` 的 latest，新段强制重建解析缓存，旧段从 IndexedDB 补全静态字段，仅持久化游标。每小时由 APScheduler 直接原子删除超过 24 小时且不属于最近 1000 条的索引和快照；不足 1000 条全部保留，不设置 key TTL。写入失败记日志、读取失败返回 503，不自动重试或回填历史；两份 key 计入 `latest_videos` 内存分类。 |
 | `effranking` | `effranking:thrp:records` | hash | `field = player_id`；完整个人纪录 JSON。普通 `b/i/e` 为 `null` 或 `{value, video_id, upload_time}`；`e_nf` 为 `null` 或 `{value, video_ids}`，满分时含全部达成录像，否则只含最佳一局。sum 不重复存储。 |
 | `effranking` | `effranking:thrp:{stat}` | zset | `stat = b/i/e/sum/e_nf`；`member = player_id`。原有四项编码六位小数成绩和分钟级达成时间；高级 NF 使用负 Thrp，满分后使用负达成局数。统一升序读取，不用于恢复成绩。 |
 | `effranking` | `effranking:nf_ioe:records` | hash | `field = player_id`；完整 `b/i/e` 纪录，每项为 `null` 或 `{value, video_id, timems}`；sum 从原始成绩计算，不重复存储。 |
 | `effranking` | `effranking:nf_ioe:{stat}` | zset | `stat = b/i/e/sum`；`member = player_id`；score 取业务分值的负数，满分单项比较用时，满分总和只比较高级用时。 |
 | `effranking` | `effranking:tpe:records` | hash | `field = player_id`；完整 `i/i2/i3/e/e2/e3` 纪录，各自为 `null` 或 `{value, video_id}`；value 为对应公式未舍入的秒数，三个合计不重复存储。 |
 | `effranking` | `effranking:tpe:{stat}` | zset | `stat = i/i2/i3/e/e2/e3/sum/sum2/sum3`；`member = player_id`；score 直接用对应公式值，升序且不编码 tie-breaker。每个合计要求对应中高级均有纪录，零值有效。 |
+| `effranking` | `effranking:path:records` | hash | `field = player_id`；九项 `{b/i/e}_{path/cpath/epath}`，各为 `null` 或 `{value, video_id}`；不重复存储合计。 |
+| `effranking` | `effranking:path:{stat}` | zset | `stat = {b/i/e/sum}_{path/cpath/epath}`；`member = player_id`，score 为原始值，升序。各指标独立选优，0 有效，NULL 缺失；对应三级别齐备才入合计。 |
 | `customranking` | `customranking:pluck:{level}:rank` | zset | `member = player_id`；`score = pluck`，当 `pluck == 0` 时使用 `timems - MAX_TIMEMS` 降低 0 碰撞风险。 |
 | `customranking` | `customranking:pluck:{level}:detail` | hash | `field = player_id`；JSON 包含 `video_id`、`timems`、`upload_time`。展示用的模式和 3BV 通过录像缓存补全；排序 zset 保持原编码。 |
-| `tournament` | `tournament:normal` | hash | `field = tournament_id`；`value = CachedTournament JSON`，包含 `id`、`state`、`subclass`、`host_id`、`start_time`、`end_time`、`data`。GSC data 为 `order`、`token`；竞速赛为 `year`、`week`、`tournament_format`；效率赛为 `year`、`week`，不含 format。 |
+| `tournament` | `tournament:normal` | hash | `field = tournament_id`；`value = CachedTournament JSON`，包含 `id`、`state`、`subclass`、`host_id`、`start_time`、`end_time`、`data`。GSC 和小金羊杯 data 为 `order`、`token`；竞速赛为 `year`、`week`、`tournament_format`；效率赛为 `year`、`week`，不含 format。 |
 | `tournament` | `tournament:normal:participants` | hash | `field = user_id`；`value = list[CachedNormalParticipant] JSON`，每项包含 `id`、`token`、`arbiter_identifier`、`tournament`、`start_time`、`end_time`。 |
+| `tournament` | `tournament:minigsc:publicize:{tournament_id}` | hash | `field = user_id`；`value = 1` 表示参赛者选择在主办方网站公开成绩，`0`/缺失表示不公开。只在比赛期间由本人写入，不入库；公开接口按届读取全体参赛者选择，比赛移出缓存或参赛者删除时清理。 |
 | `tournament` | `tournament:user:score_current` | zset | `member = user_id`；`score = score_current × tournament_score_decay_factor(last_updated, 缓存时间基准)`；所有成员使用同一时间基准。数据库 `score_current = 0` 时不写入。 |
 | `tournament` | `tournament:user:score_current:last_updated` | string | 带时区的 ISO datetime；当前积分 zset 的年度统一锚点，正常为当年 1 月 1 日 00:00 UTC。由年度 APScheduler 任务更新；普通积分发放不推进。调度任务延迟时继续统一使用旧锚点。 |
-| `tournament` | `tournament:user:score_total` / `gsc_total` / `gsc_best` / `weekly_total` / `weekly_classic_total` / `weekly_classic_best` / `weekly_eff_total` / `weekly_eff_best` | zset | `member = user_id`；score 为对应字段值，total 默认 0 不入榜，GSC/竞速 best 默认整数哨兵、效率 best 默认 NULL 不入榜。效率 best 直接存原始浮点成绩，不编码年/周。 |
+| `tournament` | `tournament:user:score_total` / `gsc_total` / `gsc_best` / `minigsc_total` / `minigsc_best` / `weekly_total` / `weekly_{classic,nf,qwc,qwc_nf}_{total,best}` / `weekly_eff_total` / `weekly_eff_best` | zset | `member = user_id`；score 为对应字段值，total 默认 0 不入榜，GSC/小金羊杯/竞速 best 默认整数哨兵、效率 best 默认 NULL 不入榜。GSC 和小金羊杯 best 分别编码各自 37 局和 18 局成绩，互不合并；竞速四套 best 分别编码成绩及年/周；效率 best 直接存原始浮点成绩，不编码年/周。 |
 | `article` | `articles` | list | 文章目录项字符串，来自 `assets/article` 或静态目录下的文章文件。 |
 | `news` | `news:events:v1` | hash | `field = 事件 id`；value 为事件 JSON，含 `id`、`category`、`occurred_at`（毫秒）、`player_id` 与 `payload`。hash 的 field 没有 TTL，过期和超量条目由写入方按索引显式回收。 |
 | `news` | `news:idx:all:v1` | zset | `member = 事件 id`，score 为毫秒时间戳；「全部」分类倒序读取。 |
@@ -765,31 +787,33 @@ digraph cache {
 
 新闻事件只来自排行榜当次发生的变化，不做全量重建，也不保留历史。默认回收规则：只删除既超出最新 200 条、又早于 7 天的记录，因此 7 天内的新闻全部保留（即使超过 200 条），最新的 200 条也全部保留（即使超过 7 天）：每次写入先把 `news:idx:all:v1` 中排名 200 之后、且早于 TTL 的 id 取出，在同一个 pipeline 里从 hash 与全部索引中删除，再写入新事件并刷新各 key 的 TTL。事件源来自 `speedranking` 与 `effranking` 两个 app。`speedranking` 在写入前备好待修改玩家的旧快照，写入软实力索引后、刷新锚点前再取一次新快照；`pb` 由 PB 榜刷新 rank 后筛选终点前 10 的纪录刷新，`lsf` 仅在真实 LSF 值变化且新名次进入前 36 时发布；批量刷榜按变动项逐条推送，每条变动带造成它的录像 id。删除路径不发布新闻，锚点变化触发的 `soft_refresh_requested` 与后台全局软实力重建也不产生新闻。
 
-`effranking` 的单录像与批量加入路径发布 `eff` 分区，仅覆盖 Thrp 和 NF IOE，TPE 系列不发布新闻。按写入前后的 score 判断是否进步，旧名次在写入前读取，新名次由写入 pipeline 中的 ZRANK 取得。补位变差、批量移除、管理员修复与全量重建不发布。各榜 payload、合计资格及展示规则统一见 `back_end/saolei/effranking/README.md` 的「首页新闻」，不在缓存文档重复维护。
+`effranking` 的单录像与批量加入路径发布 `eff` 分区，覆盖 Thrp、NF IOE 和 Path，TPE 系列不发布新闻。按写入前后的 score 判断是否进步，旧名次在写入前读取，新名次由写入 pipeline 中的 ZRANK 取得。补位变差、批量移除、管理员修复与全量重建不发布。各榜 payload、合计资格及展示规则统一见 `back_end/saolei/effranking/README.md` 的「首页新闻」，不在缓存文档重复维护。
 
-`TournamentUser` 是比赛积分持久化汇总表，Redis 用 9 个 zset 排序；total 降序，三类 best 升序。站内用户创建任意已支持赛种的 participant 时，信号在当前数据库事务内补建 `TournamentUser`，删除报名不删除该用户汇总。匿名用户数据库为 NULL，API 输出 user_id=0，不进入积分排行。原 `weekly_classic_total` 和 `weekly_classic_best` 保留，前端只精简重复展示。
+`TournamentUser` 是比赛积分持久化汇总表，Redis 用 17 个 zset 排序；total 降序，GSC、小金羊杯、四种竞速赛制和效率 best 均升序。站内用户创建任意已支持赛种的 participant 时，信号在当前数据库事务内补建 `TournamentUser`，删除报名不删除该用户汇总。匿名用户数据库为 NULL，API 输出 user_id=0，不进入积分排行。竞速每周仅一场，format 为经典 `c`、NF `n`、强无猜 `q` 或强无猜NF `f`，各自维护 total/best；`weekly_total` 是四个分项总积分之和。仅更新比赛所属赛制，不按录像是否同时满足其他赛制重复发分或刷新 best。
 
 GSC、竞速及效率 finish 任务先补齐用户汇总，再清理无录像参赛者、刷新成绩和名次、设为 AWARDED、批量公开录像，并排队独立的积分和 best 任务。结束任务不早于原 end_time 后一小时，个人时间窗口和积分衰减仍使用原结束时间。worker 单进程串行，后续两项任务没有顺序依赖；人工重算、缓存重建避免与其重叠。积分按新旧 rank_score 差额修正，批量写库，提交后批量刷新相关 zset。
 
 效率赛只统计 OFFICIAL、标准模式的中高级录像，用原始 `timems * cl² / (1000 * bv²)` 浮点值选取 2 高 5 中，分别以 240、60 为严格上限及缺项值。效率 best 及其独立年/周字段一起写库，无成绩时为 NULL；GSC 和竞速 best 保留原整数编码及 MAX_TOURNAMENT_BEST 哨兵。各类型保存信号只比较当前成绩；删除信号从现存已颁奖 participant 重建 best。数据库 best 更新在当前事务完成，效率赛的 Redis 发布延至提交后；批量结算不触发保存信号，使用独立 best 任务。日志沿用 tournament logger。
 
-`refresh_tournament_user_stats` 重建三类 total 与 best（包括效率 best 年/周），不修改 score_current；`rebuild_tournament_user_cache` 重建全部积分 zset。`refresh_tournament_scores` 支持三类已颁奖比赛，从现存录像按各赛种规则重算，并修正积分差额和 best；不会恢复已删除报名。
+`refresh_tournament_user_stats` 重建各类 total 与 best（含四套竞速分项和效率 best 年/周），不修改 score_current；`rebuild_tournament_user_cache` 重建全部积分 zset。`refresh_tournament_scores` 支持四类已颁奖比赛及全部四种竞速赛制，从现存录像按各赛种规则重算，并修正积分差额和所属赛制 best；不会恢复已删除报名。
 
 GSC 历史补录不新增缓存，管理接口不画入公共 API 图。创建参赛者仍执行默认 TournamentUser 创建及 best 更新；匿名选手不写用户积分 zset。标识绑定、录像创建或提前上传时间仍通过原信号维护队列和排行，HTTP 准入锁覆盖准备、单标识绑定与上传请求的事务及提交回调。列表的 `has_videos` 使用相关 EXISTS 子查询，GSC 结果标识使用 `select_related('arbiter_identifier')`，不逐人读取用户表。完整流程见 [GSC 历史录像补录](./gsc-history-import.md)。
 
+小金羊杯（MiniGSC）沿用 GSC 的报名、标识绑定、补录和结算流程，但使用独立模型、独立积分与历史最佳字段（`minigsc_total` / `minigsc_best`），不写 `gsc_total` / `gsc_best`。成绩取 10B+5I+3E，`t18` 是数据库持久化 generated field 并建立索引；`bt_videos` / `it_videos` / `et_videos` 三个 JSON 字段保存完整的 `[录像ID, 毫秒成绩]` 列表，缺项用 `(0, 默认值)` 占位。求和字段仍保留用于排名，但赛后公开成绩接口只返回每名用户的 18 条 ID+成绩，不返回求和字段。比赛积分 300，标识为 `k` 加四位数字。主办方按时间游标取本场录像的接口只向小金羊杯主办方或管理员开放；参赛者是否公开成绩只在比赛期间写入 `tournament:minigsc:publicize:{tournament_id}`，不增加数据库字段。写入接口只从 `tournament:normal:participants` 判断参赛者是否存在，不查参赛者表；公开读取接口直接查库枚举该届参赛者，非高频路径以简化逻辑。
+
 participant 删除时，`revoke_rank_score_on_participant_delete` 在删除事务内锁定并更新 TournamentUser，提交后仅刷新受影响的积分 zset；扣至 0 的成员移除，年度锚点不变。数据库回滚时不发布撤分缓存。衰减及分类扣分规则见[信号触发关系](./signals.md#signal-function-map)。
 
-比赛批量公开 `reveal_videos_for_tournament` 先在事务内更新录像公开标记，提交后才按本批固定录像 ID 更新最新队列、竞速榜、custom pluck 纪录及其 Redis 缓存、效率榜。每项更新使用独立的 `transaction.on_commit(..., robust=True)` 回调；事务回滚不发布缓存，提交后的单项失败由 Django 记录错误日志，不撤销公开状态，也不阻断其他缓存或勋章入队回调。勋章批量入队回调同样隔离异常，缓存更新不依赖入队成功。目前不自动重试失败的回调，相关缓存或勋章任务需通过现有重建、重算入口恢复。
+比赛批量公开 `reveal_videos_for_tournament` 先在事务内更新录像公开标记，提交后才按本批固定录像 ID 发布共享变更快照、更新竞速榜、custom pluck 纪录及其 Redis 缓存、效率榜。每项更新使用独立的 `transaction.on_commit(..., robust=True)` 回调；事务回滚不发布缓存，提交后的单项失败由 Django 记录错误日志，不撤销公开状态，也不阻断其他缓存或勋章入队回调。勋章批量入队回调同样隔离异常，缓存更新不依赖入队成功。目前不自动重试失败的回调，相关缓存或勋章任务需通过现有重建、重算入口恢复。
 
 当前积分 zset 使用固定年度锚点。`update_tournament_users` 读取缓存锚点，仅换算本批用户，不再根据用户 `last_updated` 推进基准或整体衰减其他成员。空缓存首次写入时初始化为当年 1 月 1 日 00:00 UTC。折算使用 `tournament_score_decay_factor(last_updated, 锚点)`，负时间差通过负指数自动兼容；因此年内新积分折算到年初时会放大，但所有成员共用锚点，排序等价于实时积分。锚点读取和本批写入使用 redis-py `transaction`（`WATCH` / `MULTI` / `EXEC`），年度更新并发发生时重试。数据库仍保留用户各自的 `score_current` / `last_updated`，API 回表输出这些原始值，前端按 `globalNow` 衰减显示；统一锚点只影响 Redis 排序。更新其他 total / best 字段不会改变当前积分基准。
 
 `common.apscheduler.refresh_tournament_score_reference` 在每年 1 月 1 日 00:00 UTC 调用 `TournamentCache.refresh_tournament_score_reference`，使用 `ZUNIONSTORE` 权重将当前积分 zset 整体折算到新锚点，并在同一 Redis 事务中设置锚点；其他排行和数据库不变。同一年重复执行无副作用。调度器启动时也执行一次，补齐跨年停机；尚未补齐时，结算仍沿用旧锚点，不会混用年份。读取旧锚点、整体折算及设置新锚点采用 `WATCH` / `MULTI` / `EXEC`，与结算写入并发时保持一致。
 
-`rebuild_tournament_current_score_cache` 从数据库按当年年初锚点重算并原子替换当前积分 zset 和锚点，不改其他 8 个排行或数据库；并发缓存写入触发重试，提交前仍可读旧榜。重算期间暂停积分结算和历史修正；`rebuild_tournament_user_cache` 清理并分批重建全部 9 个 zset 和锚点，期间暂停其他排行写入。非空当前积分 zset 缺少锚点时报错，显式重建，不做数据库 fallback。
+`rebuild_tournament_current_score_cache` 从数据库按当年年初锚点重算并原子替换当前积分 zset 和锚点，不改其他 16 个排行或数据库；并发缓存写入触发重试，提交前仍可读旧榜。重算期间暂停积分结算和历史修正；`rebuild_tournament_user_cache` 清理并分批重建全部 17 个 zset 和锚点，期间暂停其他排行写入。非空当前积分 zset 缺少锚点时报错，显式重建，不做数据库 fallback。
 
 每批排行缓存更新按字段汇总：每个 zset 最多执行一次多成员 `ZADD` 和一次多成员 `ZREM`，分别写入非默认分数与移除默认分数成员，不再为每个用户单独排入命令。缓存重建按 `batch_size` 分批读取。
 
-`ensure_tournament_users` 按本场 participant 的非空 `user_id` 去重并执行 `get_or_create`，不覆盖已有记录；默认积分为 0，GSC/竞速 best 为 `MAX_TOURNAMENT_BEST`、效率 best 为 NULL，因此补建本身不写入排行 zset。此步骤兼容早期只有 participant、尚无 `TournamentUser` 且未发放积分的历史数据，不负责恢复已丢失的历史积分。新 participant 仍由创建信号保证关联完整。效率赛 best 保存信号先检查 AWARDED，再读取汇总与定向子类，普通报名不重复查询或补建汇总；删除信号在汇总缺失时补建默认行，再重算剩余历史 best。GSC/竞速删除路径仍依赖任务入口补齐。每次任务会记录补建数量，无需额外管理命令。
+`ensure_tournament_users` 按本场 participant 的非空 `user_id` 去重并执行 `get_or_create`，不覆盖已有记录；默认积分为 0，GSC/竞速 best 为 `MAX_TOURNAMENT_BEST`、效率 best 为 NULL，因此补建本身不写入排行 zset。此步骤兼容早期只有 participant、尚无 `TournamentUser` 且未发放积分的历史数据，不负责恢复已丢失的历史积分。新 participant 仍由创建信号保证关联完整。竞速和效率赛 best 保存信号先检查 AWARDED，再读取汇总与定向子类，普通报名不重复查询或补建汇总；best 删除信号在汇总缺失时补建默认行，再重算剩余历史 best。GSC 删除路径仍依赖任务入口补齐。每次任务会记录补建数量，无需额外管理命令。
 
 `GSCParticipant.t37` 是数据库持久化 generated field，并建立 `gsc_t37_idx` 索引，服务于 GSC 排名和历史最好成绩查询。保存信号使用当前 participant 实例上的临时 `t37` 值进行 best 增量比较，因此不会为了读取 generated field 再查询一次 participant。
 
@@ -844,12 +868,12 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 
 | 缓存 | 主要写入入口 | 重建 / 清理入口 |
 | --- | --- | --- |
-| 录像状态队列 | `videomanager.signals.refresh_state_queue_on_video_save` | `videomanager.cache.add_videos_to_state_queues_bulk` 可按状态批量恢复普通队列。 |
-| 效率 Thrp / NF IOE / TPE 排行 | `effranking.signals` 与批量 services，提交后更新 | `rebuild_eff_ranks --ranking-name thrp/nf_ioe/tpe` 指定大榜重建；管理员对应大榜的 `admin/rebuild_record` 修复单项，sum 仅从个人 hash 重算。 |
-| 自定义 pluck 排行 | 保存时 `update_custom_pluck_top_cache`；录像删除提交后 `refresh_custom_pluck_rank` 补位，纪录删除提交后 `sync_custom_pluck_top_cache` 同步当前状态 | `manage.py rebuild_custom_pluck_cache` 从 `CustomPluckRecord` 全量重建，不补建缺失的数据库纪录。 |
+| 录像最近变更 | 保存、扩展标识变更、删除及 `videos_bulk_changed`，提交后发布 | APScheduler 每小时直接执行 `common.apscheduler.cleanup_video_updates`，清除过期且不属于最近 1000 条的索引和快照；初始为空，无历史回填。 |
+| 效率 Thrp / NF IOE / TPE / Path 排行 | `effranking.signals` 与批量 services，提交后更新 | `rebuild_eff_ranks --ranking-name thrp/nf_ioe/tpe/path` 指定大榜重建；管理员对应大榜的 `admin/rebuild_record` 修复单项，sum 仅从个人 hash 重算。 |
+| 自定义 pluck 排行 | `customranking.services.sync_video` 提交后增量更新或按需补位；批量状态变更显式调用 add/remove service | `manage.py rebuild_custom_pluck_cache` 从 `VideoModel` 直接选优重建；正常部署保留原有 Redis 数据，无需重建。 |
 | NORMAL 比赛 | `TournamentCache.update_tournament` | `manage.py rebuild_tournament_cache` 显式查询 `NORMAL` GSC、竞速及效率打卡赛并重建。 |
 | NORMAL 参赛关系 | `TournamentCache.update_participant` / `remove_participant` | `manage.py rebuild_tournament_cache` 按 `user_id` 分组重建。 |
-| 比赛积分排行 | `TournamentCache.update_tournament_user` / `update_tournament_users`；APScheduler 年度锚点更新 | `manage.py rebuild_tournament_user_cache` 重建全部 9 个 zset；`manage.py rebuild_tournament_current_score_cache` 原子重算当前积分 zset 和年度锚点。 |
+| 比赛积分排行 | `TournamentCache.update_tournament_user` / `update_tournament_users`；APScheduler 年度锚点更新 | `manage.py rebuild_tournament_user_cache` 重建全部 17 个 zset；`manage.py rebuild_tournament_current_score_cache` 原子重算当前积分 zset 和年度锚点。 |
 | common 摘要 | 对应 API 内部 `cache.set` | TTL 到期自动失效。 |
 | 勋章图鉴 | 静态代码规则 | 无目录缓存、数据库定义表或初始化写入；规则随代码发布。 |
 | 勋章状态 | 佩戴列表、佩戴中的公开授予或扫描状态改变后，提交时读取最新摘要写 `medal:display:v4:{user_id}` | 缺键按需批量回填展示，不扫描录像；摘要删除提交后删键。`manage.py enqueue_medal_backfill` 默认给未扫描玩家入队，使用 `--all` 时也包括已扫描玩家。 |
@@ -858,7 +882,7 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 ## 读取约定
 
 - NORMAL 比赛列表只读 `tournament:normal`，不在缓存未命中时回落数据库；缓存与数据库不同步视为写路径 bug。
-- 录像队列缓存不保存比赛录像，`VideoQueueCache.add` / `add_bulk` 会跳过 `ongoing_tournament=True` 的录像。
+- 共享录像变更缓存仅发布公开录像，API 层统一过滤当前隐藏记录。
 - 参赛 checkin 先读 `tournament:normal:participants`，命中后再按 tournament id 查询数据库对象，用于写入录像的多对多关系。
 - `customranking:pluck:{level}:rank` 只保存排序所需数据，展示字段来自同级 `detail` hash。
 

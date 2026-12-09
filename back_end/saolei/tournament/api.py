@@ -14,10 +14,11 @@ from ninja.orm import create_schema
 
 from config.text_choices import Tournament_TextChoices
 from tournament.cache import TOURNAMENT_USER_CACHE_KEYS, TournamentCache
-from tournament.models import GSCTournament, Tournament, TournamentParticipant, TournamentUser
+from tournament.models import GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser
 from tournament.schema import ParticipantOutBase
 from tournament.services import reset_participant_registration, with_participant_video_status
 from tournament.tasks import task_disqualify_participant
+from tournament.weekly.utils import WEEKLY_BEST_FIELDS, WEEKLY_TOTAL_FIELDS
 from userprofile.decorators import admin_csrf_required, login_required_error, staff_required
 from userprofile.models import UserProfile
 from utils.response import HttpResponseConflict
@@ -78,7 +79,8 @@ TournamentUserOut = create_schema(
     fields=[
         'score_current', 'last_updated', 'score_total',
         'gsc_total', 'gsc_best',
-        'weekly_total', 'weekly_classic_total', 'weekly_classic_best',
+        'minigsc_total', 'minigsc_best',
+        'weekly_total', *WEEKLY_TOTAL_FIELDS, *WEEKLY_BEST_FIELDS,
         'weekly_eff_total', 'weekly_eff_best', 'weekly_eff_best_year', 'weekly_eff_best_week',
     ],
     custom_fields=[('user_id', int, 0)],
@@ -133,10 +135,11 @@ def set_tournament(request: HttpRequest, data: TournamentSetIn = Form(...)):  # 
     - `login_required_error`
     - `admin_csrf_required`
 
-    主办方可修改比赛；GSC 比赛也允许管理员修改。
+    主办方可修改比赛；GSC 和小金羊杯比赛也允许管理员修改。
     """
     tournament = get_object_or_404(Tournament, id=data.id).select_subclass()
-    if tournament.host != request.user and not (isinstance(tournament, GSCTournament) and request.user.is_staff):
+    gsc_like = isinstance(tournament, (GSCTournament, MiniGSCTournament))
+    if tournament.host != request.user and not (gsc_like and request.user.is_staff):
         return HttpResponseForbidden()
 
     update_fields = []
@@ -147,14 +150,15 @@ def set_tournament(request: HttpRequest, data: TournamentSetIn = Form(...)):  # 
         tournament.end_time = data.end_time
         update_fields.append('end_time')
 
-    if isinstance(tournament, GSCTournament):
+    if gsc_like:
+        model = type(tournament)
         if data.order is not None:
-            if GSCTournament.objects.exclude(order=tournament.order).filter(order=data.order).exists():
+            if model.objects.exclude(order=tournament.order).filter(order=data.order).exists():
                 return HttpResponseConflict()
             tournament.order = data.order
             update_fields.append('order')
         if data.token is not None:
-            if GSCTournament.objects.exclude(order=tournament.order).filter(_token=data.token).exists():
+            if model.objects.exclude(order=tournament.order).filter(_token=data.token).exists():
                 return HttpResponseConflict()
             if TournamentParticipant.objects.filter(token=data.token).exists():
                 return HttpResponseConflict()

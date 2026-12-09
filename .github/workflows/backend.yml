@@ -8,7 +8,6 @@ on:
     paths: 
       - 'back_end/saolei/**'
       - '.github/workflows/backend.yml'
-      - '.github/workflows/codecov.yml'
 
 jobs:
   check_flag:
@@ -43,6 +42,8 @@ jobs:
 
     - name: Install Dependencies
       run: |
+        sudo apt-get update
+        sudo apt-get install -y gettext
         python -m pip download --no-deps --dest wheels -r requirements-wheels.txt
         pip install --find-links wheels -r requirements.txt
         pip install cryptography
@@ -53,6 +54,7 @@ jobs:
 
     - name: Run Tests
       run: |
+        (cd common && python ../manage.py compilemessages)
         python manage.py makemigrations
         python manage.py migrate
         coverage run manage.py test

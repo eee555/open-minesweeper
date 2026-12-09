@@ -69,17 +69,15 @@ La extracción del sitio antiguo de Saolei.wang y la lista de fuentes antiguas, 
 
 ## Clasificación de obras
 
-El repositorio de GitHub utiliza `Media.format='g_r'`, y `suffix` almacena la cadena de identificador numérico del repositorio. Se continúa utilizando los cuatro ZSET originales, así como los procesos de revisión y alimentación, sin añadir cachés, tareas ni planificadores. `MediaOut` devuelve `format` y `suffix`, ya no devuelve `url` ni `embed_url`: los enlaces comunes y las direcciones de incorporación de Bilibili se generan en el frontend, y la página principal de GitHub se consulta directamente por el navegador según necesidad, sin almacenarse en caché persistente en este sitio.
+La página de obras consulta MySQL mediante `/api/media/works`, con filtros por tipo e idioma. Por defecto usa `sort=submitted` y ordena por fecha de envío (`submitted_at`) descendente; también permite ordenar por popularidad, Me gusta o fecha de publicación (`created_at`). La paginación usa el valor original de ordenación y el ID, sin COUNT ni OFFSET. Los cuatro índices de ordenación son `(hot_value DESC, id DESC)`, `(likes DESC, id DESC)`, `(created_at DESC, id DESC)` y `(submitted_at DESC, id DESC)`; ninguno incluye `status`. El tipo reutiliza el prefijo del índice único `(format, suffix)` y el idioma tiene un índice propio. Se permite que MySQL filtre y ordene los resultados. Se eliminó `/ranking`; el panel de administración conserva `/latest`.
 
-Página de obras con calor real time / clasificación por acumulación de alimentación y página de clasificaciones del tablero 'Obras' utiliza cinco claves Redis fijas (base de datos `saolei_website`): `media:rank:hot`, `media:rank:likes` son zset de dimensión obra, `media:rank:user:hot`, `media:rank:user:likes` son zset de dimensión autor acumulados, `media:hot:anchor` almacena el umbral de calor en el lado de Redis `T_r` (ISO 8601 UTC). Los cuatro zset no tienen TTL, solo `verified` indica que una obra ha entrado en la clasificación; `pending` permite alimentar obras pero solo escribe en la base de datos, y cuando es aprobada se completa con el valor actual de la base de datos. La página de obras se ordena por fecha de publicación (originalmente el tablero 'Últimas') y se consulta directamente en la base de datos; las obras pendientes de revisión no tienen acceso en la página de obras, solo se ven en la página personal y en el panel de administración. Las cinco claves fijas ya están incluidas en el conjunto fijo de estadísticas de memoria del monitoreo del servidor, **no hay claves de bloqueo temporales**.
+Redis conserva tres claves sin TTL: `media:rank:user:hot`, `media:rank:user:likes` y `media:hot:anchor`. Las dos clasificaciones agregan únicamente obras `verified`. El calor de los autores se convierte de la referencia común de base de datos `T_db` a la referencia Redis `T_r` con `decay(T_db, T_r)`. La lista de obras no devuelve una referencia; la de autores conserva `T_r`. Las tres claves están incluidas en las estadísticas de memoria.
 
-La popularidad utiliza dos referencias (ver explicación de mantenimiento en `back_end/saolei/media/README.md`): `T_db` es el valor unificado completo de `Media.hot_value_updated_at`, y todos los datos de la base de datos de `hot_value` se basan en él; `T_r` contiene `media:hot:anchor`, y las puntuaciones de calor de los cuatro zset se basan en él. Ambos sistemas son internamente coherentes, no requieren ser iguales, y difieren por un factor común `decay(T_db, T_r)`, manteniendo el mismo orden. Cuando `T_r` esté ausente, la primera lectura o escritura se inicializa con `T_db` usando `SET NX`; `likes` no disminuye. La respuesta de paginación de obras devuelve `T_db`, y los campos de las obras y la popularidad en tiempo real se basan en la base de datos; la respuesta de la lista de autores devuelve `T_r` y el valor original del zset, que se calcula en el frontend según `0.99 ** ((now - T_r) / 1 天)`; no se pueden mezclar los puntos de referencia de ambos casos.
+Después de confirmar las escrituras, `services.sync_user_scores()` obtiene los totales actuales del autor. `cache.set_user_scores()` reemplaza ambas puntuaciones absolutas en un `MULTI/EXEC` o elimina al autor si no conserva obras aprobadas. Se mantiene el límite de 1 segundo para Redis. Los errores solo se registran: no deshacen la operación ni crean tareas o reintentos. Los nuevos envíos pendientes no modifican ni sincronizan las listas de autores.
 
-**Las escrituras se completan durante la solicitud**. Dar rubíes (solo a obras `verified`), aprobar una obra, enviarla o eliminarla definitivamente como propietario del sitio llama a `services.sync_media_scores()` después de confirmar la transacción. Se vuelve a consultar la base de datos para obtener las puntuaciones absolutas de todas las obras `verified` de ese autor. Después, `cache.set_media_scores()` actualiza los cuatro conjuntos ordenados con un único `pipeline(transaction=True)` explícito (usa `ZREM` si la obra ya no existe). El cliente Redis usado durante la solicitud tiene un tiempo de espera de 1 segundo (`MEDIA_SOCKET_TIMEOUT`, frente a los 5 segundos de la conexión de caché en producción) para respetar el límite de 2 segundos de la pasarela de las API ordinarias. Los errores de Redis se registran en el log de errores de `media`. No se deshace la transacción ya confirmada, no se encolan tareas y no se reintenta la escritura. Las discrepancias restantes se corrigen con el comando de administración periódico. `MULTI/EXEC` no revierte los cambios: una excepción no garantiza que la escritura no se haya realizado. Se escriben valores absolutos con `ZADD`, en lugar de incrementarlos con `ZINCRBY`, para evitar acumular puntos dos veces si las respuestas se retrasan, llegan desordenadas o se pierden. No se usan `media:cache:lock`, `WATCH`, `ZUNIONSTORE`, señales de modelo ni callbacks de `on_commit`.
+`refresh_media_rankings` mantiene `--reference`, `--rebuild-only` y `--check`, pero reconstruye o comprueba únicamente las dos listas de autores y su referencia. La publicación de las claves temporales es atómica; se acepta el desfase temporal durante escrituras concurrentes. Adelantar `T_db` es un mantenimiento poco frecuente y no se añaden mecanismos para compatibilizar consultas concurrentes con él.
 
-Hay que adelantar `T` de vez en cuando para que el crecimiento exponencial de `1 / decay(T, now)` no provoque un desbordamiento de coma flotante. Ya no hay una tarea mensual: se eliminaron la tarea `refresh_media_hot_reference` de APScheduler, la sincronización de contenidos en segundo plano, la configuración de limpieza de tareas y el servicio de reinicio de tareas. Ejecuta manualmente [refresh_media_rankings](./management-commands.md#refresh-media-rankings) a intervalos largos. Con `--reference`, una transacción de base de datos usa `F()` para multiplicar todos los valores de `hot_value` por `decay(T_db_old, T_new)` y guardar el nuevo `T_db`. Después se recalculan los cuatro conjuntos ordenados y se publican de forma atómica junto con `T_r`. La opción `--rebuild-only` solo corrige desviaciones. La opción `--check` realiza una comprobación de solo lectura: calcula las puntuaciones esperadas a partir de la base de datos con `decay(T_db, T_r)` y devuelve un código de salida distinto de cero si detecta una desviación o falta `T_r`. Puede incorporarse a una comprobación periódica externa. El comando se ejecuta fuera del despliegue, sin adquirir bloqueos ni impedir las escrituras de las solicitudes. Durante su ejecución, `rename` puede sobrescribir actualizaciones incrementales de las claves activas y causar una desviación temporal. Los datos de la base siguen siendo correctos y basta con repetir el comando para recuperar la coherencia.
-
-La rechazo solo ocurre en `pending`, nunca entra en la clasificación, no es necesario retroceder. La reconstrucción completa solo lee la línea `verified`, escribe en la clave temporal `media:rebuild:*` y, en una sola ejecución de `MULTI/EXEC`, actualiza los cuatro conjuntos formales `rename` y publica `T_r`; en caso de error, se mantiene la clasificación anterior y se lanza `CommandError`, indicando que `T_db` ya es el valor oficial, se debe volver a ejecutar el comando. Cuando hay retraso en el caché, se realiza manualmente la acción de `--rebuild-only` para restaurarlo.
+Una vez retirados todos los procesos antiguos, elimina solo `media:rank:hot` y `media:rank:likes`. Conserva las listas de autores y `media:hot:anchor`. La incorporación de repositorios GitHub sigue usando `g_r` y el ID numérico, sin nuevos cachés externos ni tareas.
 
 ## Snapshot de monitoreo del servidor {#服务器监控快照}
 
@@ -102,7 +100,7 @@ La clasificación de Redis solo lee las claves de base de datos DB 0 determinada
 | Clasificación | Origen de la clave |
 | --- | --- |
 | Clasificación de marcas personales (PB) | `PBRankingCache.counts_key`; se construyen claves de pequeños rankings mediante `HKEYS` de un hash verificado; se generan claves de hash de usuarios tomando los IDs en orden de la clave principal de `UserProfile`, en lotes de hasta 1.000 IDs por lote. Las clasificaciones derivadas de PB también se generan mediante `PBDerivedCache().keys()` enumerando 3 hashes de puntuaciones y 132 claves de pequeños rankings, todas incluidas en la clasificación `pb_rankings`. Si falta metadatos, no se detectan claves ni se desencadena reconstrucción. |
-| Otras clasificaciones | `SpeedRankingCache(name, stats=RANK_STATS).keys` para Saolei.wang y Sin azar estricto (dos clasificaciones por modalidad, 36 claves en total), `TopRankingCache().keys`, `ThrpRankingCache().keys`, `NFIOERankingCache().keys`, `TPERankingCache().keys`, `MiniGameRankingCache().keys`, `MEDIA_CACHE_KEYS` (cinco claves de estadísticas de medios), las claves de clasificación y detalle de las cuatro configuraciones personalizadas de pluck, la clave de clasificación de jugadores en torneos y la clave de tiempo de puntuación. En total se cuentan 197 claves. |
+| Otras clasificaciones | `SpeedRankingCache(name, stats=RANK_STATS).keys` para Saolei.wang y Sin azar estricto (dos clasificaciones por modalidad, 36 claves en total), `TopRankingCache().keys`, `ThrpRankingCache().keys`, `NFIOERankingCache().keys`, `TPERankingCache().keys`, `PathRankingCache().keys`, `MiniGameRankingCache().keys`, `MEDIA_CACHE_KEYS` (tres claves de autores), las claves de clasificación y detalle de las cuatro configuraciones personalizadas de pluck, la clave de clasificación de jugadores en torneos y la clave de tiempo de puntuación. En total se cuentan 208 claves. |
 | Última repetición | `newest_cache.key`（`newest_queue`）。 |
 | Otros | La diferencia entre `INFO memory.used_memory` y las tres categorías anteriores; incluye métricas de otros negocios, sesiones, caché compartido de base de datos en el mismo instante (DB 1), claves aisladas/históricas/temporales y gasto de Redis, sin enumerar DB 1. |
 
@@ -257,7 +255,6 @@ digraph cache {
         accountlinkqueue_db [label="AccountLinkQueue\nplatform accounts"];
         accountlinkplatform_db [label="AccountSaolei\nAccountMinesweeperGames\nAccountBilibili\nAccountWorldOfMinesweeper\nAccountQQ", width=3.0, height=1.4];
         videosaolei_db [label="VideoSaolei"];
-        custom_pluck_db [label="CustomPluckRecord"];
         minigame_db [label="MiniGameBestScore"];
         identifier_db [label="Identifier"];
         userms_db [label="UserMS", width=3, height=3, fontsize=30];
@@ -308,8 +305,6 @@ digraph cache {
         update_video_count_on_video_delete [label="update_video_count_on_video_delete"];
         refresh_custom_pluck_rank_on_video_save [label="refresh_custom_pluck_rank_on_video_save"];
         refresh_custom_pluck_rank_on_video_delete [label="refresh_custom_pluck_rank_on_video_delete"];
-        update_custom_pluck_cache_on_record_save [label="update_custom_pluck_cache_on_record_save"];
-        update_custom_pluck_cache_on_record_delete [label="update_custom_pluck_cache_on_record_delete"];
         checkin_video_before_create [label="checkin_video_before_create"];
         add_created_video_to_checked_tournaments [label="add_created_video_to_checked_tournaments"];
         update_cache_on_tournament_delete [label="update_cache_on_tournament_delete"];
@@ -383,12 +378,14 @@ digraph cache {
     video_db -> add_identifier;
     add_identifier -> identifier_db;
     add_identifier -> userms_db;
-    add_identifier -> custom_pluck_db;
+    add_identifier -> pluck_rank_cache [label="on_commit"];
+    add_identifier -> pluck_detail_cache [label="on_commit"];
     userms_db -> del_identifier;
     video_db -> del_identifier;
     del_identifier -> identifier_db;
     del_identifier -> userms_db;
-    del_identifier -> custom_pluck_db;
+    del_identifier -> pluck_rank_cache [label="on_commit"];
+    del_identifier -> pluck_detail_cache [label="on_commit"];
 
 
     // tournament API
@@ -620,24 +617,14 @@ digraph cache {
 
     // customranking signals
     video_db -> refresh_custom_pluck_rank_on_video_save [label="post_save"];
-    video_db -> refresh_custom_pluck_rank_on_video_save [label="read best"];
-    userprofile_db -> refresh_custom_pluck_rank_on_video_save [label="FK read"];
-    custom_pluck_db -> refresh_custom_pluck_rank_on_video_save [label="read"];
-    refresh_custom_pluck_rank_on_video_save -> custom_pluck_db [label="write/delete"];
+    video_db -> refresh_custom_pluck_rank_on_video_save [label="on_commit read current / backfill"];
+    pluck_rank_cache -> refresh_custom_pluck_rank_on_video_save [label="read current record"];
+    pluck_detail_cache -> refresh_custom_pluck_rank_on_video_save [label="read current record"];
+    refresh_custom_pluck_rank_on_video_save -> pluck_rank_cache [label="on_commit write/delete"];
+    refresh_custom_pluck_rank_on_video_save -> pluck_detail_cache [label="on_commit write/delete"];
     video_db -> refresh_custom_pluck_rank_on_video_delete [label="post_delete / on_commit read remaining"];
-    refresh_custom_pluck_rank_on_video_delete -> custom_pluck_db [label="on_commit backfill/write/delete"];
     refresh_custom_pluck_rank_on_video_delete -> pluck_rank_cache [label="on_commit write/delete"];
     refresh_custom_pluck_rank_on_video_delete -> pluck_detail_cache [label="on_commit write/delete"];
-
-    custom_pluck_db -> update_custom_pluck_cache_on_record_save [label="post_save"];
-    video_db -> update_custom_pluck_cache_on_record_save [label="FK read"];
-    update_custom_pluck_cache_on_record_save -> pluck_rank_cache [label="write"];
-    update_custom_pluck_cache_on_record_save -> pluck_detail_cache [label="write"];
-
-    custom_pluck_db -> update_custom_pluck_cache_on_record_delete [label="post_delete"];
-    custom_pluck_db -> update_custom_pluck_cache_on_record_delete [label="on_commit read current"];
-    update_custom_pluck_cache_on_record_delete -> pluck_rank_cache [label="on_commit write/delete"];
-    update_custom_pluck_cache_on_record_delete -> pluck_detail_cache [label="on_commit write/delete"];
 
     // tournament signals
     video_db -> checkin_video_before_create [label="pre_save"];
@@ -731,7 +718,7 @@ La finalización, el cálculo de puntos, los mejores resultados y la cancelació
 
 Las tareas finales de los tres tipos de competencia se ejecutan primero en el original `end_time + 1 小时`, manteniendo NORMAL y el caché de inscripción durante este periodo; al reiniciar GSC se respetará este límite inferior. Aquí se bufferan solo las subidas ya en proceso antes de la fecha límite, sin extender los períodos de competencia o de inscripción individual ni modificar el tiempo de degradación de puntos. Un guardado anómalo que dure más de una hora puede seguir intersectándose; al finalizar el periodo individual de inscripción, se reinicia la inscripción sin esperar a las subidas en tránsito, y en esta ocasión no se incrementa el contador de subidas en tránsito ni se aplica bloqueo de cierre.
 
-Después de eliminar un video personalizado, se reemplaza en la transacción el registro `CustomPluckRecord` y el elemento correspondiente en Redis desde los registros restantes válidos; al sincronizar el caché tras la eliminación, se vuelve a leer el estado actual de la base de datos tras la confirmación de la transacción, y en caso de rollback, no se publican estas dos actualizaciones.
+Los récords pLuck solo se guardan en Redis. Tras confirmar guardados, eliminaciones o cambios masivos, se compara el récord en caché y solo se buscan reemplazos en `VideoModel` si la repetición invalidada lo mantenía. Un rollback no publica cambios. Los fallos se registran sin bloquear otros callbacks; no hay WATCH, bloqueos ni reintentos automáticos, y la reparación es administrativa.
 
 La eliminación normal de un video de competencia no realiza inmediatamente un cálculo de nuevo, manteniendo temporalmente los resultados ya calculados, clasificaciones, puntos y mejor resultado histórico. El cálculo explícito se maneja según el tipo de competencia y la fuente de los resultados: para competencias de check-in y videos de GSC, se excluyen los videos eliminados; para fuentes manuales de GSC, se conservan los resultados ingresados, pero ambos tipos participan en el ranking general y en la actualización de puntos. Cada nuevo tipo de competencia debe definir sus propias reglas para eliminación, recálculo y mantenimiento de los mejores resultados. El API del administrador ya devuelve el ID de la competencia afectada y registra una advertencia en el log; la página oculta ya muestra advertencias y confirmaciones de eliminación; aún no se ha implementado la notificación privada a los organizadores, ver el plan en el repositorio `back_end/saolei/tournament/VIDEO_DELETION_PLAN.md`.
 
@@ -846,7 +833,7 @@ Dentro de la misma pestaña del navegador, tras un pedido exitoso de otorgamient
 | --- | --- | --- |
 | Cola de estado de repetición | `videomanager.signals.refresh_state_queue_on_video_save` | La función `videomanager.cache.add_videos_to_state_queues_bulk` puede agregar en bloque a las colas comunes según el estado. |
 | Eficiencia Thrp / NF IOE / TPE clasificación | Los señales `effranking.signals` y los servicios en bloque, se actualizan tras la entrega | La orden `rebuild_eff_ranks --ranking-name thrp/nf_ioe/tpe` especifica la reconstrucción de grandes clasificaciones; el administrador corrige el ítem correspondiente de la gran clasificación mediante `admin/rebuild_record`, y la suma se recalcula solo desde el hash individual. |
-| Clasificación personalizada de pluck | Se guarda al actualizar `update_custom_pluck_top_cache`; al eliminar una repetición se llama `refresh_custom_pluck_rank` para rellenar, y al eliminar un registro se llama `sync_custom_pluck_top_cache` para sincronizar el estado actual | La orden `manage.py rebuild_custom_pluck_cache` reconstruye completamente desde `CustomPluckRecord`, sin crear registros faltantes en la base de datos. |
+| Clasificación personalizada de pluck | `customranking.services.sync_video` actualiza o busca reemplazos tras confirmar; los cambios masivos llaman explícitamente a los servicios add/remove | `manage.py rebuild_custom_pluck_cache` selecciona directamente desde `VideoModel`; un despliegue normal conserva Redis sin reconstruirlo. |
 | Competencia NORMAL | `TournamentCache.update_tournament` | `manage.py rebuild_tournament_cache` Consulta explícita `NORMAL` GSC, competencias de velocidad y registros de eficiencia y reconstrucción. |
 | Relación de participación en competencia NORMAL | `TournamentCache.update_participant` / `remove_participant` | La orden `manage.py rebuild_tournament_cache` reconstruye agrupando por `user_id`. |
 | Clasificación de puntos de competencia | Los métodos `TournamentCache.update_tournament_user` / `update_tournament_users`; el actualizador de APScheduler actualiza los puntos anuales como punto de referencia | `manage.py rebuild_tournament_user_cache` reconstruye todos los 9 zset; `manage.py rebuild_tournament_current_score_cache` recalcula de forma atómica el zset de puntuaciones actuales y el punto anual de referencia. |

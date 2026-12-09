@@ -1,59 +1,64 @@
 <template>
-    <ElTabPane v-loading="loadingStatus == QueueRefreshStatus.Refreshing" class="bottom_tabs" lazy name="newest">
-        <template #label>
-            {{ t('home.latestScore') }}&nbsp;
-            <span v-if="loadingStatus == QueueRefreshStatus.CoolingDown" class="text-success">
-                <BaseIconTick />
-            </span>
-            <BaseTextButton
-                v-else-if="isActive" underline="never"
-                :disabled="loadingStatus != QueueRefreshStatus.Available" :aria-label="t('action.getVideoModel')"
-                style="vertical-align: baseline;" @keydown.stop @click="refresh"
-            >
-                <BaseIconRefresh />
-            </BaseTextButton>
-        </template>
-        <VideoList :videos="queue" :columns="columns" sortable paginator />
+    <ElTabPane v-loading="loading" :label="t('home.latestScore')" lazy name="newest">
+        <VideoList v-model:sort-order="sortOrder" :videos="queue" :columns="columns" sortable paginator />
     </ElTabPane>
 </template>
 
 <script setup lang='ts'>
 import { ElTabPane, vLoading } from 'element-plus';
-import { onMounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { QueueRefreshStatus } from './utils';
-
-import BaseTextButton from '@/components/common/BaseTextButton.vue';
-import { BaseIconRefresh, BaseIconTick } from '@/components/common/icon';
 import VideoList from '@/components/VideoList/App.vue';
 import { videoColumnStore } from '@/components/VideoList/columnStore';
-import { fetchNewestQueue } from '@/services/videoService';
+import { LatestVideoList } from '@/services/videoService';
 import type { VideoAbstract } from '@/utils/videoabstract';
 
-defineProps({
-    isActive: { type: Boolean },
+const props = defineProps({
+    isActive: { type: Boolean, default: true },
 });
 
 const { t } = useI18n();
 
 const queue = ref<VideoAbstract[]>([]);
+const sortOrder = ref(0);
 const { columns } = videoColumnStore('mixed-players');
 
-const loadingStatus = ref(QueueRefreshStatus.Refreshing);
+const loading = ref(false);
+const coolingDown = ref(false);
+const loaded = ref(false);
+const latestVideos = new LatestVideoList();
+let cooldownTimer: ReturnType<typeof setTimeout> | undefined;
 
-onMounted(refresh);
+async function ensureLoaded() {
+    if (props.isActive && !loaded.value) await refresh();
+}
+
+onMounted(ensureLoaded);
+watch(() => props.isActive, ensureLoaded);
+onUnmounted(() => {
+    clearTimeout(cooldownTimer);
+});
 
 async function refresh() {
-    loadingStatus.value = QueueRefreshStatus.Refreshing;
-    setTimeout(() => {
-        loadingStatus.value = QueueRefreshStatus.Available;
+    if (loading.value || coolingDown.value) return;
+    loaded.value = true;
+    loading.value = true;
+    coolingDown.value = true;
+    clearTimeout(cooldownTimer);
+    cooldownTimer = setTimeout(() => {
+        coolingDown.value = false;
     }, 5000);
-    await fetchNewestQueue().then((data) => {
-        queue.value = data;
-    });
-    if (loadingStatus.value == QueueRefreshStatus.Refreshing) {
-        loadingStatus.value = QueueRefreshStatus.CoolingDown;
+    try {
+        queue.value = await latestVideos.refresh();
+    } catch (error) {
+        clearTimeout(cooldownTimer);
+        coolingDown.value = false;
+        throw error;
+    } finally {
+        loading.value = false;
     }
 }
+
+defineExpose({ refresh, loading, coolingDown });
 </script>

@@ -1,6 +1,7 @@
 import { toDate, toISODateTimeString } from './datetime';
 import { TournamentState, TournamentSubclass } from './ms_const';
 import type { VideoAbstract } from './videoabstract';
+import { weeklyFormatNames, WeeklyTournamentFormat } from './weeklyFormat';
 
 export class TournamentParticipant {
     public id = 0;
@@ -42,10 +43,15 @@ interface GSCTournamentData {
     token: string;
 }
 
+interface MiniGSCTournamentData {
+    order: number;
+    token: string;
+}
+
 interface WeeklyTournamentData {
     year: number;
     week: number;
-    tournament_format: 'c';
+    tournament_format: WeeklyTournamentFormat;
 }
 
 interface WeeklyEffTournamentData {
@@ -53,7 +59,7 @@ interface WeeklyEffTournamentData {
     week: number;
 }
 
-type TournamentData = GSCTournamentData | WeeklyTournamentData | WeeklyEffTournamentData | Record<string, never>;
+type TournamentData = GSCTournamentData | MiniGSCTournamentData | WeeklyTournamentData | WeeklyEffTournamentData | Record<string, never>;
 
 export interface TournamentInfo {
     [key: string]: unknown;
@@ -126,6 +132,11 @@ export class Tournament {
         return this.data as GSCTournamentData;
     }
 
+    public get minigscData(): MiniGSCTournamentData | undefined {
+        if (this.subclass !== TournamentSubclass.MiniGSC) return undefined;
+        return this.data as MiniGSCTournamentData;
+    }
+
     public get weeklyData(): WeeklyTournamentData | undefined {
         if (this.subclass !== TournamentSubclass.Weekly) return undefined;
         return this.data as WeeklyTournamentData;
@@ -194,12 +205,20 @@ export class Tournament {
                     en: `GSC#${this.gscData?.order ?? ''}`,
                     es: `Copa de la Oveja de Oro n.º ${this.gscData?.order ?? ''}`,
                 };
-            case TournamentSubclass.Weekly:
+            case TournamentSubclass.MiniGSC:
                 return {
-                    zh: `${this.weeklyData?.year ?? ''}年第${this.weeklyData?.week ?? ''}周竞速打卡赛`,
-                    en: `Speed Weekly ${this.weeklyData?.year ?? ''}#${this.weeklyData?.week ?? ''}`,
-                    es: `Semanal de velocidad ${this.weeklyData?.year ?? ''}#${this.weeklyData?.week ?? ''}`,
+                    zh: `第${this.minigscData?.order ?? ''}届小金羊杯`,
+                    en: `MiniGSC#${this.minigscData?.order ?? ''}`,
+                    es: `Mini Copa de la Oveja de Oro n.º ${this.minigscData?.order ?? ''}`,
                 };
+            case TournamentSubclass.Weekly: {
+                const prefix = weeklyFormatNames[this.weeklyData?.tournament_format ?? WeeklyTournamentFormat.Classic];
+                return {
+                    zh: `${prefix.zh}竞速打卡赛 ${this.weeklyData?.year ?? ''}年第${this.weeklyData?.week ?? ''}周`,
+                    en: `${prefix.en} Speed Weekly ${this.weeklyData?.year ?? ''}#${this.weeklyData?.week ?? ''}`,
+                    es: `${prefix.es} Velocidad Semanal ${this.weeklyData?.year ?? ''}#${this.weeklyData?.week ?? ''}`,
+                };
+            }
             case TournamentSubclass.WeeklyEff:
                 return {
                     zh: `${this.weeklyEffData?.year ?? ''}年第${this.weeklyEffData?.week ?? ''}周效率打卡赛`,

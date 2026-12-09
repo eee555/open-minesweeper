@@ -380,6 +380,11 @@ export default {
         },
         realTimeScore: 'Puntuación en tiempo real',
     },
+    minigsc: {
+        publicize: 'Publicar resultado en el sitio del organizador',
+        publicizeHint: 'Solo afecta al sitio del organizador; este sitio no cambia.',
+        ordinal: ({ named }: MessageContext) => `${named('n')}.º`,
+    },
     home: {
         news: 'Noticias',
         latestScore: 'Últimas repeticiones',
@@ -478,10 +483,10 @@ export default {
             },
         },
         saolei: {
-            title: 'Reglas de @:website.saolei',
+            title: 'Reglas históricas de @:website.saolei',
         },
         strict_ng: {
-            title: 'Reglas de @:mode.sng',
+            title: '@:mode.sng',
         },
         empty: 'Sin registros',
         loadFailed: 'Imposible cargar la clasificación',

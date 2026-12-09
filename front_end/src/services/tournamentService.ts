@@ -2,10 +2,12 @@ import $axios from '@/http';
 import type { DjangoTaskResultStatus } from '@/utils/common/structInterface';
 import { toDate } from '@/utils/datetime';
 import { GSCParticipant } from '@/utils/gsc';
+import { MiniGSCParticipant } from '@/utils/minigsc';
 import { TournamentParticipant } from '@/utils/tournaments';
 import type { TournamentInfo } from '@/utils/tournaments';
 import type { VideoAbstractData } from '@/utils/videoabstract';
 import { WeeklyParticipant } from '@/utils/weekly';
+import type { WeeklyTournamentFormat } from '@/utils/weekly';
 import { WeeklyEffParticipant } from '@/utils/weeklyEff';
 
 export interface GSCParticipantResponse {
@@ -25,6 +27,24 @@ export interface GSCParticipantResponse {
     et1st: number;
     et5th: number;
     et5sum: number;
+}
+
+export interface MiniGSCResultResponse {
+    id: number;
+    user_id: number;
+    rank: number | null;
+    rank_score: number;
+    manual_scores: boolean;
+    arbiter_identifier: string | null;
+    has_videos: boolean;
+    bt_videos: [number, number][];
+    it_videos: [number, number][];
+    et_videos: [number, number][];
+}
+
+export interface MiniGSCPublicizeResponse {
+    user_id: number;
+    publicize_result: boolean;
 }
 
 export interface WeeklyScoreResponse {
@@ -67,7 +87,9 @@ export type TournamentListCategory = 'normal' | 'awarded' | 'other' | 'all';
 export const TournamentUserRankFields = [
     'score_current', 'score_total',
     'gsc_total', 'gsc_best',
+    'minigsc_total', 'minigsc_best',
     'weekly_total', 'weekly_classic_total', 'weekly_classic_best',
+    'weekly_nf_total', 'weekly_nf_best', 'weekly_qwc_total', 'weekly_qwc_best', 'weekly_qwc_nf_total', 'weekly_qwc_nf_best',
     'weekly_eff_total', 'weekly_eff_best',
 ] as const;
 export type TournamentUserRankField = typeof TournamentUserRankFields[number];
@@ -79,9 +101,17 @@ export interface TournamentUserRankingRow {
     score_total: number;
     gsc_total: number;
     gsc_best: number;
+    minigsc_total: number;
+    minigsc_best: number;
     weekly_total: number;
     weekly_classic_total: number;
     weekly_classic_best: number;
+    weekly_nf_total: number;
+    weekly_nf_best: number;
+    weekly_qwc_total: number;
+    weekly_qwc_best: number;
+    weekly_qwc_nf_total: number;
+    weekly_qwc_nf_best: number;
     weekly_eff_total: number;
     weekly_eff_best: number | null;
     weekly_eff_best_year: number | null;
@@ -140,11 +170,11 @@ export async function fetchDisqualificationTask(taskId: string): Promise<Partici
     return data;
 }
 
-export async function createWeeklyParticipant(tournamentId: number): Promise<WeeklyParticipant> {
+export async function createWeeklyParticipant(tournamentId: number, tournamentFormat: WeeklyTournamentFormat): Promise<WeeklyParticipant> {
     const { data } = await $axios.post<TournamentParticipantResponse>('/api/tournament/weekly/participant', {
         id: tournamentId,
     });
-    return weeklyParticipantFromParticipantResponse(data);
+    return new WeeklyParticipant(Object.assign({}, tournamentParticipantFromResponse(data), { tournament_format: tournamentFormat }));
 }
 
 export async function createWeeklyEffParticipant(tournamentId: number): Promise<WeeklyEffParticipant> {
@@ -186,11 +216,32 @@ export async function fetchGSCResults(tournamentId: number): Promise<GSCParticip
     return data.map((participant) => gscParticipantFromResponse(participant, tournamentId));
 }
 
-export async function fetchWeeklyResults(tournamentId: number): Promise<WeeklyParticipant[]> {
+export async function fetchMiniGSCResults(tournamentId: number): Promise<MiniGSCParticipant[]> {
+    const { data } = await $axios.get<MiniGSCResultResponse[]>('/api/tournament/minigsc/results', {
+        params: { tournament_id: tournamentId },
+    });
+    return data.map((row) => miniGSCParticipantFromResponse(row, tournamentId));
+}
+
+export async function fetchMiniGSCPublicize(tournamentId: number): Promise<MiniGSCPublicizeResponse[]> {
+    const { data } = await $axios.get<MiniGSCPublicizeResponse[]>('/api/tournament/minigsc/publicize', {
+        params: { tournament_id: tournamentId },
+    });
+    return data;
+}
+
+export async function setMiniGSCPublicize(tournamentId: number, publicizeResult: boolean): Promise<void> {
+    await $axios.post('/api/tournament/minigsc/participant/publicize', {
+        tournament_id: tournamentId,
+        publicize_result: publicizeResult,
+    });
+}
+
+export async function fetchWeeklyResults(tournamentId: number, tournamentFormat: WeeklyTournamentFormat): Promise<WeeklyParticipant[]> {
     const { data } = await $axios.get<WeeklyScoreResponse[]>('/api/tournament/weekly/results', {
         params: { tournament_id: tournamentId },
     });
-    return data.map((participant) => weeklyParticipantFromResponse(participant, tournamentId));
+    return data.map((participant) => weeklyParticipantFromResponse(participant, tournamentId, tournamentFormat));
 }
 
 export async function fetchParticipantVideos(params: ParticipantVideosParams): Promise<VideoAbstractData[]> {
@@ -225,10 +276,6 @@ function tournamentParticipantFromResponse(data: TournamentParticipantResponse):
     });
 }
 
-function weeklyParticipantFromParticipantResponse(data: TournamentParticipantResponse): WeeklyParticipant {
-    return new WeeklyParticipant(tournamentParticipantFromResponse(data));
-}
-
 export function gscParticipantFromResponse(data: GSCParticipantResponse, tournamentId: number): GSCParticipant {
     return new GSCParticipant({
         id: data.id,
@@ -251,8 +298,25 @@ export function gscParticipantFromResponse(data: GSCParticipantResponse, tournam
     });
 }
 
-function weeklyParticipantFromResponse(data: WeeklyScoreResponse, tournamentId: number): WeeklyParticipant {
+export function miniGSCParticipantFromResponse(data: MiniGSCResultResponse, tournamentId: number): MiniGSCParticipant {
+    return new MiniGSCParticipant({
+        id: data.id,
+        user_id: data.user_id,
+        tournament_id: tournamentId,
+        rank: data.rank ?? undefined,
+        rank_score: data.rank_score,
+        has_videos: data.has_videos,
+        manual_scores: data.manual_scores,
+        arbiter_identifier__identifier: data.arbiter_identifier ?? undefined,
+        bt_videos: data.bt_videos,
+        it_videos: data.it_videos,
+        et_videos: data.et_videos,
+    });
+}
+
+function weeklyParticipantFromResponse(data: WeeklyScoreResponse, tournamentId: number, tournamentFormat: WeeklyTournamentFormat): WeeklyParticipant {
     return new WeeklyParticipant({
+        tournament_format: tournamentFormat,
         id: data.id,
         user_id: data.user_id,
         tournament_id: tournamentId,

@@ -54,4 +54,12 @@ TASK_CLEANUP_CONFIGS = [
         'task_path': 'tournament.gsc.tasks.task_gsc_refresh_best',
         'expires': timedelta(days=30),
     },
+    {
+        'task_path': 'tournament.minigsc.tasks.task_minigsc_finish',
+        'expires': timedelta(days=30),
+    },
+    {
+        'task_path': 'tournament.minigsc.tasks.task_minigsc_refresh_best',
+        'expires': timedelta(days=30),
+    },
 ]

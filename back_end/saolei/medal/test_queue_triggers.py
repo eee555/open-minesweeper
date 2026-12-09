@@ -1,4 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor
+﻿from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from threading import Barrier, Event
 from unittest import skipUnless
@@ -62,7 +62,7 @@ class MedalQueueTriggerTests(TestCase):
         videos = self.make_videos()
         identifier = Identifier.objects.create(identifier='medal-bulk', safe=True)
         dependencies = [
-            'newest_cache.update_bulk', 'update_video_count_limit_from_videos',
+            'update_video_count_limit_from_videos',
             'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks',
             'remove_videos_from_speed_ranks', 'remove_videos_from_custom_pluck_ranks', 'remove_videos_from_eff_ranks',
         ]
@@ -90,7 +90,7 @@ class MedalQueueTriggerTests(TestCase):
         self.make_videos()
         identifier = Identifier.objects.create(identifier='medal-bulk', safe=True)
         with ExitStack() as stack:
-            for dependency in ['newest_cache.update_bulk', 'update_video_count_limit_from_videos', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
+            for dependency in ['update_video_count_limit_from_videos', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
                 stack.enter_context(patch(f'identifier.services.{dependency}'))
             stack.enter_context(patch('medal.signals.REFRESH_VIDEO_ID_LIMIT', 1))
             enqueue = stack.enter_context(patch('medal.signals.enqueue_player_refresh'))
@@ -126,7 +126,7 @@ class MedalQueueTriggerTests(TestCase):
         videos = self.make_videos()
         identifier = Identifier.objects.create(identifier='medal-bulk', safe=True)
         with ExitStack() as stack:
-            for dependency in ['newest_cache.update_bulk', 'update_video_count_limit_from_videos', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
+            for dependency in ['update_video_count_limit_from_videos', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
                 stack.enter_context(patch(f'identifier.services.{dependency}'))
             with self.captureOnCommitCallbacks(execute=True):
                 with transaction.atomic():
@@ -171,7 +171,7 @@ class MedalQueueTriggerTests(TestCase):
         videos = self.make_videos()
         identifier = Identifier.objects.create(identifier='medal-bulk', safe=True)
         with ExitStack() as stack:
-            for dependency in ['newest_cache.update_bulk', 'update_video_count_limit_from_videos', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
+            for dependency in ['update_video_count_limit_from_videos', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
                 stack.enter_context(patch(f'identifier.services.{dependency}'))
             with self.captureOnCommitCallbacks(execute=True):
                 bind_identifier(identifier, self.userms)
@@ -182,7 +182,7 @@ class MedalQueueTriggerTests(TestCase):
         self.make_videos()
         identifier = Identifier.objects.create(identifier='medal-bulk', safe=True)
         with patch('medal.signals.enqueue_player_refresh') as enqueue, self.captureOnCommitCallbacks(execute=True):
-            with patch('identifier.services.newest_cache.update_bulk', side_effect=RuntimeError('rollback')):
+            with patch('identifier.services.update_video_count_limit_from_videos', side_effect=RuntimeError('rollback')):
                 with self.assertRaises(RuntimeError):
                     bind_identifier(identifier, self.userms)
         enqueue.assert_not_called()
@@ -198,7 +198,7 @@ class MedalQueueTriggerTests(TestCase):
         awarded.videos.add(*videos, still_hidden)
         ongoing.videos.add(still_hidden)
         with ExitStack() as stack:
-            for dependency in ['add_videos_to_state_queues_bulk', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
+            for dependency in ['add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks']:
                 stack.enter_context(patch(f'tournament.services.{dependency}'))
             enqueue = stack.enter_context(patch('medal.signals.enqueue_player_refresh'))
             with self.captureOnCommitCallbacks(execute=True):

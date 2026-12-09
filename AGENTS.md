@@ -18,14 +18,13 @@
 | `page_404/`、`src_page_ms404/` | 独立的 404 小游戏页 |
 | `.github/workflows/` | CI 定义，提交前自检项即来源于此 |
 
-本地安装与启动的完整步骤见 `README.md` 与 `本地启动.md`。
+本地安装与启动的完整步骤见 `README.md` 或 `README_en.md`。
 
 ## 补充代码约定
 
 - **后端风格由 flake8 强制**，配置在 `back_end/saolei/setup.cfg`。除 flake8 本体外还启用了 bugbear、builtins、commas、comprehensions、datetimez、encodings、import-order（google 风格）、multiline-containers、print、quotes 等插件；已忽略 `E501`、`A003`、`DJ08`、`W504`、`W503`。修改后端前请先读该文件。
 - **仓库自带一个本地 flake8 插件** `flake8_plugins.django_save_update_fields`，规则号 `DJM100`：任何 Django 模型实例的 `save()` 调用都必须显式传入 `update_fields=`（`form.save(commit=False)` 除外）。这是硬性要求。
 - **前端**必须通过 ESLint 与 `vue-tsc` 类型检查，不要用 `any` 或 `@ts-ignore` 绕过。
-- 迁移文件（`*/migrations/*`）被 flake8 排除，但仍需提交。
 
 ## 不要提交的内容
 
@@ -36,7 +35,6 @@
 - MySQL：数据库 `saolei`，用户 `root`，密码 `123456`，`127.0.0.1:3306`（见 `back_end/saolei/saolei/settings.py` 的 `DATABASES`）。
 - Redis：`127.0.0.1:6379`（见同文件的 `CACHES`）。
 - 后端首次运行前需在 `back_end/saolei/` 下创建 `logs/` 与 `assets/` 目录。
-- 前端播放器 `flop-player` 需要单独下载并解压到 `front_end/public/flop/`，否则录像播放相关页面不可用。
 - 依赖版本在 `requirements.txt` / `requirements-wheels.txt` / `package.json` 中固定，升级请单独走 PR。
 
 ## 分支管理
@@ -90,9 +88,9 @@ service 层负责业务逻辑、业务状态、数据有效性和一致性校验
 API文档由Ninja API自动生成。
 
 VitePress的更新需求：
-- 数据库和缓存操作：`vitepress_doc\guide\development\cache.md`
-- 管理命令：`vitepress_doc\guide\development\management-commands.md`
-- 信号接收器：`vitepress_doc\guide\development\signals.md`
+- 数据库和缓存操作：`vitepress_doc\zh\guide\development\cache.md`
+- 管理命令：`vitepress_doc\zh\guide\development\management-commands.md`
+- 信号接收器：`vitepress_doc\zh\guide\development\signals.md`
 
 ## APP结构
 
@@ -156,7 +154,7 @@ const { t } = useI18n({ messages: i18nMessages });
 ### 本地化边界
 - 异常文本保持稳定错误码：utils、services 等层不要改用 `i18n.global.t(...)` 生成错误文案，避免异常文本随界面语言变化；文案只在展示层翻译。后端返回未知错误码时统一兜底，不把原始响应体直接展示给用户。
 - 用户协议只有中文版本，不提供其他语言译文，也不按界面语言切换协议链接。新增语言时不要新增协议译文或相关静态文件。
-- 不为单一语言追加 PrimeVue locale：项目当前未配置 PrimeVue locale，各语言均使用其默认文案。确需本地化时对所有语言统一处理，不单独覆盖新增语言。
+- 组件库文案确需本地化时对所有语言统一处理，不单独覆盖新增语言。
 - 新增语言只翻译文案，不改变既有展示行为。日期、星期、月份等格式保持原实现，不顺带改用 `Intl.DateTimeFormat` 或带 locale 的 `toLocaleString`，除非需求明确要求并评估过所有语言。
 
 ## 管理员页面
@@ -180,18 +178,16 @@ const { t } = useI18n({ messages: i18nMessages });
 - 简单布局和展示优先使用原生 HTML + CSS，例如容器、行列布局、卡片、分隔线和简单描述列表；普通按钮、链接等优先复用项目基础组件，按需完善其原生实现。
 - 涉及复杂内部逻辑的组件继续使用 Element Plus，例如依赖组件库交互逻辑的表格、表单校验、弹窗、Tabs 和复杂选择器。保留行为，重点覆盖圆角、间距和尺寸；优先使用公开 CSS 变量和样式接口。
 - 替换组件时，以实际使用的能力为准，保留 props、事件、slots，以及 loading、disabled、键盘操作等行为，不仅按外观判断。
-- PrimeVue 逐步弃用，不再作为 Element Plus 不支持时的默认备选，不新增其使用范围。现有依赖表内分页器的 DataTable 及其必要依赖暂留，替代方案验证后再逐表迁移；原有排序、筛选、行选择和展开等行为需保留。
+- PrimeVue 已退出，不再新增其依赖或组件。表格优先复用 BaseTable，分页复用 BasePagination；排序、筛选、选择与展开等业务状态由调用方维护，不新增通用表格引擎。PrimeIcons 单独保留。
 - 展示表格使用 BaseTable（原生 HTML + CSS），允许单元格保留独立的玩家链接、下载链接和录像预览。调用方已有原生表头按钮、状态与后端排序请求时，可通过表头插槽保留，例如扫雷榜的指标选择；简单行点击可直接在调用方的 `<tr>` 上绑定原有处理函数，例如 PB 榜的录像预览，不作为保留组件库的理由。调用方负责键盘触发及单元格独立操作的事件冒泡，BaseTable 不接管交互。依赖组件库内部排序、选择、展开、编辑或复杂联动能力的表格继续保留现有实现，不在展示迁移中重写这些能力。分页器与请求由页面单独维护，后端分页本身不作为保留 ElTable 的理由。
-- BaseTable 只封装原生表格、公共样式、滚动容器与空状态，表头和行内容通过插槽提供，不新增排序、筛选、分页或递归列注册体系。迁移时保留单元格组件和业务逻辑，不为符合展示范围而删除现有交互。PrimeVue 表内分页替代方案未验证前，仍不在日常业务维护中顺带重写现有表格。
-- PrimeVue Toolbar 暂缓迁移。账号关联卡片留待页面重做时处理，管理员任务页留待后续维护。
+- BaseTable 只封装原生表格、公共样式、滚动容器与空状态，表头和行内容通过插槽提供，不新增排序、筛选、分页或递归列注册体系。迁移时保留单元格组件和业务逻辑，不为符合展示范围而删除现有交互。BasePagination 使用从 1 开始的 current-start 与 page-size 模型，change 发送包含端点的 start / end，不切片数据或请求 API。
 - Tooltip 继续使用 vue-tippy 的 Tippy 或已有 BaseTooltip，保持其实现和样式导入方式，不为本轮重构引入预设样式或更换提示库。内容容器无需绑定 ElCard，可随简单组件迁移改为原生 HTML + CSS。
 - 图标首选 PrimeIcons，其次 Element Plus 图标；PrimeIcons 与 PrimeVue 组件库分开处理，继续保留。
 - 弹窗按需创建，减少不必要的常驻实例。
 
 ### 渐进迁移
-- 本轮重点是 Element Plus 简单组件替换及保留组件的直角、紧凑样式；PrimeVue 退出单独推进。
+- 本轮重点是 Element Plus 简单组件替换及保留组件的直角、紧凑样式。
 - 按组件或业务模块小步迁移，允许新旧实现暂时共存。避免同时批量改名、搬文件或调整业务逻辑，保持调用接口稳定。
-- 账号关联页面暂不单独改版；共享组件调整影响到该页面时，只做必要的兼容检查。
 
 ## 测试注意事项
 
@@ -239,7 +235,7 @@ cy.mount(ComponentUnderTest, {
 
 # VitePress文档风格
 
-除了[开发文档](vitepress_doc\guide\development)外，其他文档都至少需要中文和英文版本。除了开发文档外，其他文档面向的是普通用户，应尽量简洁，避免提及技术细节，削减本就符合常理和直觉的内容，侧重于一些特殊、反直觉的规则。
+除了[开发文档](vitepress_doc\zh\guide\development)（及对应语言目录）外，其他文档都至少需要中文和英文版本。除了开发文档外，其他文档面向的是普通用户，应尽量简洁，避免提及技术细节，削减本就符合常理和直觉的内容，侧重于一些特殊、反直觉的规则。
 
 # Codex 专用工作流
 

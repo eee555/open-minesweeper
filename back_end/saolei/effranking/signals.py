@@ -6,11 +6,12 @@ from videomanager.signals import field_changed
 from .services import sync_video
 
 RANKING_FIELDS = {
-    'thrp': {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'left_ce', 'right_ce', 'double_ce', 'upload_time'},
-    'nf_ioe': {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'right_ce', 'bv', 'left', 'right', 'double', 'timems'},
+    'thrp': {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'left_ce', 'right_ce', 'double_ce', 'flag', 'upload_time'},
+    'nf_ioe': {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'flag', 'bv', 'left', 'right', 'double', 'timems'},
     'tpe': {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'left', 'right', 'double', 'timems'},
+    'path': {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'path', 'cpath', 'epath'},
 }
-NF_CATEGORY_FIELDS = ('player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'right_ce')
+NF_CATEGORY_FIELDS = ('player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'flag')
 
 
 @receiver(post_save, sender=VideoModel, dispatch_uid='effranking.video_saved')

@@ -377,6 +377,11 @@ export default {
         },
         realTimeScore: '即时成绩',
     },
+    minigsc: {
+        publicize: '在主办方网站公开成绩',
+        publicizeHint: '仅影响主办方网站上的展示，不影响本站。',
+        ordinal: ({ named }: MessageContext) => `第${named('n')}`,
+    },
     home: {
         news: '新闻',
         latestScore: '最新录像',
@@ -467,10 +472,10 @@ export default {
             },
         },
         saolei: {
-            title: '@:{\'website.saolei\'}规则',
+            title: '旧@:{\'website.saolei\'}规则',
         },
         strict_ng: {
-            title: '@:{\'mode.sng\'}规则',
+            title: '@:mode.sng',
         },
         empty: '暂无纪录',
         loadFailed: '排行榜加载失败',

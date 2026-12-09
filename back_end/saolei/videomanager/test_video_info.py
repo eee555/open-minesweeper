@@ -1,4 +1,3 @@
-from datetime import datetime
 from io import StringIO
 import json
 from unittest.mock import patch
@@ -13,7 +12,6 @@ from django_redis import get_redis_connection
 
 from msuser.models import UserMS
 from userprofile.models import UserProfile
-from .cache import newest_cache, serialize_video_to_queue
 from .models import ExpandVideoModel, VideoModel
 from .schema import PARSED_VIDEO_FIELDS, VIDEO_METADATA_FIELDS
 
@@ -89,6 +87,8 @@ class VideoInfoTests(TestCase):
             ('infobulk', range_params, 1, 1),
             ('detailbulk', range_params, 1, 1),
             ('staticdetailbatch', {'ids': str(self.video.pk)}, 5, 1),
+            ('updates', {'since': 0}, 1, 2),
+            ('updates/latest', {}, 5, 1),
         ):
             with self.subTest(endpoint=endpoint):
                 url = f'/api/video/{endpoint}'
@@ -175,23 +175,6 @@ class VideoInfoTests(TestCase):
             data = [ParsedVideoOut.model_validate(video).model_dump() for video in get_static_video_detail_batch(request, f'{self.video.id},{self.private.id}')]
         self.assertEqual(len(data), 2)
 
-    def test_newest_queue_returns_cached_snapshot_without_database_queries(self):
-        # Deliberately disagree with database state, owner and visibility; the queue is a cached snapshot.
-        VideoModel.objects.filter(pk=self.video.pk).update(state='a', ongoing_tournament=True)
-        payload = {'state': 'd', 'time': '2026-10-01T12:00:00Z', 'player_id': self.other.pk}
-        entries = {str(self.video.pk).encode(): json.dumps(payload), b'99999999': json.dumps(payload)}
-        with patch('videomanager.api.cache.hgetall', return_value=entries), self.assertNumQueries(0):
-            response = self.client.get('/api/video/newest_queue')
-        self.assertEqual(response.status_code, 200, response.content)
-        rows = response.json()
-        self.assertEqual([row['id'] for row in rows], [self.video.pk, 99999999])
-        for row in rows:
-            self.assertEqual(set(row), set(VIDEO_METADATA_FIELDS))
-            self.assertEqual(row['player'], self.other.pk)
-            self.assertEqual(row['state'], payload['state'])
-            self.assertFalse(row['ongoing_tournament'])
-            self.assertEqual(datetime.fromisoformat(row['upload_time']), datetime.fromisoformat(payload['time']))
-
     def test_review_queue_filters_unpublished_and_missing_entries(self):
         VideoModel.objects.filter(pk__in=[self.video.pk, self.private.pk]).update(state='a')
         response = self.client.get('/api/video/review_queue', {'ids': f'{self.private.id},{self.video.id},99999999'})
@@ -202,18 +185,12 @@ class VideoInfoTests(TestCase):
         VideoModel.objects.filter(pk=self.video.pk).update(ongoing_tournament=True)
         self.assertEqual(self.client.get('/api/video/review_queue', {'ids': self.video.id}).json(), [])
 
-    def test_queue_compaction_preserves_membership_and_cleanup_time(self):
+    def test_compaction_removes_retired_queue_keys(self):
         cache = get_redis_connection('saolei_website')
-        cache.delete(newest_cache.key, 'review_queue', 'freeze_queue')
-        self.addCleanup(cache.delete, newest_cache.key)
-        payload = {**serialize_video_to_queue(self.video), 'time': '2026-10-22T00:00:00Z', 'timems': 1000, 'software': 'e'}
-        cache.hset(newest_cache.key, self.video.id, json.dumps(payload))
-        cache.hset('review_queue', self.private.id, '{}')
+        keys = ('newest_queue', 'review_queue', 'freeze_queue')
+        for key in keys:
+            cache.hset(key, 1, '{}')
+        call_command('compact_video_cache', dry_run=True, stdout=StringIO())
+        self.assertEqual(cache.exists(*keys), 3)
         call_command('compact_video_cache', stdout=StringIO())
-        self.assertEqual(cache.hkeys(newest_cache.key), [str(self.video.id).encode()])
-        self.assertEqual(set(json.loads(cache.hget(newest_cache.key, self.video.id))), {'state', 'time', 'player_id'})
-        self.assertFalse(cache.exists('review_queue'))
-        with patch.object(newest_cache, 'add') as add:
-            self.video.timems = 1100
-            self.video.save(update_fields=['timems'])
-        add.assert_not_called()
+        self.assertEqual(cache.exists(*keys), 0)

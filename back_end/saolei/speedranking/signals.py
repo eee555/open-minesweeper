@@ -5,7 +5,7 @@ from videomanager.models import VideoModel
 from videomanager.signals import field_changed
 from .services import sync_video
 
-RANKING_FIELDS = {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'right_ce', 'upload_time'}
+RANKING_FIELDS = {'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'flag', 'upload_time'}
 
 
 @receiver(post_save, sender=VideoModel, dispatch_uid='speedranking.video_saved')

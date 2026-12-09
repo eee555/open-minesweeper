@@ -15,7 +15,7 @@ Bandera y apertura simultánea: colocar una bandera sobre una mina y luego reali
 
 FL: juego con banderas. A veces también se llama "banderas volando" en comunidades chinas. Este estilo utiliza tanto clics izquierdos como operaciones bandera y apertura simultánea.
 
-NF (Sin bandera): juego sin banderas. Este estilo solo utiliza clics izquierdos y no utiliza clics derechos ni aperturas simultáneas para resolver el tablero.
+NF (Sin bandera): juego sin banderas. Estilo en el que no se marca ninguna casilla durante la repetición (flag = 0).
 
 Pseudo-FL: estilo basado principalmente en el pensamiento de NF, con banderas ocasionales para mejorar la eficiencia. Este estilo suele aparecer cuando un jugador pasa de NF a FL.
 

@@ -10,7 +10,7 @@ PB 榜是一个新的大榜，也是“一份大榜 hash + 多个小榜 zset”�
 - `mode` 固定为 STD，`state` 固定为 OFFICIAL，排除 `ongoing_tournament=True` 的隐藏录像。
 - 数据前提：`bv` 一定是正整数，`timems` 一定是非负整数，不额外设置空值或正数准入筛选；`timems = 0` 可以入榜。
 - 每个 `(level, bv)` 是一个小榜，每个用户只保留该桶内 `timems` 最小的录像。
-- NF 另设分榜，依据 `right_ce == 0`，不是旧的 NF mode 编码；普通 PB 榜也包含 NF 录像。
+- NF 另设分榜，依据 `flag == 0`，不是旧的 NF mode 编码；普通 PB 榜也包含 NF 录像。
 - 排序 score 包含 `timems` 与分钟级 `upload_time`，更快优先，同用时上传分钟更早优先；同分同分钟不进一步区分上传时间。
 - 固定 `level`、`bv` 时，Bvs 和 Stnb 都随 Time 单调变化，不需要分别维护排序索引。
 

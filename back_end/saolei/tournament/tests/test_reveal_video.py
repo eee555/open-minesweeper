@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 from django.test import override_settings
 
-from customranking.models import CustomPluckRecord
-from videomanager.cache import cache, newest_cache
+from customranking.cache import get_player_pluck_records
+from videomanager.cache import cache, video_updates_cache
 from .base import GSCParticipant, MS_TextChoices, refresh_gsc_scores, Tournament_TextChoices, TournamentTestCaseBase, VideoModel
 
 
@@ -17,10 +17,9 @@ class TestRevealVideo(TournamentTestCaseBase):
         self.url = f'/api/tournament/video/{self.video.id}/reveal'
         self.client.force_login(self.user)
 
-    def test_owner_reveal_restores_queue_without_leaving_tournaments(self):
+    def test_owner_reveal_publishes_update_without_leaving_tournaments(self):
         other = self.create_weekly_tournament()
         other.videos.add(self.video)
-        newest_cache.remove(self.video)
         before_count = self.user.userms.video_num_total
         response = self.client.get('/api/userprofile/videolist', {'user_id': self.user.id})
         self.assertEqual(response.status_code, 200, response.content)
@@ -42,7 +41,8 @@ class TestRevealVideo(TournamentTestCaseBase):
         record = response.json()['saolei']
         self.assertEqual(record['bt_id'], self.video.id)
         self.assertSetEqual(set(self.video.tournaments.values_list('id', flat=True)), {self.tournament.id, other.id})
-        self.assertTrue(cache.hexists(newest_cache.key, self.video.id))
+        self.assertIsNotNone(cache.zscore(video_updates_cache.key, self.video.id))
+        self.assertTrue(cache.hexists(video_updates_cache.metadata_key, self.video.id))
         self.user.userms.refresh_from_db()
         self.assertEqual(self.user.userms.video_num_total, before_count)
         refresh_gsc_scores(self.tournament)
@@ -88,7 +88,8 @@ class TestRevealVideo(TournamentTestCaseBase):
     def test_reveal_updates_custom_pluck_record(self):
         video = self.create_video(level=MS_TextChoices.Level.CUSTOM_8_8_40)
         VideoModel.objects.filter(pk=video.pk).update(pluck=5)
-        self.assertFalse(CustomPluckRecord.objects.filter(video=video).exists())
-        response = self.client.post(f'/api/tournament/video/{video.pk}/reveal')
+        self.assertEqual(get_player_pluck_records(video.player_id, [video.level]), {})
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f'/api/tournament/video/{video.pk}/reveal')
         self.assertEqual(response.status_code, 204)
-        self.assertTrue(CustomPluckRecord.objects.filter(video=video).exists())
+        self.assertEqual(get_player_pluck_records(video.player_id, [video.level])[video.level]['video_id'], video.pk)

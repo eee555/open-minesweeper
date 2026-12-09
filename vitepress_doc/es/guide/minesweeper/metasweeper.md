@@ -7,7 +7,7 @@ description: "Descarga e instala MetaSweeper, migra las configuraciones y partid
 
 [MetaSweeper](https://github.com/eee555/Metasweeper) es una aplicación de Buscaminas de código abierto para Windows 10 y Windows 11.
 
-Esta guía utiliza la interfaz y las capturas de pantalla del tutorial original 3.3.x. Los menús, opciones y directorios de datos pueden variar entre versiones. Puedes desplegar las capturas en chino que aparecen a continuación. Se agradecen capturas en español.
+Esta guía utiliza la interfaz y las capturas de pantalla del tutorial original 3.3.x. Los menús, opciones y directorios de datos pueden variar entre versiones. Puedes desplegar las capturas en inglés que aparecen a continuación. Se agradecen capturas en español.
 
 ## Descarga e instalación
 
@@ -15,60 +15,60 @@ Esta guía utiliza la interfaz y las capturas de pantalla del tutorial original 
 
 Descarga el instalador desde la página de [versiones de GitHub](https://github.com/eee555/Metasweeper/releases), que también lista versiones anteriores. También puedes visitar la página del proyecto en [Gitee](https://gitee.com/ee55/Metasweeper).
 
-Haz doble clic en el instalador. Si Windows muestra una aplicación no reconocida, confirma que el archivo proviene de la página de versiones del proyecto, luego haz clic en **Más información** (更多信息).
+Haz doble clic en el instalador. Si Windows muestra una aplicación no reconocida, confirma que el archivo proviene de la página de versiones del proyecto, luego haz clic en **Más información** (More info).
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-1.png" alt="More info in the Windows SmartScreen prompt" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-1_en.png" alt="More info in the Windows SmartScreen prompt" width="600" />
 </details>
 
-Haz clic en **Ejecutar de todos modos** (仍要运行).
+Haz clic en **Ejecutar de todos modos** (Run anyway).
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-2.png" alt="Run anyway in the Windows SmartScreen prompt" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-2_en.png" alt="Run anyway in the Windows SmartScreen prompt" width="600" />
 </details>
 
 Elige el idioma para el instalador.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-3.png" alt="Choose the installer language" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-3_en.png" alt="Choose the installer language" width="600" />
 </details>
 
 Elige un directorio de instalación. Si tienes una instalación anterior de Metaminesweeper, elige un directorio diferente.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-4.png" alt="Choose the MetaSweeper installation directory" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-4_en.png" alt="Choose the MetaSweeper installation directory" width="600" />
 </details>
 
 Elige las asociaciones de archivos. Los tipos de archivos seleccionados se abrirán por defecto en MetaSweeper.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-5.png" alt="Choose replay file associations" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-5_en.png" alt="Choose replay file associations" width="600" />
 </details>
 
 Elige si crear un atajo en el escritorio.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-6.png" alt="Choose whether to create a desktop shortcut" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-6_en.png" alt="Choose whether to create a desktop shortcut" width="600" />
 </details>
 
 Revisa las opciones y haz clic en **Instalar**.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-7.png" alt="Review the installation options" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-7_en.png" alt="Review the installation options" width="600" />
 </details>
 
 Haz clic en **Finalizar** cuando la instalación esté completa.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/install-8.png" alt="MetaSweeper installation complete" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/install-8_en.png" alt="MetaSweeper installation complete" width="600" />
 </details>
 
 ### Migración desde una versión anterior
@@ -88,11 +88,11 @@ Si la migración aún falla, reporta el problema a través de [Issues de GitHub]
 
 ## Configuración del juego
 
-Abre **Configuración → Configuración del juego** (设置 → 游戏设置) o presiona `S`. Las configuraciones se guardan en `gameSetting.ini`.
+Abre **Configuración → Configuración del juego** (Settings → Game Settings) o presiona `S`. Las configuraciones se guardan en `gameSetting.ini`.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/settings.png" alt="MetaSweeper game settings in Chinese" width="600" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/settings_en.png" alt="MetaSweeper game settings" width="600" />
 </details>
 
 ### Opciones básicas
@@ -160,8 +160,8 @@ Sin restricciones adicionales, el algoritmo de colocación de minas no excluye t
 La ventana del contador tiene varias filas y dos columnas. Cada fila contiene un indicador: su nombre en la primera columna y su valor en la segunda. La configuración se guarda en `scoreBoardSetting.ini`.
 
 <details>
-    <summary>Ver captura de pantalla en chino</summary>
-    <img src="/metasweeper/counters.png" alt="MetaSweeper counters and an editable formula" height="550" />
+    <summary>Ver captura de pantalla en inglés</summary>
+    <img src="/metasweeper/counters_en.png" alt="MetaSweeper counters and an editable formula" height="550" />
 </details>
 
 - Haz doble clic en la primera columna para editar el nombre de un indicador. Para eliminar una fila, borra su nombre y haz clic en otro lugar.

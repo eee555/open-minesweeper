@@ -15,8 +15,8 @@ from msuser.models import UserMS
 from msuser.services import update_video_count_limit_from_videos
 from tournament.models import WeeklyTournament
 from userprofile.models import UserProfile
-from videomanager.cache import add_videos_to_state_queues_bulk
 from videomanager.models import ExpandVideoModel, MAX_TIMEMS, VideoModel
+from videomanager.services import publish_video_updates
 from .cache import get_local_snapshot_cache, reset_local_snapshot_cache
 from .utils import snapshot_pages, validate_snapshot
 
@@ -39,7 +39,7 @@ def snapshot_datetime(value):
 
 def video_from_snapshot(row):
     values = {name: row[name] for name in VIDEO_FIELDS if name in row}
-    # Older snapshots may store the legacy NF mode; keep the supplied right_ce.
+    # Older snapshots may store the legacy NF mode; keep the supplied flag.
     if values['mode'] == '12':
         values['mode'] = MS_TextChoices.Mode.STD
     if not 0 <= values['timems'] <= MAX_TIMEMS:
@@ -140,7 +140,7 @@ def initialize_local_data(root, admin_password, user_password, *, stdout, create
     if manifest['version'] == 1:
         stdout.write('Legacy snapshot has no user identifiers; rerun download_public_data to add them.\n')
     if missing := manifest.get('missing_detail_video_ids'):
-        stdout.write(f'{len(missing)} videos use list data only; missing metrics remain NULL and identifiers remain empty. Supplied right_ce is preserved for NF rankings.\n')
+        stdout.write(f'{len(missing)} videos use list data only; missing metrics remain NULL and identifiers remain empty. Supplied flag is preserved for NF rankings.\n')
     call_command('flush', interactive=False, verbosity=0)
     reset_local_snapshot_cache()
     import_snapshot_rows(root, manifest, users, admin_password, user_password)
@@ -155,9 +155,10 @@ def initialize_local_data(root, admin_password, user_password, *, stdout, create
     call_command('rebuild_eff_ranks', stdout=stdout)
     call_command('rebuild_eff_ranks', ranking_name='nf_ioe', stdout=stdout)
     call_command('rebuild_eff_ranks', ranking_name='tpe', stdout=stdout)
+    call_command('rebuild_eff_ranks', ranking_name='path', stdout=stdout)
     add_videos_to_custom_pluck_ranks(VideoModel.objects.all())
     for rows in snapshot_pages(root, manifest, 'videos'):
-        add_videos_to_state_queues_bulk(VideoModel.objects.filter(id__in=[row['id'] for row in rows]).select_related('player', 'video'))
+        publish_video_updates([row['id'] for row in rows])
     if create_weekly:
         tournament = create_local_weekly_tournament()
         stdout.write(f'Weekly tournament: id={tournament.id}, start={tournament.start_time}, end={tournament.end_time}\n')

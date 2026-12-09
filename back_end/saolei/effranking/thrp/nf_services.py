@@ -16,7 +16,7 @@ def refresh_expert_nf_records(records: dict, player_ids):
     for player_id in player_ids:
         records[player_id][NF_STAT] = None
     videos = VideoModel.objects.filter(
-        player_id__in=player_ids, level=MS_TextChoices.Level.EXPERT, right_ce=0,
+        player_id__in=player_ids, level=MS_TextChoices.Level.EXPERT, flag=0,
         mode=MS_TextChoices.Mode.STD, state=MS_TextChoices.State.OFFICIAL,
         ongoing_tournament=False, thrp__isnull=False,
     ).annotate(

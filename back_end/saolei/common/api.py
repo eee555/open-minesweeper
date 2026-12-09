@@ -25,6 +25,7 @@ from monitor.schema import TaskCountsOut
 from monitor.services import get_task_summary
 from speedranking.top.cache import TopRankingCache
 from tournament.gsc.services import restart_gsc_task
+from tournament.minigsc.services import restart_minigsc_task
 from userprofile.decorators import banned_blocked, login_required_error, staff_required
 from userprofile.utils import has_identity_access
 from utils.response import identity_access_required_response
@@ -49,6 +50,7 @@ WORKER_STATE_UNKNOWN = 'unknown'
 TASK_RESTART_SERVICES = [
     restart_accountlink_task,
     restart_gsc_task,
+    restart_minigsc_task,
 ]
 
 
@@ -168,9 +170,9 @@ TaskDetailOut = create_schema(
 
 
 class TaskPageOut(Schema):
+    total: int
+    start: int
     count: int
-    page: int
-    page_size: int
     items: list[TaskDetailOut]
 
 
@@ -253,8 +255,9 @@ def task_detail(request, filters: Query[TaskQuery]):
     """
     - staff_required
 
-    Return one page of background tasks, newest first by default. Filter by exact status or by a
-    task path substring; task ID breaks ties so that paging stays stable.
+    Return up to count background tasks starting at the 1-based record index start, newest first
+    by default. Filter by exact status or by a task path substring; task ID breaks sorting ties.
+    total is the filtered record count; start and count echo the requested range, including when empty.
     """
     return query_tasks_page(filters)
 

@@ -46,7 +46,7 @@ from ..services import (
     reveal_videos_for_tournament,
 )
 from ..tasks import _task_award_tournament_impl
-from ..weekly.services import refresh_weekly_best_scores, refresh_weekly_classic_scores
+from ..weekly.services import refresh_weekly_best_scores, refresh_weekly_scores
 from ..weekly.tasks import _task_weekly_finish_impl, _task_weekly_refresh_best_impl
 
 
@@ -111,7 +111,7 @@ class TournamentTestCaseBase(TestCase):
         mode=MS_TextChoices.Mode.STD,
         timems=1000,
         bv=10,
-        right_ce=1,
+        flag=1,
     ):
         video_index = ExpandVideoModel.objects.count() + 1
         tournament_identifier = tournament_identifier if tournament_identifier is not None else [self.tournament.token]
@@ -134,10 +134,9 @@ class TournamentTestCaseBase(TestCase):
             right=1,
             double=1,
             left_ce=1,
-            right_ce=right_ce,
             double_ce=1,
             path=1.0,
-            flag=1,
+            flag=flag,
             op=1,
             isl=1,
         )
@@ -215,7 +214,7 @@ __all__ = (
     'reveal_videos_for_tournament',
     '_task_award_tournament_impl',
     'refresh_weekly_best_scores',
-    'refresh_weekly_classic_scores',
+    'refresh_weekly_scores',
     '_task_weekly_finish_impl',
     '_task_weekly_refresh_best_impl',
 )

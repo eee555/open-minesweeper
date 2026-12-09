@@ -229,7 +229,7 @@ class DerivedIntegrationTests(TestCase):
         self.user = UserProfile.objects.create_user(username='derived', email='derived@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='derived'), 'file': 'videos/derived.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 10, 'timems': 10000, 'right_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='derived'), 'file': 'videos/derived.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 10, 'timems': 10000, 'flag': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)

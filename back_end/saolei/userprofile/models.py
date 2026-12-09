@@ -10,7 +10,7 @@ from django_cleanup import cleanup
 from config.global_settings import DefaultChances, MaxSizes
 from msuser.models import UserMS
 from .fields import RestrictedImageField
-from .utils import HIDDEN_NAME
+from .utils import HIDDEN_NAME, UserLanguage
 
 username_validator = UnicodeUsernameValidator()
 
@@ -26,6 +26,8 @@ class UserProfile(AbstractUser):
     is_memorial = models.BooleanField(default=False)
     # 当前有效的玩家认证结果。不表示已实名，也不表示管理身份。
     verified = models.BooleanField(default=False)
+    email_notification_mask = models.PositiveIntegerField(default=0)
+    language = models.CharField(max_length=5, choices=[(language.value, language.value) for language in UserLanguage], default=UserLanguage.EN)
 
     username = models.CharField(
         _('username'),
@@ -145,6 +147,17 @@ class UserProfile(AbstractUser):
     @lastname.setter
     def lastname(self, value):
         self._lastname = value
+
+
+class EmailSentQuota(models.Model):
+    """Only the current provider day is retained; count reserved send attempts."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    quota_date = models.DateField()
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name='email_sent_quota_singleton')]
 
 
 # 邮箱验证

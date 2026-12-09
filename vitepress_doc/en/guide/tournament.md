@@ -1,19 +1,21 @@
 ---
 title: Tournaments - Open Minesweeper
-description: Points, identifiers, replay visibility rules and automatic uploading for Golden Sheep Cups and Weekly Tournaments.
+description: Points, identifiers, replay visibility rules and automatic uploading for Golden Sheep Cups, Mini Golden Sheep Cups and Weekly Tournaments.
 ---
 
 # Minesweeper Tournaments
 
-The website supports Golden Sheep Cups, Speed Weekly and Efficiency Weekly tournaments. Contact the developers to host other tournament formats.
+The website supports Golden Sheep Cups, Mini Golden Sheep Cups, Speed Weekly and Efficiency Weekly tournaments. Contact the developers to host other tournament formats.
 
 To register or upload tournament replays you need either a real name on your profile or verification by a verified player. A verified player can verify you by entering your site ID: there is no request or approval, and you cannot remove the relation yourself. Staff and superuser roles alone do not grant access. Verification is maintained by administrators; if it is removed, a real-name user can still take part.
+
+For Mini Golden Sheep Cups, you can choose next to the tournament token whether the organizer may show your results on their website. This choice only applies during the tournament and does not affect results or replay visibility on this site.
 
 ## Tournament Points
 
 Ranking points are awarded after tournament results are finalized. Converting prize money into points is not yet supported.
 
-Personal bests are tracked separately for Golden Sheep Cups, Speed Weekly and Efficiency Weekly, counting only awarded tournaments. The tournament ranking selector provides an overall table and a separate table for each type.
+Personal bests are tracked separately for Golden Sheep Cups, Mini Golden Sheep Cups, Speed Weekly and Efficiency Weekly, counting only awarded tournaments. The tournament ranking selector provides an overall table and a separate table for each type.
 
 ### Ranking Points
 
@@ -22,6 +24,7 @@ Ranking points = tournament coefficient / rank. For example, 5th place in a Week
 | Tournament | Coefficient |
 | --- | --- |
 | Golden Sheep Cup | 1000 |
+| Mini Golden Sheep Cup | 300 |
 | Speed Weekly | 50 |
 | Efficiency Weekly | 50 |
 
@@ -62,6 +65,10 @@ When first selecting a folder, choose whether to upload only new replays or also
 1. All tournament videos: AVF replays must have a nonempty player identifier that exactly matches your registered Arbiter identifier. Other software must include this [tournament's identifier](./identifier.md#tournament-token).
 2. Supported levels and modes: Beginner, Intermediate, or Expert in Standard mode.
 3. 3BV minimum met: at least 10 for Beginner, 30 for Intermediate, and 100 for Expert.
+
+### Mini Golden Sheep Cup
+
+The filters are the same as for the Golden Sheep Cup: AVF replays need a registered Arbiter identifier, while other software must include this tournament's identifier. Only Beginner, Intermediate and Expert replays in Standard mode count, with 3BV minimums of 10, 30 and 100. Scores use the best 10 Beginner, 5 Intermediate and 3 Expert replays.
 
 Personal replays cannot be refreshed while automatic uploading is running, and must finish loading before it can start. If you have installed the website as an app and your browser supports it, the app icon shows a badge while replays are being processed.
 

@@ -54,6 +54,17 @@ interface VideoInfoReference {
     ongoing_tournament?: boolean;
 }
 
+interface VideoInfoOptions {
+    refresh?: boolean;
+    skipMissing?: boolean;
+}
+
+class UnavailableVideoError extends Error {
+    public constructor(id: number) {
+        super(`Video ${id} is missing or unavailable.`);
+    }
+}
+
 interface CacheRow {
     id: number;
     scope: string;
@@ -78,6 +89,7 @@ interface PendingRequest {
     resolve: (data: ParsedVideoInfo) => void;
     reject: (error: unknown) => void;
     inFlight: boolean;
+    refresh: boolean;
 }
 
 interface DownloadTask {
@@ -167,6 +179,22 @@ async function writeCached(rows: (ParsedVideoInfo & { ongoing_tournament: boolea
     }
 }
 
+async function invalidateCached(rows: VideoInfoReference[], value: Viewer): Promise<void> {
+    if (rows.length === 0) return;
+    try {
+        const db = await getDatabase();
+        const tx = db.transaction(VIDEO_INFO_STORE_NAME, 'readwrite');
+        const userId = value === PUBLIC_VIEWER ? currentViewer.id : value.id;
+        for (const row of rows) {
+            await tx.store.delete(['public', row.id]);
+            await tx.store.delete([`user:${userId}`, row.id]);
+        }
+        await tx.done;
+    } catch {
+        // Refresh requests bypass cached reads even when local invalidation fails.
+    }
+}
+
 export async function clearUnpublishedVideoCache(userId = currentViewer.id): Promise<void> {
     if (userId < 1) return;
     try {
@@ -204,13 +232,15 @@ async function processBatch(): Promise<void> {
         request.inFlight = true;
     });
     try {
+        // Invalidate after earlier batches finish so an older in-flight response cannot restore stale data.
+        await invalidateCached(entries.filter(([, request]) => request.refresh).map(([, request]) => request.row), first.viewer);
         const { data } = await $axios.get<(ParsedVideoInfo & { ongoing_tournament: boolean })[]>('/api/video/staticdetailbatch', { params: { ids: entries.map(([, request]) => request.row.id).join(',') } });
         await writeCached(data.filter((row) => !row.ongoing_tournament), PUBLIC_VIEWER);
         await writeCached(data.filter((row) => row.ongoing_tournament), first.viewer);
         const found = new Map(data.map((row) => [row.id, row]));
         for (const [, request] of entries) {
             const row = found.get(request.row.id);
-            if (row === undefined) request.reject(new Error(`Video ${request.row.id} is missing or unavailable.`));
+            if (row === undefined) request.reject(new UnavailableVideoError(request.row.id));
             else if (row.ongoing_tournament && (request.viewer === PUBLIC_VIEWER || !sameViewer(request.viewer))) request.reject(new Error('Login session changed.'));
             else request.resolve(parsedFields(row));
         }
@@ -227,24 +257,25 @@ async function processBatch(): Promise<void> {
     }
 }
 
-function enqueue(row: VideoInfoReference, value: Viewer): Promise<ParsedVideoInfo> {
+function enqueue(row: VideoInfoReference, value: Viewer, refresh = false): Promise<ParsedVideoInfo> {
     const requestViewer = row.ongoing_tournament === false ? PUBLIC_VIEWER : value;
-    const key = `${requestViewer.id}:${requestViewer.revision}:${row.id}`;
+    const key = `${requestViewer.id}:${requestViewer.revision}:${row.id}${refresh ? ':refresh' : ''}`;
     const existing = pending.get(key);
     if (existing !== undefined) return existing.promise;
     const deferred = Promise.withResolvers<ParsedVideoInfo>();
-    pending.set(key, { ...deferred, row, viewer: requestViewer, inFlight: false });
+    pending.set(key, { ...deferred, row, viewer: requestViewer, inFlight: false, refresh });
     schedule();
     return deferred.promise;
 }
 
-export async function fetchVideoInfos<Row extends VideoInfoReference>(rows: Row[], onBatch?: (batch: (Row & ParsedVideoInfo)[]) => void): Promise<(Row & ParsedVideoInfo)[]> {
+export async function fetchVideoInfos<Row extends VideoInfoReference>(rows: Row[], onBatch?: (batch: (Row & ParsedVideoInfo)[]) => void, options: VideoInfoOptions = {}): Promise<(Row & ParsedVideoInfo)[]> {
+    const { refresh = false, skipMissing = false } = options;
     const value = viewer();
     const unique = [...new Map(rows.map((row) => [row.id, row])).values()];
     if (unique.some((row) => !Number.isSafeInteger(row.id) || row.id < 1)) throw new Error('Invalid server video ID.');
     let taskId: symbol | undefined;
     try {
-        const found = await readCached(unique, value);
+        const found = refresh ? new Map<number, ParsedVideoInfo>() : await readCached(unique, value);
         const emit = (ids: Set<number>): void => {
             if (onBatch === undefined || ids.size === 0) return;
             const batch: (Row & ParsedVideoInfo)[] = [];
@@ -266,19 +297,20 @@ export async function fetchVideoInfos<Row extends VideoInfoReference>(rows: Row[
         for (let offset = 0; offset < missing.length; offset += batchSize) {
             const slice = missing.slice(offset, offset + batchSize);
             const settled = await Promise.allSettled(slice.map(async (row) => {
-                const data = await enqueue(row, value);
+                const data = await enqueue(row, value, refresh);
                 found.set(row.id, data);
                 if (taskId !== undefined) downloads.get(taskId)?.items.set(`${scope(row, value)}:${row.id}`, true);
             }));
-            const failure = settled.find((result) => result.status === 'rejected');
+            const failure = settled.find((result) => result.status === 'rejected' && !(skipMissing && result.reason instanceof UnavailableVideoError));
             if (failure?.status === 'rejected') throw failure.reason instanceof Error ? failure.reason : new Error(String(failure.reason));
             emit(new Set(slice.filter((row) => found.has(row.id)).map((row) => row.id)));
         }
         if (unique.some((row) => row.ongoing_tournament === true) && !sameViewer(value)) throw new Error('Login session changed.');
-        return rows.map((row) => {
+        return rows.flatMap((row) => {
             const data = found.get(row.id);
-            if (data === undefined) throw new Error(`Video ${row.id} is unavailable.`);
-            return { ...data, ...row };
+            if (data !== undefined) return [{ ...data, ...row }];
+            if (skipMissing) return [];
+            throw new Error(`Video ${row.id} is unavailable.`);
         });
     } finally {
         if (taskId !== undefined) downloads.delete(taskId);

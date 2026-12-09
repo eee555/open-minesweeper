@@ -47,6 +47,7 @@ export function extract_stat(video: AnyVideo): VideoAbstract {
         bv: video.bbbv_solved,
         ce: video.ce,
         right_ce: video.rce,
+        flag: video.flag,
         cl: video.cl,
         path: video.path,
         end_time: video instanceof AvfVideo ? arbiterTimeStampToDate(video.end_time) : generalTimeStampToDate(video.end_time),

@@ -28,6 +28,7 @@ import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
 import i18n from '@/i18n';
 import { fetchNews, formatEffValue } from '@/services/newsService';
 import type { NewsCategory, NewsEvent } from '@/services/newsService';
+import { pathColumns } from '@/services/pathRankingService';
 import { utc_to_local_format } from '@/utils/system/tools';
 
 const props = defineProps({
@@ -63,7 +64,7 @@ async function refresh() {
 }
 
 // 刷新按钮位于父级 tab 头部右侧，只调用当前激活 tab 的 refresh。
-defineExpose({ refresh });
+defineExpose({ refresh, loading });
 
 function formatTime(timestamp: number): string {
     return utc_to_local_format(new Date(timestamp).toISOString());
@@ -93,6 +94,10 @@ function formatField(field: string): string {
 function formatEffField(field: string): string {
     const [ranking, stat] = field.split(':');
     const separator = i18n.global.locale.value.startsWith('zh') ? '' : ' ';
+    if (ranking === 'path') {
+        const column = pathColumns.find((item) => item.stat === stat);
+        return column ? `${column.label}${separator}${i18n.global.t(`level.${column.level}`)}` : field;
+    }
     const rankingName = ranking === 'thrp' ? i18n.global.t('prop.thrp') : t('local.nfIOE');
     let statName = i18n.global.t(`level.${stat}`);
     if (stat === 'sum') statName = i18n.global.t('level.sum');
@@ -201,8 +206,6 @@ const label = computed(() => {
 .news-list {
     list-style: none;
     margin: 0;
-    max-height: 240px;
-    overflow: auto;
     padding: 0;
 }
 

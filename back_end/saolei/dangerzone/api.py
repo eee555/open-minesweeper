@@ -61,6 +61,7 @@ class CreateVideoSchema(Schema):
     double: int = 25
     left_ce: int = 100
     right_ce: int = 50
+    flag: int | None = None
     double_ce: int = 25
     path: float = 1000
     pluck: float | None = None
@@ -98,7 +99,7 @@ class CreateWeeklyTournamentSchema(Schema):
     state: str = Tournament_TextChoices.State.NORMAL
     start_time: datetime
     end_time: datetime
-    tournament_format: str = Tournament_TextChoices.WeeklyFormat.CLASSIC
+    tournament_format: Tournament_TextChoices.WeeklyFormat = Tournament_TextChoices.WeeklyFormat.CLASSIC
     host_id: int | None = None
     year: int | None = None
     week: int | None = None
@@ -211,6 +212,7 @@ def create_video(request, data: CreateVideoSchema):
         'double': data.double,
         'left_ce': data.left_ce,
         'right_ce': data.right_ce,
+        'flag': data.flag,
         'double_ce': data.double_ce,
         'path': data.path,
         'pluck': data.pluck,

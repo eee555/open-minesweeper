@@ -23,11 +23,11 @@
         <GitHubUser username="putianyi889" />
         <GitHubUser username="eee555" />
         <GitHubUser username="Threeeee" />
+        <GitHubUser username="LockhartANR" />
+        <GitHubUser username="Corday-nkusky" />
         <GitHubUser username="ljzloser" />
         <GitHubUser username="hwatson381" />
-        <GitHubUser username="LockhartANR" />
         <GitHubUser username="hgraceb" />
-        <GitHubUser username="Corday-nkusky" />
         <GitHubUser username="xiean-cn" />
         <GitHubUser username="shenjia" />
         <GitHubUser username="trixyz28" />
@@ -96,6 +96,7 @@ const acknowledgements = [
     { text: 'wyw雨' },
     { text: '·77ャ' },
     { text: 'When' },
+    { text: 'Coco' },
 ];
 
 /* 本地化 Localization */

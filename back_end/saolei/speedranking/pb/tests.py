@@ -48,7 +48,7 @@ class PBRankingTests(TestCase):
         return UserProfile.objects.create_user(username=username, email=f'{username}@example.com', userms=UserMS.objects.create())
 
     def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='pb'), 'file': 'videos/pb.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 4, 'timems': 1000, 'right_ce': 0}
+        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='pb'), 'file': 'videos/pb.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': '00', 'bv': 4, 'timems': 1000, 'flag': 0}
         fields.update(kwargs)
         with self.captureOnCommitCallbacks(execute=True):
             return VideoModel.objects.create(**fields)
@@ -65,7 +65,7 @@ class PBRankingTests(TestCase):
         return {(row['nf'], row['level'], row['bv']): row for row in response.json()}
 
     def test_buckets_nf_eligibility_and_cached_ranks(self):
-        standard = self.create_video(timems=1000, right_ce=1)
+        standard = self.create_video(timems=1000, flag=1)
         nf = self.create_video(timems=2000)
         zero = self.create_video(bv=1, timems=0)
         for fields in ({'mode': MS_TextChoices.Mode.JSW}, {'state': MS_TextChoices.State.IDENTIFIER}, {'ongoing_tournament': True}):
@@ -112,7 +112,7 @@ class PBRankingTests(TestCase):
         self.save_video(first, timems=3000)
         self.assertEqual(self.records()[False, 'b', 4]['video_id'], backup.id)
         other = self.create_user('pb-moved')
-        self.save_video(backup, player=other, level='e', bv=100, right_ce=1)
+        self.save_video(backup, player=other, level='e', bv=100, flag=1)
         self.assertEqual(self.records()[False, 'b', 4]['video_id'], first.id)
         self.assertEqual(self.records(other)[False, 'e', 100]['video_id'], backup.id)
         self.assertNotIn((True, 'e', 100), self.records(other))
@@ -166,8 +166,8 @@ class PBRankingTests(TestCase):
 
     def test_bulk_changes_and_rebuild_use_full_upload_precision(self):
         minute = timezone.now().replace(second=0, microsecond=0)
-        held = self.create_video(right_ce=1)
-        earlier = self.create_video(right_ce=1, state=MS_TextChoices.State.IDENTIFIER)
+        held = self.create_video(flag=1)
+        earlier = self.create_video(flag=1, state=MS_TextChoices.State.IDENTIFIER)
         VideoModel.objects.filter(pk=held.pk).update(upload_time=minute + timedelta(seconds=50))
         VideoModel.objects.filter(pk=earlier.pk).update(upload_time=minute + timedelta(seconds=1))
         call_command('rebuild_pb_ranks', batch_size=1, stdout=StringIO())

@@ -9,9 +9,12 @@ from model_utils.managers import InheritanceManager
 
 from config.global_settings import MaxSizes
 from config.text_choices import Tournament_TextChoices
-from config.tournaments import GSC_Defaults
+from config.tournaments import GSC_Defaults, MiniGSC_Defaults
 from identifier.models import Identifier
 from tournament.utils import (
+    default_minigsc_bt,
+    default_minigsc_et,
+    default_minigsc_it,
     default_weekly_classic_et,
     default_weekly_classic_it,
     generate_random_token,
@@ -19,6 +22,7 @@ from tournament.utils import (
     MAX_TOURNAMENT_BEST,
     tournament_score_decay_factor,
 )
+from tournament.weekly.utils import WEEKLY_FORMAT_NAMES, WEEKLY_SCORE_CATEGORIES
 from tournament.weekly_eff.utils import default_weekly_eff_et, default_weekly_eff_it, WEEKLY_EFF_DEFAULT_SCORE
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
@@ -26,6 +30,10 @@ from videomanager.models import VideoModel
 
 def generate_GSC_token(length=GSC_Defaults.TOKEN_LENGTH):
     return 'G' + ''.join(secrets.choice(string.digits) for _ in range(length))
+
+
+def generate_minigsc_token(length=MiniGSC_Defaults.TOKEN_LENGTH):
+    return MiniGSC_Defaults.TOKEN_PREFIX + ''.join(secrets.choice(string.digits) for _ in range(length))
 
 
 class Tournament(models.Model):
@@ -88,6 +96,8 @@ class Tournament(models.Model):
     def select_subclass(self):
         if type(self) is not Tournament:
             return self
+        if self.subclass == Tournament_TextChoices.Subclass.MINIGSC:
+            return MiniGSCTournament.objects.filter(tournament_ptr_id=self.id).first() or self
         if self.subclass == Tournament_TextChoices.Subclass.WEEKLY:
             return WeeklyTournament.objects.filter(tournament_ptr_id=self.id).first() or self
         if self.subclass == Tournament_TextChoices.Subclass.WEEKLY_EFF:
@@ -165,6 +175,80 @@ class GSCTournament(Tournament):
             )
 
 
+class MiniGSCTournament(Tournament):
+    order = models.PositiveSmallIntegerField(primary_key=True)  # 届数
+    _token = models.CharField(max_length=6, default='', db_column='token', db_collation='utf8mb4_0900_as_cs')  # 比赛标识
+    task = models.ForeignKey(DBTaskResult, on_delete=models.SET_NULL, null=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.subclass = Tournament_TextChoices.Subclass.MINIGSC
+
+    @property
+    def name(self):
+        return {
+            'zh': f'第{self.order}届小金羊杯',
+            'en': f'MiniGSC#{self.order}',
+        }
+
+    @property
+    def description(self):
+        return ''
+
+    @property
+    def data(self):
+        return {
+            'order': self.order,
+            'token': self.token,
+        }
+
+    @property
+    def token(self):
+        if self.start_time is None or timezone.now() < self.start_time:
+            return ''
+        return self._token
+
+    @token.setter
+    def token(self, value):
+        self._token = value
+
+    def new_token(self):
+        self._token = self.generate_unique_token()
+
+    @property
+    def order_by(self):
+        return 't18'
+
+    @staticmethod
+    def generate_unique_token():
+        token = generate_minigsc_token()
+        while MiniGSCTournament.objects.filter(_token=token).exists() or TournamentParticipant.objects.filter(token=token).exists():
+            token = generate_minigsc_token()
+        return token
+
+    def validate(self) -> list[str]:
+        if not self.can_validate():
+            return []
+        if self.state == Tournament_TextChoices.State.PENDING or self.state == Tournament_TextChoices.State.CANCELLED:
+            self.state = Tournament_TextChoices.State.NORMAL
+            update_fields = ['state']
+            if not self._token:
+                self._token = self.generate_unique_token()
+                update_fields.append('_token')
+            return update_fields
+        return []
+
+    def add_participant(self, user: UserProfile):
+        if not MiniGSCParticipant.objects.filter(user=user, tournament=self).exists():
+            MiniGSCParticipant.objects.create(
+                user=user,
+                tournament=self,
+                token=self._token,
+                start_time=self.start_time,
+                end_time=self.end_time,
+            )
+
+
 class WeeklyTournament(Tournament):
     year = models.PositiveSmallIntegerField()  # 年份
     week = models.PositiveSmallIntegerField()  # 期数
@@ -175,9 +259,11 @@ class WeeklyTournament(Tournament):
 
     @property
     def name(self):
+        prefix = WEEKLY_FORMAT_NAMES[self.tournament_format]
         return {
-            'zh': f'{self.year}年第{self.week}周竞速打卡赛',
-            'en': f'Speed Weekly {self.year}#{self.week}',
+            'zh': f'{prefix["zh"]}竞速打卡赛 {self.year}年第{self.week}周',
+            'en': f'{prefix["en"]} Speed Weekly {self.year}#{self.week}',
+            'es': f'{prefix["es"]} Velocidad Semanal {self.year}#{self.week}',
         }
 
     @property
@@ -194,8 +280,7 @@ class WeeklyTournament(Tournament):
 
     @property
     def order_by(self):
-        if self.tournament_format == Tournament_TextChoices.WeeklyFormat.CLASSIC:
-            return 'classic_score'
+        return 'classic_score'
 
 
 class WeeklyEffTournament(Tournament):
@@ -294,6 +379,43 @@ class GSCParticipant(TournamentParticipant):
             self.t37 = bt20sum + it12sum + et5sum
 
 
+class MiniGSCParticipant(TournamentParticipant):
+    manual_scores = models.BooleanField(default=False)
+    bt1st = models.PositiveIntegerField(default=MiniGSC_Defaults.BT)
+    bt10th = models.PositiveIntegerField(default=MiniGSC_Defaults.BT)
+    bt10sum = models.PositiveIntegerField(default=MiniGSC_Defaults.BT * 10)
+    bt_videos = models.JSONField(default=default_minigsc_bt)
+
+    it1st = models.PositiveIntegerField(default=MiniGSC_Defaults.IT)
+    it5th = models.PositiveIntegerField(default=MiniGSC_Defaults.IT)
+    it5sum = models.PositiveIntegerField(default=MiniGSC_Defaults.IT * 5)
+    it_videos = models.JSONField(default=default_minigsc_it)
+
+    et1st = models.PositiveIntegerField(default=MiniGSC_Defaults.ET)
+    et3th = models.PositiveIntegerField(default=MiniGSC_Defaults.ET)
+    et3sum = models.PositiveIntegerField(default=MiniGSC_Defaults.ET * 3)
+    et_videos = models.JSONField(default=default_minigsc_et)
+
+    t18 = models.GeneratedField(
+        expression=models.F('et3sum') + models.F('it5sum') + models.F('bt10sum'),
+        output_field=models.PositiveIntegerField(),
+        db_persist=True,
+    )
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['t18'], name='minigsc_t18_idx'),
+        ]
+
+    def __setattr__(self, name, value):
+        super().__setattr__(name, value)
+        if name in {'bt10sum', 'it5sum', 'et3sum'}:
+            bt10sum = self.__dict__.get('bt10sum', MiniGSC_Defaults.BT * 10)
+            it5sum = self.__dict__.get('it5sum', MiniGSC_Defaults.IT * 5)
+            et3sum = self.__dict__.get('et3sum', MiniGSC_Defaults.ET * 3)
+            self.t18 = bt10sum + it5sum + et3sum
+
+
 class WeeklyParticipant(TournamentParticipant):
     classic_et = models.JSONField(default=default_weekly_classic_et)
     classic_it = models.JSONField(default=default_weekly_classic_it)
@@ -339,15 +461,23 @@ class TournamentUser(models.Model):
     score_total = models.PositiveIntegerField(default=0)  # 所有比赛历史总积分
     gsc_total = models.PositiveIntegerField(default=0)  # gsc历史总积分
     gsc_best = models.PositiveBigIntegerField(default=MAX_TOURNAMENT_BEST)  # gsc历史最好成绩及届数（后三位）
+    minigsc_total = models.PositiveIntegerField(default=0)  # 小金羊杯历史总积分
+    minigsc_best = models.PositiveBigIntegerField(default=MAX_TOURNAMENT_BEST)  # 小金羊杯历史最好成绩及届数
     weekly_total = models.PositiveIntegerField(default=0)  # 历史周赛总积分
     weekly_classic_total = models.PositiveIntegerField(default=0)  # 历史周赛经典模式总积分
     weekly_classic_best = models.PositiveBigIntegerField(default=MAX_TOURNAMENT_BEST)  # 历史周赛经典模式最好成绩及届数（后五位）
+    weekly_nf_total = models.PositiveIntegerField(default=0)
+    weekly_nf_best = models.PositiveBigIntegerField(default=MAX_TOURNAMENT_BEST)
+    weekly_qwc_total = models.PositiveIntegerField(default=0)
+    weekly_qwc_best = models.PositiveBigIntegerField(default=MAX_TOURNAMENT_BEST)
+    weekly_qwc_nf_total = models.PositiveIntegerField(default=0)
+    weekly_qwc_nf_best = models.PositiveBigIntegerField(default=MAX_TOURNAMENT_BEST)
     weekly_eff_total = models.PositiveIntegerField(default=0)
     weekly_eff_best = models.FloatField(null=True, default=None)
     weekly_eff_best_year = models.PositiveSmallIntegerField(null=True, default=None)
     weekly_eff_best_week = models.PositiveSmallIntegerField(null=True, default=None)
 
-    def add_score(self, score: float | int, updated=None, *, category: Literal['gsc', 'weekly_classic', 'weekly_eff']):
+    def add_score(self, score: float | int, updated=None, *, category: Literal['gsc', 'minigsc', 'weekly_classic', 'weekly_nf', 'weekly_qwc', 'weekly_qwc_nf', 'weekly_eff']):
         # score 是本场新旧积分的差额，历史成绩变差时也可能为负数。
         updated = updated or timezone.now()
         if self.score_current == 0 and self.score_total == 0:
@@ -365,8 +495,11 @@ class TournamentUser(models.Model):
         self.score_total += score
         if category == 'gsc':
             self.gsc_total += score
-        elif category == 'weekly_classic':
-            self.weekly_classic_total += score
+        elif category == 'minigsc':
+            self.minigsc_total += score
+        elif category in WEEKLY_SCORE_CATEGORIES.values():
+            field = f'{category}_total'
+            setattr(self, field, getattr(self, field) + score)
             self.weekly_total += score
         elif category == 'weekly_eff':
             self.weekly_eff_total += score

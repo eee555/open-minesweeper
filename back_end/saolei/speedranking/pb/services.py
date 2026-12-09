@@ -10,12 +10,12 @@ from ..cache import pipeline
 from ..pb_derived import services as pb_derived
 from ..utils import log_update_errors
 
-VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'right_ce', 'upload_time')
+VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'bv', 'timems', 'flag', 'upload_time')
 
 
 def eligible_videos(videos, nf=False):
     videos = videos.filter(level__in=LEVELS, mode=MS_TextChoices.Mode.STD, state=MS_TextChoices.State.OFFICIAL, ongoing_tournament=False)
-    return videos.filter(right_ce=0) if nf else videos
+    return videos.filter(flag=0) if nf else videos
 
 
 def candidates_for_video(video):
@@ -24,7 +24,7 @@ def candidates_for_video(video):
     if video['mode'] != MS_TextChoices.Mode.STD or video['state'] != MS_TextChoices.State.OFFICIAL or video['ongoing_tournament']:
         return {}
     candidate = (video['id'], encode_score(video['timems'], video['upload_time']))
-    modes = (False, True) if video['right_ce'] == 0 else (False,)
+    modes = (False, True) if video['flag'] == 0 else (False,)
     return {(video['player_id'], record_field(nf, video['level'], video['bv'])): candidate for nf in modes}
 
 

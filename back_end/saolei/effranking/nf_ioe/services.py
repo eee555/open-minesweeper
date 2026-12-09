@@ -11,11 +11,11 @@ from .cache import NFIOERankingCache
 from .utils import candidate_for_video, empty_record, is_better, LEVELS, MAX_TIMEMS, RankStat, record_scores
 from ..utils import log_update_errors
 
-VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'right_ce', 'ioe', 'timems')
+VIDEO_FIELDS = ('id', 'player_id', 'level', 'mode', 'state', 'ongoing_tournament', 'flag', 'ioe', 'timems')
 
 
 def eligible_videos(videos: QuerySet):
-    return videos.filter(level__in=LEVELS, mode=MS_TextChoices.Mode.STD, state=MS_TextChoices.State.OFFICIAL, ongoing_tournament=False, right_ce=0, ioe__isnull=False)
+    return videos.filter(level__in=LEVELS, mode=MS_TextChoices.Mode.STD, state=MS_TextChoices.State.OFFICIAL, ongoing_tournament=False, flag=0, ioe__isnull=False)
 
 
 def ranked_videos(videos: QuerySet):

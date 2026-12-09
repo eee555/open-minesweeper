@@ -6,7 +6,7 @@
 
 [![Dependabot Updates](https://github.com/eee555/saolei_website/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/eee555/saolei_website/actions/workflows/dependabot/dependabot-updates)
 
-[English](Readme_en.md)
+[English](README_en.md)
 
 开源扫雷网（Open Minesweeper）成立于2023年12月3日，是由资深扫雷玩家志愿维护的非营利性录像排名平台。玩家上传扫雷录像，系统自动解析并生成竞速排名，支持标准、盲扫、无猜、密度、PB等榜单，同时提供金羊杯（GSC）锦标赛、周赛等赛事服务。与传统的中心化网站相比，开源扫雷网秉承​​社区驱动​​的核心理念，构建的是一个开放的协作生态。欢迎​​开发者、赞助者、赛事主办方​​乃至​​每一位用户​​的加入。
 
@@ -14,20 +14,34 @@
 
 我们相信扫雷社区的力量。无论你是开发者、赛事主办方、内容创作者还是普通玩家，这里都有你的位置。加入我们的方法：见[网站](https://openms.top)最下方的“联系我们”。
 
-> **前端**：Vue 3 + TypeScript + Vite + Element Plus + PrimeVue + Tailwind CSS + WASM  
+> **前端**：Vue 3 + TypeScript + Vite + Element Plus + PrimeIcons + Tailwind CSS + WASM  
 > **后端**：Django + django-ninja + MySQL + Redis  
 > **录像解析**：ms-toollib（Rust 编译的 WASM / Python 库）  
 > **部署**：Nginx + uWSGI + acme.sh  
 > **内容审核**：百度大脑  
 > **协议**：MIT License
 
-本地要同时开后端、前端和勋章工人，测试账号和地址见 [本地启动.md](本地启动.md)。
+本地需要同时启动后端、前端和后台任务工人；地址、测试账号与重建排行榜命令见下方「本地运行与调试」。
 
 ## 项目安装流程：
 
 本项目可在 Windows 上开发，在 Linux 上部署。先安装 Python、Node.js、MySQL 和 Redis，并将项目克隆到本地。以下开发命令使用 Windows PowerShell，起始目录为项目根目录。
 
 后端：
+
+邮件本地化使用 Django 原生 i18n，开发和部署环境需要完整 GNU gettext 工具。安装与编译步骤见[翻译目录维护](vitepress_doc/zh/guide/development/management-commands.md#邮件翻译目录)。
+
+1. 在 Windows 上配置 GNU gettext：
+
+   从 [Django 推荐的 Windows 下载页](https://mlocati.github.io/articles/gettext-iconv-windows.html)选择 **64 位、Static、ZIP**，解压到例如 `C:\Tools\gettext`，确认工具位于 `C:\Tools\gettext\bin`。
+
+   将该 `bin` 目录加入用户环境变量 `Path`，然后重新打开终端。也可以只在当前 PowerShell 中临时配置并验证：
+
+   ```powershell
+   $env:Path = 'C:\Tools\gettext\bin;' + $env:Path
+   Get-Command xgettext, msgmerge, msguniq, msgattrib, msgfmt
+   xgettext --version
+   ```
 
 1. 进入后端目录并创建虚拟环境；已有 `.venv` 时无需重新创建：
 
@@ -63,6 +77,14 @@
    .\.venv\Scripts\python.exe manage.py migrate
    ```
 
+1. 编译邮件翻译目录。以下命令从当前后端目录切入 `common`，编译后返回：
+
+   ```powershell
+   Push-Location common
+   ..\.venv\Scripts\python.exe ..\manage.py compilemessages
+   Pop-Location
+   ```
+
 1. 启动开发后端：
 
    ```powershell
@@ -84,6 +106,57 @@
 5. 如果使用npm且未部署后端，则`npm run frontend`，并且解除浏览器CORS，例如使用`CORS unblock`插件。
 
 特殊的调试参数：位于`back_end\saolei\saolei\settings.py`的末尾。
+
+### 本地运行与调试
+
+确认 MySQL 和 Redis 已启动。查看称号、登录测试用户或验证上传后的勋章刷新时，需要同时运行三个终端：后端 Web、前端、后台任务工人。命令均从项目根目录出发，使用 PowerShell。
+
+后端 Web：在 `back_end/saolei` 中运行：
+
+```powershell
+.\.venv\Scripts\python.exe manage.py runserver --nostatic
+```
+
+地址：`http://127.0.0.1:8000`。
+
+前端：另开终端，在 `front_end` 中运行：
+
+```powershell
+npm run dev
+```
+
+浏览器打开 `http://localhost:8080`。`npm run dev` 连接本地后端；`npm run frontend` 连接远程站，不要用它查看本地称号。
+
+后台任务工人：再开一个终端，仍在 `back_end/saolei` 中运行：
+
+```powershell
+.\.venv\Scripts\python.exe manage.py db_worker
+```
+
+保持该终端运行。称号不会在打开页面时现算；没有工人时已有勋章仍可展示，但上传、补传和修改时间后的刷新任务不会执行，首次补发也不会完成。Web 后端自动重载代码时不会同时重载工人；修改任务或勋章计算代码后，应重启这个终端中的工人。Windows 本地使用 `db_worker`，生产环境仍由现有 `start.sh` 启动 `db_worker_robust`。
+
+`db_worker` 负责执行已入库的后台任务；上文的 `runapscheduler` 负责按定时器触发任务。只调试定时任务时再启动 `runapscheduler`。如果工人终端报错或退出，保留报错内容再排查；任务长时间停留在 READY 时，先确认工人仍在运行，再检查 `run_after` 是否已到。新上传会把同一玩家异常过晚的待执行时间纠正到当前刷新延迟上限。
+
+录像已入库但排行榜为空时，在 `back_end/saolei` 目录执行已有重建命令；重建期间暂停上传和修改录像：
+
+```powershell
+.\.venv\Scripts\python.exe manage.py rebuild_speed_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_strict_ng_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_pb_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_top_ranks
+.\.venv\Scripts\python.exe manage.py rebuild_eff_ranks
+```
+
+这些命令保留录像、账号和勋章记录，不需要每次启动时运行。后端测试的 MySQL 测试库与开发库分开，但默认 Redis 配置共用；排行榜回归会清理榜单键，本地执行这类测试应先隔离 Redis。
+
+测试账号：
+
+| 用户 id | 密码 | 勋章页 |
+| --- | --- | --- |
+| 2 | `admin123456` | `http://localhost:8080/#/player/2/medals` |
+| 48 | `user123456` | `http://localhost:8080/#/player/48/medals` |
+
+用户名是快照里的名字，不是固定的 `admin` / `user`。也可以登录后点自己的名字，再点「勋章」。已有录像需要补发时，等工人起来后再打开一次勋章页，过几秒刷新；第一次打开会入队历史扫描，不必再传一条录像。
 
 ### 生产端安装依赖
 

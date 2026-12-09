@@ -24,7 +24,7 @@ from msuser.models import UserMS
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
 from utils.parser import MSVideoParser
-from videomanager.cache import cache as queue_cache, VideoQueueCache
+from videomanager.cache import cache as update_cache, video_updates_cache
 from videomanager.files import original_file
 from videomanager.models import ExpandVideoModel, VideoModel
 from .models import AccountLinkQueue, AccountSaolei, Platform, SaoleiApiVideo
@@ -219,32 +219,30 @@ class SaoleiImportTests(TestCase):
         with original_file(video.file.name, video.compression_format, video.original_filename) as recording:
             self.assertEqual(recording.read(), self.content)
 
-    def test_reused_video_time_correction_does_not_reenter_newest_queue(self):
+    def test_reused_video_time_correction_republishes_dynamic_metadata(self):
         parser = MSVideoParser(ContentFile(self.content, FIXTURE.name))
         Identifier.objects.create(identifier=parser.identifier, userms=None, safe=True)
-        queue = VideoQueueCache(f'test:newest_queue:{uuid4().hex}')
-        self.addCleanup(queue_cache.delete, queue.key)
-        state_queues = {
-            MS_TextChoices.State.IDENTIFIER: queue,
-            MS_TextChoices.State.OFFICIAL: queue,
-        }
-        with patch('videomanager.signals.STATE_QUEUE_NAMES', state_queues):
+        key = f'test:video-updates:{uuid4().hex}'
+        self.addCleanup(update_cache.delete, key, key + ':metadata')
+        with patch.object(video_updates_cache, 'key', key):
             source = self.source()
-            self.assertEqual(import_saolei_video(source, self.remote_client(source, uploadTime=1681657187)), 'imported')
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(import_saolei_video(source, self.remote_client(source, uploadTime=1681657187)), 'imported')
             source.refresh_from_db()
             video_id = source.import_video_id
-            self.assertIsNotNone(queue_cache.hget(queue.key, video_id))
-
-            queue_cache.hdel(queue.key, video_id)
-            self.assertIsNone(queue_cache.hget(queue.key, video_id))
+            self.assertIsNotNone(update_cache.zscore(key, video_id))
+            update_cache.delete(key, video_updates_cache.metadata_key)
 
             source.import_video = None
             source.save(update_fields=['import_video'])
             earlier = 1681657187 - 86400
-            self.assertEqual(import_saolei_video(source, self.remote_client(source, uploadTime=earlier)), 'imported')
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(import_saolei_video(source, self.remote_client(source, uploadTime=earlier)), 'imported')
             source.refresh_from_db()
             self.assertEqual(int(source.import_video.upload_time.timestamp()), earlier)
-            self.assertIsNone(queue_cache.hget(queue.key, video_id))
+            cached = video_updates_cache.latest()[0]
+            self.assertEqual(cached['id'], video_id)
+            self.assertEqual(int(parse_datetime(cached['upload_time']).timestamp()), earlier)
 
     def test_whitelist_is_exact_and_latest_detail_is_checked_before_download(self):
         for number, software in enumerate(('Saolei.wang', 'Other', '', 'clone', '元3.3.4', '元扫雷3.3.4', '元扫雷3.3.5'), 1):

@@ -8,7 +8,6 @@ from msuser.services import update_video_count_limit_from_videos
 from speedranking.services import add_videos_to_speed_ranks, remove_videos_from_speed_ranks
 from utils.exceptions import ExceptionToResponse
 from utils.ranking_lock import ranking_access
-from videomanager.cache import newest_cache
 from videomanager.events import videos_bulk_changed
 from videomanager.models import VideoModel
 from .models import Identifier
@@ -43,7 +42,6 @@ def bind_identifier(identifier: Identifier, userms: UserMS):
         videos_bulk_changed.send(sender=VideoModel, player_ids=[userms.parent.pk], video_ids=video_ids, lost_qualification=False)
 
         refreshed_videos = VideoModel.objects.filter(id__in=video_ids)
-        newest_cache.update_bulk(refreshed_videos)
         update_video_count_limit_from_videos(userms, refreshed_videos)
         add_videos_to_speed_ranks(refreshed_videos)
         add_videos_to_custom_pluck_ranks(refreshed_videos)
@@ -84,8 +82,7 @@ def unbind_identifier(identifier: Identifier, userms: UserMS | None = None):
                 video.state = MS_TextChoices.State.IDENTIFIER
             videoquery.update(state=MS_TextChoices.State.IDENTIFIER)
             videos_bulk_changed.send(sender=VideoModel, player_ids=[userms.parent.pk], video_ids=sorted(video_ids), lost_qualification=True, lost_levels=sorted({video.level for video in videos}))
-            newest_cache.update_bulk(videos)
-            remove_videos_from_custom_pluck_ranks(video_ids)
+            remove_videos_from_custom_pluck_ranks(VideoModel.objects.filter(id__in=video_ids))
 
             remove_videos_from_speed_ranks(VideoModel.objects.filter(id__in=video_ids))
             remove_videos_from_eff_ranks(VideoModel.objects.filter(id__in=video_ids))

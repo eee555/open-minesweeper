@@ -13,7 +13,7 @@ Los registros antiguos de velocidad y las señales antiguas de `news_queue` han 
 
 El modelo `msuser` mantiene el conteo de videos de competencia y no competitivos, así como el espacio de archivos y el límite de carga. El nuevo ranking de velocidad es gestionado por `speedranking` que recibe `VideoModel.post_save/post_delete`, y actualiza incrementalmente Redis o reemplaza los registros inválidos tras la confirmación de la transacción.
 
-El `speedranking` reutiliza los valores capturados por `videomanager`. Monitorea al jugador, nivel, modo, estado, torneo en curso, BV, timems, right_ce, tiempo de carga; compara directamente los resultados cuando mejora, y solo reconstruye los indicadores cuando empeora, pierde el derecho o se elimina. Durante la migración de categorías, se trata tanto al jugador anterior como al nuevo, y se almacenan los valores de bvs e iqg en el campo generado de la base de datos; si cambia el BV o timems, se activan las evaluaciones de estos indicadores derivados. La vinculación o desvinculación, y la publicación en bloque de torneos no activan señales de guardado; es necesario llamar explícitamente a `add_videos_to_speed_ranks` o `remove_videos_from_speed_ranks`.
+El `speedranking` reutiliza los valores capturados por `videomanager`. Monitorea al jugador, nivel, modo, estado, torneo en curso, BV, timems, flag, tiempo de carga; compara directamente los resultados cuando mejora, y solo reconstruye los indicadores cuando empeora, pierde el derecho o se elimina. Durante la migración de categorías, se trata tanto al jugador anterior como al nuevo, y se almacenan los valores de bvs e iqg en el campo generado de la base de datos; si cambia el BV o timems, se activan las evaluaciones de estos indicadores derivados. La vinculación o desvinculación, y la publicación en bloque de torneos no activan señales de guardado; es necesario llamar explícitamente a `add_videos_to_speed_ranks` o `remove_videos_from_speed_ranks`.
 
 La entrada de velocidad coordina simultáneamente `speedranking.saolei`, `speedranking.pb` y `speedranking.top`: comparten el pipeline de lectura de registros del usuario y escritura de cambios principales, y cada uno evalúa independientemente la selección óptima y la reubicación. El PB se clasifica por nivel, 3BV, y tipo normal/NF, compara el código score en el caso de mejora; los IDs de los videos de miembros antiguos provienen del hash del usuario, y se determina el rango según el orden antes y después del cambio de miembro, y se actualiza solo en bloque el rango correspondiente tras la escritura, con extensiones hasta el final del ranking. El top conserva los cinco mejores registros; solo revisa los registros que ya estaban en los cinco primeros cuando se vuelven inválidos o empeoran, y se actualiza el punto de referencia tras la escritura, eliminando duplicados en el ranking si hay cambios pequeños. Los errores en actualizaciones individuales, actualizaciones en bloque, reparaciones administrativas, comandos de administración y reconstrucciones se registran con contexto y pila y se lanzan nuevamente, sin usar WATCH ni intentos repetidos.
 
@@ -21,15 +21,15 @@ Las consultas incrementales de selección óptima, reubicación y reconstrucció
 
 Top: conjunto inicial de usuarios participantes en las dieciocho categorías unificadas, indexado en orden descendente mediante el promedio transformado. Después de la escritura conjunta, se actualiza primero la capacidad suave del usuario según los puntos de anclaje ya publicados; cuando cambian los valores de anclaje en tiempo real, se envía el evento `speedranking.top.events.soft_refresh_requested`, creado por `top.signals` para generar la tarea `task_refresh_soft_ranks`. Durante la ejecución de la tarea, si hay otra tarea READY en el mismo camino, se salta normalmente; en caso contrario, se obtiene acceso exclusivo en máquina, se realiza una fusión ponderada de nueve pasos y se publica de forma unificada. Los puntos de entrada HTTP relacionados obtienen acceso compartido antes de la transacción y sobrescriben el callback on_commit; durante la actualización, los nuevos pedidos HTTP de escritura devuelven un 503 por razones de negocio, y el sistema de negocio espera sin rechazarlos. Los detalles sobre interfaces, rutas de bloqueo y limitaciones de operación se encuentran en `back_end/saolei/speedranking/README.md`.
 
-NF es una dimensión independiente, determinada por `VideoModel.right_ce == 0`, ya no se utiliza el modo `12`; si `right_ce` está vacío, no se considera NF. `UserMS` no mantiene contadores secundarios de NF ni del modo original. `videomanager` captura los cambios en `right_ce` y actualiza la cola; `customranking` no requiere información de NF y no monitorea este campo. Después de la conversión en lote del modo anterior, es necesario actualizar explícitamente las estadísticas y el caché; los pasos se describen en `back_end/saolei/msuser/refactor.md`.
+NF es una dimensión independiente, determinada por `VideoModel.flag == 0`, ya no se utiliza el modo `12`; si `flag` está vacío, no se considera NF. `UserMS` no mantiene contadores secundarios de NF ni del modo original. `videomanager` captura los cambios en `flag` y actualiza la cola; `customranking` no requiere información de NF y no monitorea este campo. Después de la conversión en lote del modo anterior, es necesario actualizar explícitamente las estadísticas y el caché; los pasos se describen en `back_end/saolei/msuser/refactor.md`.
 
-`effranking.signals` procesa el guardado y la eliminación de repeticiones. Usa `_old_values` y `update_fields` para identificar las clasificaciones afectadas. Para Thrp comprueba los clics efectivos, el BV y la fecha de subida. Para NF IOE y la familia TPE comprueba los clics reales (`left/right/double`), el BV y el tiempo. Solo NF IOE exige `right_ce=0`.
+`effranking.signals` procesa el guardado y la eliminación de repeticiones. Usa `_old_values` y `update_fields` para identificar las clasificaciones afectadas. Para Thrp comprueba los clics efectivos, el BV y la fecha de subida. Para NF IOE y la familia TPE comprueba los clics reales (`left/right/double`), el BV y el tiempo. Solo NF IOE exige `flag=0`.
 
 Tras confirmar la transacción, las tres clasificaciones leen la repetición una sola vez y comparten los pipelines de lectura y escritura de Redis. Cada una selecciona y reemplaza sus récords por separado. En experto NF, Thrp reconstruye la lista de repeticiones con puntuación máxima o selecciona la mejor partida. En NF IOE, el tiempo desempata las puntuaciones máximas por nivel. Si la suma es máxima, solo cuenta el tiempo de experto. TPE, TPE2 y TPE3 seleccionan sus récords por separado y cada suma requiere un resultado de esa fórmula en intermedio y experto. Si se revierte la transacción, Redis conserva el estado anterior.
 
 Al vincular o desvincular identificadores o al publicar un torneo, se llama explícitamente al servicio por lotes. Las excepciones se registran con su contexto y traza, y vuelven a lanzarse. Solo las mejoras de Thrp y NF IOE al añadir repeticiones individuales o en lote generan noticias en la sección `eff`. La familia TPE, los reemplazos por un resultado peor, las eliminaciones en lote, las reparaciones administrativas y las reconstrucciones completas no emiten esa señal. Los detalles están en `back_end/saolei/effranking/README.md`.
 
-Al eliminar un video, `videomanager.signals.delete_video_expansion` limpia los registros extendidos dentro de la transacción actual; al eliminar desde registros extendidos, se sigue la cascada de Django para evitar procesos duplicados. `customranking.signals.refresh_custom_pluck_rank_on_video_delete` realiza un reemplazo de registros en la base de datos y actualiza Redis tras la confirmación; después de eliminar un `CustomPluckRecord`, se sincroniza el caché y se vuelve a leer el registro actual; en caso de deshacerse, no se publican los resultados de eliminación ni de ajuste.
+Al eliminar un video, `videomanager.signals.delete_video_expansion` limpia los registros extendidos dentro de la transacción actual; la eliminación desde la tabla extendida sigue la cascada de Django. `customranking` ya no mantiene una tabla de récords: las señales de guardado y eliminación registran callbacks `on_commit(..., robust=True)` que comparan Redis con la repetición actual y consultan reemplazos solo para récords invalidados. Los valores anteriores de jugador y nivel permiten mover categorías. Un rollback no publica cambios; los errores se registran sin bloquear otros callbacks, sin nuevos bloqueos ni reintentos. Los cambios masivos llaman a los servicios add/remove.
 
 La cola de videos más recientes mantiene su estado actual: al eliminar un video, no se limpia el snapshot de `newest_queue`, y las consultas pueden devolver aún IDs eliminados; solo se mantiene mediante funciones de corte existentes y la funcionalidad de eliminación por parte del administrador.
 
@@ -42,9 +42,6 @@ flowchart LR
     video_pre_save[VideoModel pre_save]
     video_post_save[VideoModel post_save]
     video_pre_delete[VideoModel pre_delete]
-    pluck_pre_save[CustomPluckRecord pre_save]
-    pluck_post_save[CustomPluckRecord post_save]
-    pluck_post_delete[CustomPluckRecord post_delete]
     tournament_post_save[Tournament post_save]
     tournament_post_delete[Tournament post_delete]
     gsc_post_save[GSCTournament post_save]
@@ -81,11 +78,8 @@ flowchart LR
 
 
 
-    refresh_custom_pluck_rank_on_video_save --> pluck_pre_save
-    refresh_custom_pluck_rank_on_video_save --> pluck_post_delete
-    pluck_pre_save --> pluck_post_save
-    pluck_post_save --> update_custom_pluck_cache_on_record_save[Actualizar la caché de clasificación pLuck]
-    pluck_post_delete --> update_custom_pluck_cache_on_record_delete[Sincronizar la caché pLuck tras la confirmación]
+    refresh_custom_pluck_rank_on_video_save --> pluck_redis[Actualizar Redis y reemplazar récords tras confirmar]
+    refresh_custom_pluck_rank_on_video_delete --> pluck_redis
     minigame_post_delete[MiniGameBestScore post_delete] --> delete_cached_score[Eliminar el resultado de la clasificación del minijuego]
 
     add_created_video_to_checked_tournaments -. m2m_changed .-> no_video_signal[Ninguna]
@@ -114,9 +108,6 @@ flowchart LR
 
     click video_pre_save "#signal-function-map" "Antes de guardar VideoModel"
     click video_post_save "#signal-function-map" "Después de guardar VideoModel"
-    click pluck_pre_save "#signal-function-map" "Antes de guardar CustomPluckRecord"
-    click pluck_post_save "#signal-function-map" "Después de guardar CustomPluckRecord"
-    click pluck_post_delete "#signal-function-map" "Después de eliminar CustomPluckRecord"
     click delete_cached_score "#signal-function-map" "Tras la confirmación se elimina al jugador del ZSET del minijuego y del hash de detalles"
     click tournament_post_save "#signal-function-map" "Después de guardar Tournament"
     click tournament_post_delete "#signal-function-map" "Después de eliminar Tournament"
@@ -141,8 +132,7 @@ flowchart LR
     click profile_post_delete "#signal-function-map" "Eliminar el perfil asociado de Buscaminas después de borrar al usuario"
     click delete_user_ms "#signal-function-map" "Eliminar UserMS por su clave foránea en la misma transacción. Evitar limpieza duplicada si la cascada procede de UserMS"
     click delete_derived_records "#signal-function-map" "Tras confirmar, limpiar el hash de resultados derivados de PB y los miembros de todas sus clasificaciones"
-    click update_custom_pluck_cache_on_record_save "#signal-function-map" "Sincronizar la caché de la clasificación después de guardar la marca pLuck"
-    click update_custom_pluck_cache_on_record_delete "#signal-function-map" "Tras confirmar la eliminación de la marca pLuck, sincronizar la caché con los registros actuales de la base de datos"
+    click pluck_redis "#signal-function-map" "Actualizar Redis mediante customranking.services.sync_video tras confirmar"
     click update_cache_on_tournament_save "#signal-function-map" "Sincronizar la caché de torneos NORMAL después de guardar el torneo"
     click update_cache_on_tournament_delete "#signal-function-map" "Al eliminar el torneo, eliminar también sus datos y sus inscripciones de la caché"
     click update_cache_on_participant_save "#signal-function-map" "Sincronizar la caché de inscripciones del usuario después de guardar la inscripción"
@@ -189,8 +179,7 @@ Solo modificar `upload_time` también activará la señal de guardado de repetic
 | Limpiar los registros extendidos de la repetición | `videomanager.signals.delete_video_expansion` |
 | Actualizar el registro de eficiencia y completar posiciones necesarias tras la publicación | `effranking.signals.refresh_ranks_on_video_save` |
 | Completar el registro de eficiencia tras la publicación | `effranking.signals.refresh_ranks_on_video_delete` |
-| Actualizar el caché de la lista de pluck | `update_custom_pluck_cache_on_record_save` |
-| Eliminar y sincronizar el caché de la lista de pluck tras la eliminación | `update_custom_pluck_cache_on_record_delete` → `sync_custom_pluck_top_cache` |
+| Actualizar Redis y reemplazar récords pLuck tras confirmar | `customranking.services.sync_video` |
 | Actualizar el caché del evento | `update_cache_on_tournament_save` |
 | Eliminar el caché del evento | `update_cache_on_tournament_delete` |
 | Actualizar el caché de los participantes | `update_cache_on_participant_save` |

@@ -48,18 +48,26 @@ import { fetchTournamentUserRanking } from '@/services/tournamentService';
 import type { TournamentUserRankField, TournamentUserRankingRow } from '@/services/tournamentService';
 import { ms_to_s } from '@/utils';
 import { globalNow } from '@/utils/datetime';
-import { calculateTournamentScoreCurrent, decodeGSCBest, decodeWeeklyClassicBest } from '@/utils/tournamentUser';
+import { calculateTournamentScoreCurrent, decodeGSCBest, decodeMiniGSCBest, decodeWeeklyClassicBest } from '@/utils/tournamentUser';
 
-type RankingKind = 'overall' | 'gsc' | 'weekly' | 'weekly_eff';
+type RankingKind = 'overall' | 'gsc' | 'minigsc' | 'weekly' | 'weekly_eff';
 interface Column { field: TournamentUserRankField | 'edition'; label: string }
 const props = defineProps({ kind: { type: String as PropType<RankingKind>, default: 'overall' } });
 const columnSets: Record<RankingKind, Column[]> = {
     overall: [
         { field: 'score_current', label: 'current' }, { field: 'score_total', label: 'historical' },
-        { field: 'gsc_total', label: 'gsc' }, { field: 'weekly_total', label: 'weekly' }, { field: 'weekly_eff_total', label: 'weeklyEff' },
+        { field: 'gsc_total', label: 'gsc' }, { field: 'minigsc_total', label: 'minigsc' },
+        { field: 'weekly_total', label: 'weekly' }, { field: 'weekly_eff_total', label: 'weeklyEff' },
     ],
     gsc: [{ field: 'gsc_total', label: 'total' }, { field: 'gsc_best', label: 'best' }, { field: 'edition', label: 'edition' }],
-    weekly: [{ field: 'weekly_total', label: 'total' }, { field: 'weekly_classic_best', label: 'best' }, { field: 'edition', label: 'edition' }],
+    minigsc: [{ field: 'minigsc_total', label: 'total' }, { field: 'minigsc_best', label: 'best' }, { field: 'edition', label: 'edition' }],
+    weekly: [
+        { field: 'weekly_total', label: 'total' },
+        { field: 'weekly_classic_total', label: 'classicTotal' }, { field: 'weekly_classic_best', label: 'classicBest' },
+        { field: 'weekly_nf_total', label: 'nfTotal' }, { field: 'weekly_nf_best', label: 'nfBest' },
+        { field: 'weekly_qwc_total', label: 'qwcTotal' }, { field: 'weekly_qwc_best', label: 'qwcBest' },
+        { field: 'weekly_qwc_nf_total', label: 'qwcNfTotal' }, { field: 'weekly_qwc_nf_best', label: 'qwcNfBest' },
+    ],
     weekly_eff: [{ field: 'weekly_eff_total', label: 'total' }, { field: 'weekly_eff_best', label: 'best' }, { field: 'edition', label: 'edition' }],
 };
 const columns = computed(() => columnSets[props.kind]);
@@ -96,23 +104,19 @@ function weekEdition(year: number | null, week: number | null): string {
 
 function displayValue(row: TournamentUserRankingRow, field: Column['field']): string {
     if (field === 'score_current') return calculateTournamentScoreCurrent(row.score_current, row.last_updated, globalNow.value).toFixed(2);
-    if (field === 'gsc_best') {
-        const best = decodeGSCBest(row.gsc_best);
+    if (field === 'gsc_best' || field === 'minigsc_best') {
+        const best = field === 'gsc_best' ? decodeGSCBest(row.gsc_best) : decodeMiniGSCBest(row.minigsc_best);
         return best ? ms_to_s(best.score) : '-';
     }
-    if (field === 'weekly_classic_best') {
-        const best = decodeWeeklyClassicBest(row.weekly_classic_best);
-        return best ? ms_to_s(best.score) : '-';
+    if (field === 'weekly_classic_best' || field === 'weekly_nf_best' || field === 'weekly_qwc_best' || field === 'weekly_qwc_nf_best') {
+        const best = decodeWeeklyClassicBest(row[field]);
+        return best ? `${ms_to_s(best.score)} (${weekEdition(best.year, best.week)})` : '-';
     }
     if (field === 'weekly_eff_best') return row.weekly_eff_best === null ? '-' : row.weekly_eff_best.toFixed(3);
     if (field === 'edition') {
-        if (props.kind === 'gsc') {
-            const best = decodeGSCBest(row.gsc_best);
-            return best ? `GSC#${best.order}` : '-';
-        }
-        if (props.kind === 'weekly') {
-            const best = decodeWeeklyClassicBest(row.weekly_classic_best);
-            return best ? weekEdition(best.year, best.week) : '-';
+        if (props.kind === 'gsc' || props.kind === 'minigsc') {
+            const best = props.kind === 'gsc' ? decodeGSCBest(row.gsc_best) : decodeMiniGSCBest(row.minigsc_best);
+            return best ? `${props.kind === 'gsc' ? 'GSC' : 'MiniGSC'}#${best.order}` : '-';
         }
         return weekEdition(row.weekly_eff_best_year, row.weekly_eff_best_week);
     }
@@ -132,9 +136,18 @@ const i18nMessages = {
         current: '当前积分',
         historical: '历史总积分',
         gsc: 'GSC 总积分',
+        minigsc: '小金羊杯总积分',
         weekly: '竞速打卡赛总积分',
         weeklyEff: '效率打卡赛总积分',
         total: '总积分',
+        classicTotal: '经典总积分',
+        classicBest: '经典最好成绩',
+        nfTotal: 'NF总积分',
+        nfBest: 'NF最好成绩',
+        qwcTotal: '强无猜总积分',
+        qwcBest: '强无猜最好成绩',
+        qwcNfTotal: '强无猜NF总积分',
+        qwcNfBest: '强无猜NF最好成绩',
         best: '历史最好成绩',
         edition: '取得最好成绩的届号',
     } },
@@ -143,9 +156,18 @@ const i18nMessages = {
         current: 'Current',
         historical: 'History Total',
         gsc: 'GSC Total',
+        minigsc: 'MiniGSC Total',
         weekly: 'Speed Weekly Total',
         weeklyEff: 'Efficiency Weekly Total',
         total: 'Total',
+        classicTotal: 'Classic Total',
+        classicBest: 'Classic Best',
+        nfTotal: 'NF Total',
+        nfBest: 'NF Best',
+        qwcTotal: 'Strict NG Total',
+        qwcBest: 'Strict NG Best',
+        qwcNfTotal: 'Strict NG NF Total',
+        qwcNfBest: 'Strict NG NF Best',
         best: 'Best',
         edition: 'Best Edition',
     } },
@@ -154,9 +176,18 @@ const i18nMessages = {
         current: 'Actual',
         historical: 'Historial Total',
         gsc: 'Total GSC',
+        minigsc: 'Total Mini Copa de la Oveja de Oro',
         weekly: 'Velocidad Semanal Total',
         weeklyEff: 'Eficiencia Semanal Total',
         total: 'Total',
+        classicTotal: 'Total clásico',
+        classicBest: 'Mejor clásico',
+        nfTotal: 'Total NF',
+        nfBest: 'Mejor NF',
+        qwcTotal: 'Total sin azar estricto',
+        qwcBest: 'Mejor sin azar estricto',
+        qwcNfTotal: 'Total sin azar estricto NF',
+        qwcNfBest: 'Mejor sin azar estricto NF',
         best: 'Mejor',
         edition: 'Edición Mejor',
     } },

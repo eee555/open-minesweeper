@@ -21,7 +21,7 @@ describe('<SpeedRanking /> child routes', () => {
     it('opens PB directly, switches rankings, follows history and redirects the speed entry', () => {
         function checkImprovementHelp(text: string) {
             cy.get('[data-cy=ranking-improve]').focus();
-            cy.get('[data-cy=ranking-improve-content]').should('be.visible').and('contain.text', text).and('contain.text', 'zero effective right clicks');
+            cy.get('[data-cy=ranking-improve-content]').should('be.visible').and('contain.text', text).and('contain.text', 'zero flags');
             cy.get('[data-cy=ranking-improve]').blur();
             cy.shouldBeAbsentOrHidden('[data-cy=ranking-improve-content]');
         }
@@ -86,6 +86,7 @@ describe('<SpeedRanking /> child routes', () => {
         cy.wait('@saolei');
         cy.wrap(router).its('currentRoute.value.path').should('eq', '/ranking/speed/saolei');
         cy.get('.ranking-selector').should('have.value', 'saolei');
+        cy.get('.ranking-selector option:checked').should('contain.text', 'Legacy Saolei.wang Rule');
         cy.get('.el-tabs__item.is-active').should('have.text', 'Speed');
         cy.get('.saolei-ranking-table').should('exist');
         cy.get('.pb-ranking-table').should('not.exist');

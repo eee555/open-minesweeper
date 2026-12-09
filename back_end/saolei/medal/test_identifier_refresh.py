@@ -1,4 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor
+﻿from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, nullcontext
 from datetime import timedelta
 import json
@@ -28,7 +28,7 @@ from .utils import NOVICE_LEVELS, NOVICE_REVIEW
 
 OFFICIAL, IDENTIFIER = MS_TextChoices.State.OFFICIAL, MS_TextChoices.State.IDENTIFIER
 RANK_DEPENDENCIES = [
-    'newest_cache.update_bulk', 'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks',
+    'add_videos_to_speed_ranks', 'add_videos_to_custom_pluck_ranks', 'add_videos_to_eff_ranks',
     'remove_videos_from_speed_ranks', 'remove_videos_from_custom_pluck_ranks', 'remove_videos_from_eff_ranks',
 ]
 RANDOM_LEVELS = {'b': (20000, 2500, 10, 40), 'i': (120000, 18000, 50, 120), 'e': (300000, 55000, 100, 250)}
@@ -51,7 +51,7 @@ class IdentifierMedalFixture:
             expand = ExpandVideoModel.objects.create(identifier=identifier)
             videos.append(VideoModel(
                 id=next(self.ids), player=user, video=expand, file='videos/identifier-medal.evf', software='e', level=level, mode=mode, state=state,
-                timems=timems, bv=bv, left=left_ce + 5, right=right_ce + 2, double=0, left_ce=left_ce, right_ce=right_ce, double_ce=0,
+                timems=timems, bv=bv, left=left_ce + 5, right=right_ce + 2, double=0, left_ce=left_ce, right_ce=right_ce, double_ce=0, flag=0 if right_ce == 0 else 1,
             ))
         return VideoModel.objects.bulk_create(videos)
 

@@ -19,7 +19,7 @@ def empty_record():
 
 def is_expert_nf(video: dict | None):
     """判断高级 NF 资格，不以某条录像是否保持个人最佳为条件。"""
-    return video is not None and video['level'] == MS_TextChoices.Level.EXPERT and video['right_ce'] == 0 and video['mode'] == MS_TextChoices.Mode.STD and video['state'] == MS_TextChoices.State.OFFICIAL and not video['ongoing_tournament']
+    return video is not None and video['level'] == MS_TextChoices.Level.EXPERT and video['flag'] == 0 and video['mode'] == MS_TextChoices.Mode.STD and video['state'] == MS_TextChoices.State.OFFICIAL and not video['ongoing_tournament']
 
 
 def candidate_for_video(video: dict | None):

@@ -14,7 +14,7 @@ def empty_record():
 
 
 def is_eligible(video: dict | None):
-    return video is not None and video['level'] in LEVELS and video['right_ce'] == 0 and video['mode'] == MS_TextChoices.Mode.STD and video['state'] == MS_TextChoices.State.OFFICIAL and not video['ongoing_tournament']
+    return video is not None and video['level'] in LEVELS and video['flag'] == 0 and video['mode'] == MS_TextChoices.Mode.STD and video['state'] == MS_TextChoices.State.OFFICIAL and not video['ongoing_tournament']
 
 
 def encode_score(value: float, timems: int, maximum: int = 1):

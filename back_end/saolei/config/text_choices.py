@@ -89,6 +89,7 @@ class Medal_TextChoices:
 class Tournament_TextChoices:
     class Subclass(TextChoices):
         GSC = 'g', ('GSC比赛')
+        MINIGSC = 'm', ('小金羊杯')
         WEEKLY = 'w', ('竞速打卡赛')
         WEEKLY_EFF = 'e', ('效率打卡赛')
 
@@ -99,4 +100,7 @@ class Tournament_TextChoices:
         AWARDED = 'a', ('已颁奖')
 
     class WeeklyFormat(TextChoices):
-        CLASSIC = 'c', ('2高5中')
+        CLASSIC = 'c', ('经典')
+        NF = 'n', ('NF')
+        QWC = 'q', ('强无猜')
+        QWC_NF = 'f', ('强无猜NF')

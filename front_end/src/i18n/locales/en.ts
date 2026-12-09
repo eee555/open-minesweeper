@@ -378,6 +378,11 @@ export default {
         },
         realTimeScore: 'Real-Time Score',
     },
+    minigsc: {
+        publicize: 'Publicize result on organizer site',
+        publicizeHint: 'Only affects the organizer website; this site is unchanged.',
+        ordinal: ({ named }: MessageContext) => ordinal(Number(named('n'))),
+    },
     home: {
         news: 'News',
         latestScore: 'Latest',
@@ -476,10 +481,10 @@ export default {
             },
         },
         saolei: {
-            title: '@:website.saolei Rule',
+            title: 'Legacy @:website.saolei Rule',
         },
         strict_ng: {
-            title: '@:mode.sng Rule',
+            title: '@:mode.sng',
         },
         empty: 'No records',
         loadFailed: 'Unable to load ranking',
