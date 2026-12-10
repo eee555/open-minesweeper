@@ -258,7 +258,7 @@ describe('Tournament page backed by real API data', () => {
         assertVisibleTournamentNames(['第21届金羊杯']);
 
         selectHomepageListTab('金羊杯');
-        assertVisibleTournamentNames(['第21届金羊杯', '第22届金羊杯']);
+        assertVisibleTournamentNames(['第21届金羊杯', '第22届金羊杯', '第23届金羊杯', '第24届金羊杯']);
 
         selectHomepageListTab('审核中');
         assertVisibleTournamentNames(['第23届金羊杯']);
@@ -441,7 +441,7 @@ describe('GSC tournament', () => {
         assertVisibleTournamentNames(['第21届金羊杯', '第2届金羊杯', '第3届金羊杯', '第4届金羊杯']);
 
         selectHomepageListTab('金羊杯');
-        assertVisibleTournamentNames(['第21届金羊杯', '第22届金羊杯', '第2届金羊杯', '第3届金羊杯', '第4届金羊杯']);
+        assertVisibleTournamentNames(['第21届金羊杯', '第22届金羊杯', '第23届金羊杯', '第24届金羊杯', '第2届金羊杯', '第3届金羊杯', '第4届金羊杯']);
 
         assertTableData([
             { 状态: '即将开始', 比赛: '第2届金羊杯', 主办方: `用户#${HOST.id}`, 开始时间: '2099-12-31 00:00:00', 结束时间: '2100-01-03 00:00:00' },

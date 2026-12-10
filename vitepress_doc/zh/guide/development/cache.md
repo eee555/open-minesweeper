@@ -883,7 +883,7 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 
 ## 读取约定
 
-- NORMAL 比赛列表只读 `tournament:normal`，不在缓存未命中时回落数据库；缓存与数据库不同步视为写路径 bug。`GET /api/tournament/get_list` 的 `subclass`、`state` 可重复传入多个值，并与 `category` 取交集；`category=normal` 在缓存结果上筛选，其他分类在数据库查询时筛选后再读取子类数据。比赛页按标签请求，例如金羊杯使用 `category=all&subclass=g&subclass=m&state=n&state=a`，不再加载全部已颁奖赛事后按赛种拆分。
+- NORMAL 比赛列表只读 `tournament:normal`，不在缓存未命中时回落数据库；缓存与数据库不同步视为写路径 bug。`GET /api/tournament/get_list` 的 `subclass`、`state` 可重复传入多个值，并与 `category` 取交集；`category=normal` 在缓存结果上筛选，其他分类在数据库查询时筛选后再读取子类数据。比赛页的四个类型标签只按赛种筛选，例如金羊杯使用 `category=all&subclass=g&subclass=m`；审核中、已取消分别使用 `category=all&state=p`、`category=all&state=c`。标签栏右侧的刷新按钮只重新请求当前标签。
 - 共享录像变更缓存仅发布公开录像，API 层统一过滤当前隐藏记录。
 - 参赛 checkin 先读 `tournament:normal:participants`，命中后再按 tournament id 查询数据库对象，用于写入录像的多对多关系。
 - `customranking:pluck:{level}:rank` 只保存排序所需数据，展示字段来自同级 `detail` hash。

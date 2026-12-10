@@ -25,7 +25,7 @@ function assertListFilters(category: string, subclasses: string[] = [], states: 
 }
 
 describe('<TournamentView />', () => {
-    it('requests filtered data for each tab and caches visited tabs', () => {
+    it('filters each tab, caches visits and refreshes only the current tab', () => {
         const tournaments: TournamentInfo[] = [
             { id: 1, name: 'Active GSC', subclass: TournamentSubclass.GSC, state: TournamentState.Normal },
             { id: 2, name: 'Past GSC', subclass: TournamentSubclass.GSC, state: TournamentState.Awarded },
@@ -49,11 +49,12 @@ describe('<TournamentView />', () => {
             const subclasses = params.getAll('subclass');
             const states = params.getAll('state');
             requestCount++;
-            req.reply(tournaments.filter((item) => {
+            const body = tournaments.filter((item) => {
                 if (category === 'normal' && item.state !== TournamentState.Normal) return false;
                 if (category === 'other' && item.state !== TournamentState.Pending && item.state !== TournamentState.Cancelled) return false;
                 return (subclasses.length === 0 || subclasses.includes(item.subclass ?? '')) && (states.length === 0 || states.includes(item.state ?? ''));
-            }));
+            });
+            req.reply({ body, delay: requestCount === 8 ? 500 : 0 });
         }).as('tournaments');
 
         const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tournament', component: { render: () => h('div') } }] });
@@ -66,25 +67,38 @@ describe('<TournamentView />', () => {
         assertTournamentNames(['Active GSC', 'Active speed', 'Active efficiency', 'Active other']);
 
         cy.contains('[role=tab]', /^GSC$/).click();
-        assertListFilters('all', ['g', 'm'], ['n', 'a']);
-        assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC']);
+        assertListFilters('all', ['g', 'm']);
+        assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC', 'Pending GSC']);
         cy.contains('[role=tab]', /^Speed Check-in$/).click();
-        assertListFilters('all', ['w'], ['n', 'a']);
-        assertTournamentNames(['Active speed', 'Past speed']);
+        assertListFilters('all', ['w']);
+        assertTournamentNames(['Active speed', 'Past speed', 'Cancelled speed']);
         cy.contains('[role=tab]', /^Efficiency Check-in$/).click();
-        assertListFilters('all', ['e'], ['n', 'a']);
-        assertTournamentNames(['Active efficiency', 'Past efficiency']);
+        assertListFilters('all', ['e']);
+        assertTournamentNames(['Active efficiency', 'Past efficiency', 'Pending efficiency']);
         cy.contains('[role=tab]', /^Other$/).click();
-        assertListFilters('all', ['u'], ['n', 'a']);
-        assertTournamentNames(['Active other', 'Past other']);
+        assertListFilters('all', ['u']);
+        assertTournamentNames(['Active other', 'Past other', 'Cancelled other']);
         cy.contains('[role=tab]', /^Pending$/).click();
-        assertListFilters('other', [], ['p']);
+        assertListFilters('all', [], ['p']);
         assertTournamentNames(['Pending GSC', 'Pending efficiency']);
         cy.contains('[role=tab]', /^Cancelled$/).click();
-        assertListFilters('other', [], ['c']);
+        assertListFilters('all', [], ['c']);
         assertTournamentNames(['Cancelled speed', 'Cancelled other']);
         cy.contains('[role=tab]', /^GSC$/).click();
-        assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC']);
+        assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC', 'Pending GSC']);
         cy.then(() => expect(requestCount).to.equal(7));
+
+        cy.then(() => tournaments.push({ id: 14, name: 'New GSC', subclass: TournamentSubclass.GSC, state: TournamentState.Cancelled }));
+        cy.get('.tournament-list-refresh').should('have.length', 1).and('be.visible').click();
+        cy.get('.tournament-list-refresh').should('be.disabled').find('.pi-refresh').should('have.class', 'pi-spin');
+        cy.contains('[role=tab]', /^Active$/).click();
+        assertTournamentNames(['Active GSC', 'Active speed', 'Active efficiency', 'Active other']);
+        cy.get('.tournament-list-refresh').should('be.enabled');
+        assertListFilters('all', ['g', 'm']);
+        assertTournamentNames(['Active GSC', 'Active speed', 'Active efficiency', 'Active other']);
+        cy.contains('[role=tab]', /^GSC$/).click();
+        assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC', 'Pending GSC', 'New GSC']);
+        cy.get('.tournament-list-refresh').should('be.enabled');
+        cy.then(() => expect(requestCount).to.equal(8));
     });
 });
