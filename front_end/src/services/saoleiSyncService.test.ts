@@ -39,7 +39,7 @@ describe('Saolei background catalogue refresh and sequential imports', () => {
             mockResolvedValueOnce({ data: { id: 'catalogue-task', status: 'SUCCESSFUL', return_value: { status: 'SYNCED', video_update_time: '2026-12-10T00:00:00Z' } } });
         const result = refreshSaoleiCatalogue(101, full);
         await vi.advanceTimersByTimeAsync(2000);
-        expect(post).toHaveBeenCalledExactlyOnceWith(`${root}/101/sync/start`, { full }, { signal: undefined });
+        expect(post).toHaveBeenCalledExactlyOnceWith(`${root}/101/sync/start`, { full }, expect.objectContaining({ signal: undefined }));
         expect(get).toHaveBeenCalledExactlyOnceWith(`${root}/tasks/catalogue-task`, { signal: undefined });
         await vi.advanceTimersByTimeAsync(2000);
         await result;

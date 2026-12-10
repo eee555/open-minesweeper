@@ -6,6 +6,8 @@ import type { AccountLinkTask } from '@/services/accountLinkService';
 import type { AccountSaoleiResponse, SaoleiImportSummary, SaoleiVideo } from '@/utils/accountlinks';
 
 const root = '/api/accountlink/saolei';
+// 全局默认使用表单编码，带 JSON 请求体的 Ninja 接口需显式声明。
+const JSON_CONFIG = { headers: { 'Content-Type': 'application/json' } };
 export const supportedSaoleiSoftware = new Set(['Clone', 'Vienna', 'Arbiter', '元扫雷']);
 export const canImportSaoleiVideo = (video: SaoleiVideo): boolean => video.import_video === null && !video.import_rejected && supportedSaoleiSoftware.has(video.software);
 
@@ -18,7 +20,7 @@ export async function fetchSaoleiVideoPage(id: number, after = 0, pending = fals
 }
 
 export async function setSaoleiAutoSync(id: number, enabled: boolean): Promise<AccountSaoleiResponse> {
-    return (await $axios.post<AccountSaoleiResponse>(`${root}/${id}/settings`, { auto_sync: enabled })).data;
+    return (await $axios.post<AccountSaoleiResponse>(`${root}/${id}/settings`, { auto_sync: enabled }, JSON_CONFIG)).data;
 }
 
 export async function refreshSaoleiProfile(id: number): Promise<AccountSaoleiResponse> {
@@ -32,7 +34,7 @@ export async function importSaoleiVideo(id: number): Promise<{ status: 'imported
 export type SaoleiSyncProgress = { stage: 'catalogue' } | { stage: 'videos'; completed: number; failed: number };
 
 export async function refreshSaoleiCatalogue(id: number, full: boolean, signal?: AbortSignal): Promise<void> {
-    const { data } = await $axios.post<AccountLinkTask<{ status: 'SYNCED'; video_update_time: string }>>(`${root}/${id}/sync/start`, { full }, { signal });
+    const { data } = await $axios.post<AccountLinkTask<{ status: 'SYNCED'; video_update_time: string }>>(`${root}/${id}/sync/start`, { full }, { ...JSON_CONFIG, signal });
     await waitAccountLinkTask(data, `${root}/tasks`, signal);
 }
 
