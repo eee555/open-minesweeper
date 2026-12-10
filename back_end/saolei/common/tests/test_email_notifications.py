@@ -34,7 +34,7 @@ EXPECTED_EMAIL_TEXT = {
     'zh-cn': {
         'subjects': ['作品待审核', '录像已冻结', '录像需要审核', '账号关联申请待审核', '新标识自动审核未通过'],
         'level': '初级', 'mode': '标准', 'format': 'Bilibili 视频', 'language': '西班牙语', 'objects': '待处理对象',
-        'more': '仅展示前 {count} 项，其余请查看后台待办。',
+        'more': '仅展示前 {count} 项，其余请到网站查看。',
     },
     'en': {
         'subjects': ['Media awaiting review', 'Video frozen', 'Video awaiting review', 'Account link awaiting review', 'New identifier failed automatic review'],
