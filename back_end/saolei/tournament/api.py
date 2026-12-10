@@ -115,6 +115,7 @@ def get_tournament_list(
     - `ratelimit(key='ip', rate='60/m', block=True)`
 
     按 category、赛种和状态取交集；subclass、state 均支持重复查询参数传入多个值。
+    subclass 按字符串匹配，未知代码没有匹配记录时返回空列表，不触发枚举校验；state 非法值返回 422。
     """
     if category == 'normal':
         tournaments = cache.get_tournament_all()

@@ -15,8 +15,8 @@ function assertTournamentNames(names: string[]) {
     });
 }
 
-function assertListFilters(category: string, subclasses: string[] = [], states: string[] = []) {
-    cy.wait('@tournaments').then(({ request }) => {
+function assertListFilters(category: string, subclasses: string[] = [], states: string[] = [], alias = '@tournaments') {
+    cy.wait(alias).then(({ request }) => {
         const params = new URL(request.url).searchParams;
         expect(params.get('category')).to.equal(category);
         expect(params.getAll('subclass')).to.deep.equal(subclasses);
@@ -42,6 +42,10 @@ describe('<TournamentView />', () => {
             { id: 13, name: 'Cancelled other', subclass: TournamentSubclass.Unknown, state: TournamentState.Cancelled },
         ];
         let requestCount = 0;
+        let releaseRefresh!: () => void;
+        const refreshResponse = new Promise<void>((resolve) => {
+            releaseRefresh = resolve;
+        });
         cy.mockPlayerNameFallback();
         cy.intercept('GET', '**/api/tournament/get_list*', (req) => {
             const params = new URL(req.url).searchParams;
@@ -54,7 +58,13 @@ describe('<TournamentView />', () => {
                 if (category === 'other' && item.state !== TournamentState.Pending && item.state !== TournamentState.Cancelled) return false;
                 return (subclasses.length === 0 || subclasses.includes(item.subclass ?? '')) && (states.length === 0 || states.includes(item.state ?? ''));
             });
-            req.reply({ body, delay: requestCount === 8 ? 500 : 0 });
+            if (requestCount === 8) {
+                req.alias = 'tournamentRefresh';
+                return refreshResponse.then(() => {
+                    req.reply({ body });
+                });
+            }
+            req.reply({ body });
         }).as('tournaments');
 
         const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tournament', component: { render: () => h('div') } }] });
@@ -94,7 +104,10 @@ describe('<TournamentView />', () => {
         cy.contains('[role=tab]', /^Active$/).click();
         assertTournamentNames(['Active GSC', 'Active speed', 'Active efficiency', 'Active other']);
         cy.get('.tournament-list-refresh').should('be.enabled');
-        assertListFilters('all', ['g', 'm']);
+        cy.then(() => {
+            releaseRefresh();
+        });
+        assertListFilters('all', ['g', 'm'], [], '@tournamentRefresh');
         assertTournamentNames(['Active GSC', 'Active speed', 'Active efficiency', 'Active other']);
         cy.contains('[role=tab]', /^GSC$/).click();
         assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC', 'Pending GSC', 'New GSC']);

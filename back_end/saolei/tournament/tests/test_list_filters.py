@@ -9,6 +9,7 @@ from .base import timedelta, TournamentTestCaseBase
 class TestTournamentListFilters(TournamentTestCaseBase):
     def setUp(self):
         super().setUp()
+        self.addCleanup(cache.delete, NORMAL_TOURNAMENT_CACHE_KEY)
         self.tournaments = {}
         now = timezone.now()
         for index, state in enumerate(Tournament_TextChoices.State.values, start=10):
@@ -90,6 +91,7 @@ class TestTournamentListFilters(TournamentTestCaseBase):
         )
         self.assertEqual(conflicting.status_code, 200)
         self.assertEqual(conflicting.json(), [])
+        # 清空缓存以验证接口不会回落数据库，测试结束时另由 addCleanup 清理。
         cache.delete(NORMAL_TOURNAMENT_CACHE_KEY)
         with self.assertNumQueries(0):
             empty = self.client.get('/api/tournament/get_list', {'category': 'normal', 'subclass': 'g'})
