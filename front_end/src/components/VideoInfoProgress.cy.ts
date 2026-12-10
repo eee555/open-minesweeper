@@ -11,7 +11,7 @@ import { mockVideoInfo } from '@cy/support/videoInfo';
 describe('<VideoInfoProgress />', () => {
     installHashHistoryCleanup();
 
-    it('allows navigation during background downloads and hides progress on cache hits', () => {
+    it('keeps global background progress visible across navigation without moving content', () => {
         cy.clock(0, ['setTimeout', 'clearTimeout']);
         serviceConfig.value.videoInfoBatchSize = 1;
         serviceConfig.value.videoInfoBatchDelay = 500;
@@ -29,24 +29,31 @@ describe('<VideoInfoProgress />', () => {
                 h('button', { onClick: () => {
                     void router.push('/player/7/videos');
                 } }, 'Videos'),
-                h(VideoInfoProgress),
+                h('header', { style: { position: 'relative', height: '36px' } }, [h(VideoInfoProgress)]),
+                h('div', { 'data-cy': 'progress-content' }, 'Content'),
             ]),
         }), { global: { plugins: [i18n, router] } });
+        let contentTop = 0;
+        cy.get('[data-cy=progress-content]').then(($content) => {
+            contentTop = $content[0].getBoundingClientRect().top;
+        });
         cy.contains('button', 'Load').click();
-        cy.get('[role=status]').should('be.visible').and('contain.text', '0 / 2');
+        cy.get('[role=progressbar]').should('be.visible').and('have.attr', 'aria-valuenow', '0').and('have.attr', 'aria-valuemax', '2');
+        cy.get('[data-cy=progress-content]').should(($content) => {
+            expect($content[0].getBoundingClientRect().top).to.equal(contentTop);
+        });
         cy.get('[role=dialog], .el-overlay').should('not.exist');
         cy.contains('button', 'Other page').click();
-        cy.get('[role=status]').should('not.exist');
+        cy.get('[role=progressbar]').should('be.visible');
         cy.tick(500);
         cy.wait('@parsedVideoInfo');
         cy.contains('button', 'Videos').click();
-        cy.get('[role=status]').should('contain.text', '1 / 2');
-        cy.get('progress').should('have.attr', 'value', '1').and('have.attr', 'max', '2');
+        cy.get('[role=progressbar]').should('have.attr', 'aria-valuenow', '1').and('have.attr', 'aria-valuemax', '2');
         cy.tick(500);
         cy.wait('@parsedVideoInfo');
-        cy.get('[role=status]').should('not.exist');
+        cy.get('[role=progressbar]').should('not.exist');
         cy.contains('button', 'Load').click();
-        cy.get('[role=status]').should('not.exist');
+        cy.get('[role=progressbar]').should('not.exist');
         cy.get('@parsedVideoInfo.all').should('have.length', 2);
     });
 

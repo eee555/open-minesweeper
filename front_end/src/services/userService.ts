@@ -3,7 +3,9 @@ import { reactive } from 'vue';
 import type { CacheRowSchema } from './database';
 import { getDatabase, getTransaction, registerStoreRowSchema, USER_INFO_STORE_NAME } from './database';
 import { serviceConfig } from './store';
+import type { VideoInfoProgress } from './videoInfoService';
 import { fetchVideoList } from './videoService';
+import type { VideoListCallbacks } from './videoService';
 
 import $axios from '@/http';
 import type { GetUserInfoResponse } from '@/utils/common/structInterface';
@@ -268,21 +270,44 @@ export async function fetchUserIdentifiers(userId: number): Promise<string[]> {
     return response.data as string[];
 }
 
-const userVideosPendingRequests = new Map<string, Promise<VideoAbstract[]>>();
+interface UserVideosRequest {
+    promise: Promise<VideoAbstract[]>;
+    listeners: Set<VideoListCallbacks>;
+    rows: Map<number, VideoAbstract>;
+    progress: VideoInfoProgress;
+}
+
+const userVideosPendingRequests = new Map<string, UserVideosRequest>();
 export async function revealUserVideo(videoId: number): Promise<void> {
     await $axios.post(`/api/tournament/video/${videoId}/reveal`);
 }
 
-export function fetchUserVideos(userId: number, viewerKey = 'public', revision = 0): Promise<VideoAbstract[]> {
+export function fetchUserVideos(userId: number, viewerKey = 'public', revision = 0, callbacks: VideoListCallbacks = {}): Promise<VideoAbstract[]> {
     const key = `${userId}:${viewerKey}:${revision}`;
     const pendingRequest = userVideosPendingRequests.get(key);
 
-    if (pendingRequest) return pendingRequest;
+    if (pendingRequest) {
+        pendingRequest.listeners.add(callbacks);
+        if (pendingRequest.rows.size > 0) callbacks.onBatch?.([...pendingRequest.rows.values()]);
+        callbacks.onProgress?.(pendingRequest.progress);
+        return pendingRequest.promise;
+    }
 
-    const promise = fetchVideoList('/api/userprofile/videolist', { user_id: userId }).finally(() => {
+    const deferred = Promise.withResolvers<VideoAbstract[]>();
+    const request: UserVideosRequest = { promise: deferred.promise, listeners: new Set([callbacks]), rows: new Map(), progress: { completed: 0, total: 0 } };
+    userVideosPendingRequests.set(key, request);
+    void fetchVideoList('/api/userprofile/videolist', { user_id: userId }, {
+        onBatch: (batch) => {
+            for (const row of batch) request.rows.set(row.id, row);
+            for (const listener of request.listeners) listener.onBatch?.(batch);
+        },
+        onProgress: (progress) => {
+            request.progress = progress;
+            for (const listener of request.listeners) listener.onProgress?.(progress);
+        },
+    }).finally(() => {
         userVideosPendingRequests.delete(key);
-    });
+    }).then(deferred.resolve, deferred.reject);
 
-    userVideosPendingRequests.set(key, promise);
-    return promise;
+    return request.promise;
 }
