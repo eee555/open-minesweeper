@@ -34,6 +34,7 @@ from userprofile.models import UserProfile
 from utils.parser import MSVideoParser
 from videomanager.models import ExpandVideoModel, VideoModel
 from .. import api as common_api
+from ..utils import WORKER_STATE_DEAD, WORKER_STATE_UNKNOWN
 
 
 FIXTURE_DIR = Path(__file__).resolve().parents[1] / 'test_fixtures' / 'video_upload_ranking'
@@ -151,7 +152,7 @@ class LogPollTests(TestCase):
     def setUp(self):
         self.log_dir_context = tempfile.TemporaryDirectory()
         self.log_dir = Path(self.log_dir_context.name)
-        self.log_dir_patch = patch.object(common_api, 'LOG_DIR', self.log_dir)
+        self.log_dir_patch = patch('common.utils.LOG_DIR', self.log_dir)
         self.log_dir_patch.start()
 
     def tearDown(self):
@@ -478,7 +479,7 @@ class TaskDeletionTests(TestCase):
 
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]['id'], str(task.id))
-        self.assertEqual(result[0]['worker_state'], common_api.WORKER_STATE_UNKNOWN)
+        self.assertEqual(result[0]['worker_state'], WORKER_STATE_UNKNOWN)
         self.assertTrue(result[0]['stale_by_age'])
         self.assertTrue(result[0]['probably_orphaned'])
 
@@ -498,7 +499,7 @@ class TaskDeletionTests(TestCase):
 
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]['id'], str(task.id))
-        self.assertEqual(result[0]['worker_state'], common_api.WORKER_STATE_DEAD)
+        self.assertEqual(result[0]['worker_state'], WORKER_STATE_DEAD)
         self.assertFalse(result[0]['stale_by_age'])
         self.assertTrue(result[0]['probably_orphaned'])
 
