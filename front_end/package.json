@@ -91,7 +91,7 @@
     "cypress-vite": "1.10.2",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
-    "eslint-import-resolver-typescript": "4.4.5",
+    "eslint-import-resolver-typescript": "4.4.6",
     "eslint-plugin-cypress": "7.2.0",
     "eslint-plugin-import-x": "4.18.1",
     "eslint-plugin-vue": "10.12.1",
