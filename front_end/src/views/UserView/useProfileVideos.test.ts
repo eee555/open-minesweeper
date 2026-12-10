@@ -127,7 +127,7 @@ describe('profile videos request lifecycle', () => {
         const pending = Promise.withResolvers<VideoAbstract[]>();
         vi.mocked(fetchUserVideos).mockReturnValueOnce(pending.promise);
         const { videos, valid, failed, progress } = setup();
-        const [, , , callbacks] = vi.mocked(fetchUserVideos).mock.calls[0];
+        const [[, , , callbacks]] = vi.mocked(fetchUserVideos).mock.calls;
         callbacks?.onBatch?.(makeVideos(1));
         callbacks?.onProgress?.({ completed: 1, total: 20 });
         expect(videos.value.map((row) => row.id)).toEqual([1]);
@@ -160,7 +160,7 @@ describe('profile videos request lifecycle', () => {
         const guest = Promise.withResolvers<VideoAbstract[]>();
         vi.mocked(fetchUserVideos).mockReturnValueOnce(owner.promise).mockReturnValueOnce(guest.promise);
         const { videos } = setup();
-        const [, , , ownerCallbacks] = vi.mocked(fetchUserVideos).mock.calls[0];
+        const [[, , , ownerCallbacks]] = vi.mocked(fetchUserVideos).mock.calls;
         ownerCallbacks?.onBatch?.(makeVideos(99));
         expect(videos.value[0].id).toBe(99);
         store.user.id = 0;
