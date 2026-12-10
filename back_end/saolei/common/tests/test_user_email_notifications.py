@@ -39,9 +39,9 @@ TEST_CACHES = {
     'saolei_website': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'user-email-sessions'},
 }
 SUBJECTS = {
-    'en': ['Your work was approved', 'Your work was rejected', 'Your replay was frozen', 'Your replay was unfrozen', 'Your tournament results are available', 'A player verified you', 'Your account was linked successfully'],
+    'en': ['Your creation was approved', 'Your creation was rejected', 'Your replay was frozen', 'Your replay was unfrozen', 'Your tournament results are available', 'A player verified you', 'Your account was linked successfully'],
     'zh-cn': ['你的作品已通过审核', '你的作品未通过审核', '你的录像已冻结', '你的录像已解冻', '你参加的比赛已公布结果', '有玩家认证了你', '你的账号已关联成功'],
-    'es': ['Tu obra ha sido aprobada', 'Tu obra ha sido rechazada', 'Tu repetición ha sido congelada', 'Tu repetición ha sido descongelada', 'Los resultados de tu torneo están disponibles', 'Un jugador te ha verificado', 'Tu cuenta se ha vinculado correctamente'],
+    'es': ['Tu creación ha sido aprobada', 'Tu creación ha sido rechazada', 'Tu repetición ha sido congelada', 'Tu repetición ha sido descongelada', 'Los resultados de tu torneo están disponibles', 'Un jugador te ha verificado', 'Tu cuenta se ha vinculado correctamente'],
 }
 
 

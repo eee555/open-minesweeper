@@ -50,7 +50,7 @@ export default {
         reaction: 'Reaction training',
     },
     media: {
-        title: 'Works',
+        title: 'Creations',
         status: 'Status',
         pendingStatus: 'Pending review',
         verifiedStatus: 'Verified',
@@ -70,7 +70,7 @@ export default {
         openExternal: 'Open original',
         rejectReason: 'Reject reason',
         rejectedBy: 'Rejected by',
-        empty: 'No works yet',
+        empty: 'No creations yet',
         sortHot: 'Current heat',
         sortLikes: 'Total likes',
         sortCreatedAt: 'Published at',

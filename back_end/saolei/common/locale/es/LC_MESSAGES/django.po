@@ -21,8 +21,8 @@ msgstr[0] "Se muestra el primer %(count)d elemento. Revisa los restantes en el s
 msgstr[1] "Se muestran los primeros %(count)d elementos. Revisa los restantes en el sitio web."
 
 #: .\email_notifications\messages.py:8
-msgid "Media awaiting review"
-msgstr "Obra pendiente de revisión"
+msgid "Creation awaiting review"
+msgstr "Creación pendiente de revisión"
 
 #: .\email_notifications\messages.py:9
 msgid "Video frozen"
@@ -41,12 +41,12 @@ msgid "New identifier failed automatic review"
 msgstr "Nuevo identificador rechazado en la revisión automática"
 
 #: .\email_notifications\messages.py:13
-msgid "Your work was approved"
-msgstr "Tu obra ha sido aprobada"
+msgid "Your creation was approved"
+msgstr "Tu creación ha sido aprobada"
 
 #: .\email_notifications\messages.py:14
-msgid "Your work was rejected"
-msgstr "Tu obra ha sido rechazada"
+msgid "Your creation was rejected"
+msgstr "Tu creación ha sido rechazada"
 
 #: .\email_notifications\messages.py:15
 msgid "Your replay was frozen"
@@ -69,12 +69,12 @@ msgid "Your account was linked successfully"
 msgstr "Tu cuenta se ha vinculado correctamente"
 
 #: .\email_notifications\messages.py:22
-msgid "Your submitted work passed review and is now displayed on the website."
-msgstr "Tu obra ha superado la revisión y ya se muestra en el sitio web."
+msgid "Your submitted creation passed review and is now displayed on the website."
+msgstr "Tu creación ha superado la revisión y ya se muestra en el sitio web."
 
 #: .\email_notifications\messages.py:23
-msgid "Your submitted work did not pass review. See the reason below."
-msgstr "Tu obra no ha superado la revisión. Consulta el motivo a continuación."
+msgid "Your submitted creation did not pass review. See the reason below."
+msgstr "Tu creación no ha superado la revisión. Consulta el motivo a continuación."
 
 #: .\email_notifications\messages.py:24
 msgid "Your replay was frozen. See its details and the freeze reason below."
@@ -225,16 +225,16 @@ msgid "Reviewed by an external website"
 msgstr "Revisada por un sitio web externo"
 
 #: .\email_notifications\services.py:53
-msgid "Work title"
-msgstr "Título de la obra"
+msgid "Creation title"
+msgstr "Título de la creación"
 
 #: .\email_notifications\services.py:53
 msgid "No title yet"
 msgstr "Sin título todavía"
 
 #: .\email_notifications\services.py:54
-msgid "Work type"
-msgstr "Tipo de obra"
+msgid "Creation type"
+msgstr "Tipo de creación"
 
 #: .\email_notifications\services.py:55
 msgid "Source ID"

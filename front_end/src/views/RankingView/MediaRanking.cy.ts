@@ -76,6 +76,6 @@ describe('<MediaRanking />', () => {
             });
         });
         cy.wait('@ranking');
-        cy.get('.base-table-empty').should('have.text', 'No works yet').and('have.attr', 'colspan', '4');
+        cy.get('.base-table-empty').should('have.text', 'No creations yet').and('have.attr', 'colspan', '4');
     });
 });
