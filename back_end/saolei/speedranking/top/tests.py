@@ -249,7 +249,8 @@ class TopRankingTests(TestCase):
         self.assertEqual(cache.zrange(self.ranking.soft_key('lsf'), 0, -1, withscores=True), before)
 
 
-def hold_lock(path, exclusive, entered, release):
+def hold_lock(path, exclusive, started, entered, release):
+    started.set()
     lock = ReadWriteLock(path, is_singleton=False)
     try:
         with lock.write_lock() if exclusive else lock.read_lock():
@@ -270,14 +271,15 @@ class TopLockTests(SimpleTestCase):
         self.context = get_context('spawn')
 
     def start_holder(self, exclusive):
-        entered, release = self.context.Event(), self.context.Event()
-        process = self.context.Process(target=hold_lock, args=(self.path, exclusive, entered, release))
+        started, entered, release = self.context.Event(), self.context.Event(), self.context.Event()
+        process = self.context.Process(target=hold_lock, args=(self.path, exclusive, started, entered, release))
         process.start()
+        self.assertTrue(started.wait(20), 'lock helper process did not start')
 
         def finish():
             if process.is_alive():
                 release.set()
-                process.join(5)
+                process.join(10)
                 if process.is_alive():
                     process.terminate()
                     process.join(5)
@@ -287,12 +289,12 @@ class TopLockTests(SimpleTestCase):
     def test_parallel_shared_access_and_crashed_writer_releases_http_gate(self):
         with ranking_access():
             process, entered, release = self.start_holder(False)
-            self.assertTrue(entered.wait(5), 'Another process must be allowed shared access')
+            self.assertTrue(entered.wait(15), 'Another process must be allowed shared access')
             release.set()
-            process.join(5)
+            process.join(10)
             self.assertEqual(process.exitcode, 0)
         process, entered, release = self.start_holder(True)
-        self.assertTrue(entered.wait(5))
+        self.assertTrue(entered.wait(15))
         middleware = TopRankingWriteMiddleware(lambda request: HttpResponse('allowed'))
         request = RequestFactory().post('/api/common/uploadvideo')
         with self.assertLogs('speedranking', level='WARNING'):
@@ -332,7 +334,7 @@ class TopLockTests(SimpleTestCase):
             with self.assertLogs('speedranking', level='WARNING'):
                 response = Context().run(middleware, RequestFactory().post('/identifier/add/'))
             self.assertEqual(response.status_code, 503)
-        self.assertTrue(entered.wait(5))
+        self.assertTrue(entered.wait(15))
         resumed = Event()
 
         def background_operation():

@@ -166,8 +166,8 @@ class VideoInfoTests(TestCase):
                 self.assertEqual(sql.split(' ORDER BY ')[1].split(' LIMIT ')[0], expected)
 
     def test_batch_loads_expanded_fields_without_per_video_queries(self):
-        from .api import get_static_video_detail_batch
-        from .schema import ParsedVideoOut
+        from ..api import get_static_video_detail_batch
+        from ..schema import ParsedVideoOut
 
         request = RequestFactory().get('/api/video/staticdetailbatch')
         request.user = self.owner
