@@ -152,7 +152,7 @@ class LogPollTests(TestCase):
     def setUp(self):
         self.log_dir_context = tempfile.TemporaryDirectory()
         self.log_dir = Path(self.log_dir_context.name)
-        self.log_dir_patch = patch('common.utils.LOG_DIR', self.log_dir)
+        self.log_dir_patch = patch('common.api.LOG_DIR', self.log_dir)
         self.log_dir_patch.start()
 
     def tearDown(self):
