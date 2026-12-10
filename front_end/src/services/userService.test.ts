@@ -7,6 +7,7 @@ import type { SaoleiCacheDB } from './database';
 import { CACHE_DB_NAME, CACHE_DB_VERSION, CACHE_STORE_SCHEMA_VERSIONS, META_STORE_NAME, USER_INFO_STORE_NAME, VIDEO_INFO_STORE_NAME } from './database';
 
 import type { GetUserInfoResponse } from '@/utils/common/structInterface';
+import { VideoAbstract } from '@/utils/videoabstract';
 
 const STORE_NAME = USER_INFO_STORE_NAME;
 const STORE_VERSIONS_KEY = 'storeVersions';
@@ -409,5 +410,27 @@ describe('fetchUserVideos identity isolation', () => {
         axiosGet.mockResolvedValueOnce({ data: [] });
         expect(await fetchUserVideos(42, 'owner-session', 1)).toEqual([]);
         expect(axiosGet).toHaveBeenCalledTimes(5);
+    });
+
+    it('replays partial rows and progress when another observer joins the same download', async () => {
+        const service = await import('./videoService');
+        const pending = Promise.withResolvers<VideoAbstract[]>();
+        const fetch = vi.spyOn(service, 'fetchVideoList').mockReturnValueOnce(pending.promise);
+        try {
+            const { fetchUserVideos } = await import('./userService');
+            const first = { onBatch: vi.fn(), onProgress: vi.fn() };
+            const second = { onBatch: vi.fn(), onProgress: vi.fn() };
+            const loading = fetchUserVideos(55, 'stream-viewer', 0, first);
+            const row = new VideoAbstract({ id: 1, level: 'b', mode: '00', software: 'e', timems: 1000, bv: 4 });
+            fetch.mock.calls[0][2]?.onBatch?.([row]);
+            fetch.mock.calls[0][2]?.onProgress?.({ completed: 1, total: 10 });
+            expect(fetchUserVideos(55, 'stream-viewer', 0, second)).toBe(loading);
+            expect(second.onBatch).toHaveBeenCalledWith([row]);
+            expect(second.onProgress).toHaveBeenCalledWith({ completed: 1, total: 10 });
+            pending.resolve([row]);
+            expect(await loading).toEqual([row]);
+        } finally {
+            fetch.mockRestore();
+        }
     });
 });
