@@ -549,10 +549,13 @@ export default {
         host: '主办方',
         index: '比赛首页',
         listTabs: {
-            normal: '正常',
-            awarded: '已颁奖',
+            normal: '活跃',
+            gsc: '金羊杯',
+            weekly: '竞速打卡赛',
+            weeklyEff: '效率打卡赛',
             other: '@:other',
-            all: '@:all',
+            pending: '@:tournament.state.p',
+            cancelled: '@:tournament.state.c',
         },
         startsFrom: '开始时间',
         state: {

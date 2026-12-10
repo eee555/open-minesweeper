@@ -558,10 +558,13 @@ export default {
         host: 'Host',
         index: 'Index',
         listTabs: {
-            normal: 'Normal',
-            awarded: 'Awarded',
+            normal: 'Active',
+            gsc: 'GSC',
+            weekly: 'Speed Check-in',
+            weeklyEff: 'Efficiency Check-in',
             other: '@:other',
-            all: '@:all',
+            pending: '@:tournament.state.p',
+            cancelled: '@:tournament.state.c',
         },
         startsFrom: 'Starts From',
         state: {

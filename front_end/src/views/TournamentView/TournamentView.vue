@@ -28,39 +28,47 @@ import WeeklyEffApp from './weekly_eff/App.vue';
 
 import { httpErrorNotification } from '@/components/Notifications';
 import { fetchTournament, fetchTournamentList } from '@/services/tournamentService';
-import type { TournamentListCategory } from '@/services/tournamentService';
-import { TournamentSubclass } from '@/utils/ms_const';
+import type { TournamentListCategory, TournamentListFilters } from '@/services/tournamentService';
+import { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { Tournament } from '@/utils/tournaments';
 
 const { t } = useI18n();
 
-const listTabs: { name: TournamentListCategory; label: string }[] = [
-    { name: 'normal', label: 'tournament.listTabs.normal' },
-    { name: 'awarded', label: 'tournament.listTabs.awarded' },
-    { name: 'other', label: 'tournament.listTabs.other' },
-    { name: 'all', label: 'tournament.listTabs.all' },
+type ListTabName = 'normal' | 'gsc' | 'weekly' | 'weeklyEff' | 'other' | 'pending' | 'cancelled';
+
+const approvedStates = [TournamentState.Normal, TournamentState.Awarded];
+const listTabs: { name: ListTabName; label: string; category: TournamentListCategory; filters?: TournamentListFilters }[] = [
+    { name: 'normal', label: 'tournament.listTabs.normal', category: 'normal' },
+    { name: 'gsc', label: 'tournament.listTabs.gsc', category: 'all', filters: { subclass: [TournamentSubclass.GSC, TournamentSubclass.MiniGSC], state: approvedStates } },
+    { name: 'weekly', label: 'tournament.listTabs.weekly', category: 'all', filters: { subclass: [TournamentSubclass.Weekly], state: approvedStates } },
+    { name: 'weeklyEff', label: 'tournament.listTabs.weeklyEff', category: 'all', filters: { subclass: [TournamentSubclass.WeeklyEff], state: approvedStates } },
+    { name: 'other', label: 'tournament.listTabs.other', category: 'all', filters: { subclass: [TournamentSubclass.Unknown], state: approvedStates } },
+    { name: 'pending', label: 'tournament.listTabs.pending', category: 'other', filters: { state: [TournamentState.Pending] } },
+    { name: 'cancelled', label: 'tournament.listTabs.cancelled', category: 'other', filters: { state: [TournamentState.Cancelled] } },
 ];
-const currentListTab = ref<TournamentListCategory>('normal');
-const tournamentLists = ref<Record<TournamentListCategory, Tournament[]>>({
+const currentListTab = ref<ListTabName>('normal');
+const tournamentLists = ref<Record<ListTabName, Tournament[]>>({
     normal: [],
-    awarded: [],
+    gsc: [],
+    weekly: [],
+    weeklyEff: [],
     other: [],
-    all: [],
+    pending: [],
+    cancelled: [],
 });
-const loadedListTabs = ref<Set<TournamentListCategory>>(new Set());
+const requestedListTabs = new Set<ListTabName>();
 
-function isTournamentListCategory(value: TabPaneName): value is TournamentListCategory {
-    return typeof value === 'string' && listTabs.some((tab) => tab.name === value);
-}
+function loadTournamentList(name: TabPaneName = currentListTab.value) {
+    const tab = listTabs.find((item) => item.name === name);
+    if (!tab || requestedListTabs.has(tab.name)) return;
+    requestedListTabs.add(tab.name);
 
-function loadTournamentList(tab: TabPaneName = currentListTab.value) {
-    if (!isTournamentListCategory(tab)) return;
-    if (loadedListTabs.value.has(tab)) return;
-
-    fetchTournamentList(tab).then((data) => {
-        tournamentLists.value[tab] = data.map((tournament) => new Tournament(tournament));
-        loadedListTabs.value.add(tab);
-    }).catch(httpErrorNotification);
+    fetchTournamentList(tab.category, tab.filters).then((data) => {
+        tournamentLists.value[tab.name] = data.map((tournament) => new Tournament(tournament));
+    }).catch((error: unknown) => {
+        requestedListTabs.delete(tab.name);
+        httpErrorNotification(error);
+    });
 }
 
 const route = useRoute();
