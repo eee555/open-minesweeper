@@ -20,7 +20,7 @@ msgid_plural "Showing the first %(count)d items. Review the remaining items on t
 msgstr[0] "仅展示前 %(count)d 项，其余请到网站查看。"
 
 #: .\email_notifications\messages.py:8
-msgid "Media awaiting review"
+msgid "Creation awaiting review"
 msgstr "作品待审核"
 
 #: .\email_notifications\messages.py:9
@@ -40,11 +40,11 @@ msgid "New identifier failed automatic review"
 msgstr "新标识自动审核未通过"
 
 #: .\email_notifications\messages.py:13
-msgid "Your work was approved"
+msgid "Your creation was approved"
 msgstr "你的作品已通过审核"
 
 #: .\email_notifications\messages.py:14
-msgid "Your work was rejected"
+msgid "Your creation was rejected"
 msgstr "你的作品未通过审核"
 
 #: .\email_notifications\messages.py:15
@@ -68,11 +68,11 @@ msgid "Your account was linked successfully"
 msgstr "你的账号已关联成功"
 
 #: .\email_notifications\messages.py:22
-msgid "Your submitted work passed review and is now displayed on the website."
+msgid "Your submitted creation passed review and is now displayed on the website."
 msgstr "你提交的作品已通过审核，现已在网站展示。"
 
 #: .\email_notifications\messages.py:23
-msgid "Your submitted work did not pass review. See the reason below."
+msgid "Your submitted creation did not pass review. See the reason below."
 msgstr "你提交的作品未通过审核，原因见下方。"
 
 #: .\email_notifications\messages.py:24
@@ -224,7 +224,7 @@ msgid "Reviewed by an external website"
 msgstr "外部网站审核"
 
 #: .\email_notifications\services.py:53
-msgid "Work title"
+msgid "Creation title"
 msgstr "作品标题"
 
 #: .\email_notifications\services.py:53
@@ -232,7 +232,7 @@ msgid "No title yet"
 msgstr "暂无标题"
 
 #: .\email_notifications\services.py:54
-msgid "Work type"
+msgid "Creation type"
 msgstr "作品类型"
 
 #: .\email_notifications\services.py:55

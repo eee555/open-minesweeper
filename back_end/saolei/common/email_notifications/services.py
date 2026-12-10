@@ -50,8 +50,8 @@ def describe_notification_objects(notification_type, objects, website_url):
         add = partial(_append_detail, fields)
         if notification_type in (EmailNotificationType.STAFF_MEDIA_REVIEW, EmailNotificationType.USER_MEDIA_VERIFIED, EmailNotificationType.USER_MEDIA_REJECTED):
             user = obj.user
-            add(_('Work title'), obj.title or _('No title yet'))
-            add(_('Work type'), FORMAT_NAMES.get(obj.format, obj.get_format_display()))
+            add(_('Creation title'), obj.title or _('No title yet'))
+            add(_('Creation type'), FORMAT_NAMES.get(obj.format, obj.get_format_display()))
             add(_('Source ID'), obj.suffix)
             add(_('Content language'), LANGUAGE_NAMES.get(obj.language, obj.language) or _('Unknown'))
             add(_('Published at'), obj.created_at.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))

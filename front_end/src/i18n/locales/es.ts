@@ -49,7 +49,7 @@ export default {
         reaction: 'Práctica de reacción',
     },
     media: {
-        title: 'Obras',
+        title: 'Creaciones',
         status: 'Estado',
         pendingStatus: 'En revisión',
         verifiedStatus: 'Verificado',
@@ -69,7 +69,7 @@ export default {
         openExternal: 'Abrir el original',
         rejectReason: 'Razón de rechazo',
         rejectedBy: 'Rechazado por',
-        empty: 'Aún no hay obras',
+        empty: 'Aún no hay creaciones',
         sortHot: 'Popularidad actual',
         sortLikes: 'Total de Me gusta',
         sortCreatedAt: 'Fecha de publicación',

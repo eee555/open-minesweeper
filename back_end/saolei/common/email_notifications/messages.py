@@ -5,13 +5,13 @@ from django.utils.translation import gettext_lazy as _
 from userprofile.utils import EmailNotificationType
 
 SUBJECTS = {
-    EmailNotificationType.STAFF_MEDIA_REVIEW: _('Media awaiting review'),
+    EmailNotificationType.STAFF_MEDIA_REVIEW: _('Creation awaiting review'),
     EmailNotificationType.STAFF_VIDEO_FROZEN: _('Video frozen'),
     EmailNotificationType.STAFF_VIDEO_PLAIN: _('Video awaiting review'),
     EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: _('Account link awaiting review'),
     EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: _('New identifier failed automatic review'),
-    EmailNotificationType.USER_MEDIA_VERIFIED: _('Your work was approved'),
-    EmailNotificationType.USER_MEDIA_REJECTED: _('Your work was rejected'),
+    EmailNotificationType.USER_MEDIA_VERIFIED: _('Your creation was approved'),
+    EmailNotificationType.USER_MEDIA_REJECTED: _('Your creation was rejected'),
     EmailNotificationType.USER_VIDEO_FROZEN: _('Your replay was frozen'),
     EmailNotificationType.USER_VIDEO_UNFROZEN: _('Your replay was unfrozen'),
     EmailNotificationType.USER_TOURNAMENT_AWARDED: _('Your tournament results are available'),
@@ -19,8 +19,8 @@ SUBJECTS = {
     EmailNotificationType.USER_ACCOUNT_LINKED: _('Your account was linked successfully'),
 }
 INTRODUCTIONS = {
-    EmailNotificationType.USER_MEDIA_VERIFIED: _('Your submitted work passed review and is now displayed on the website.'),
-    EmailNotificationType.USER_MEDIA_REJECTED: _('Your submitted work did not pass review. See the reason below.'),
+    EmailNotificationType.USER_MEDIA_VERIFIED: _('Your submitted creation passed review and is now displayed on the website.'),
+    EmailNotificationType.USER_MEDIA_REJECTED: _('Your submitted creation did not pass review. See the reason below.'),
     EmailNotificationType.USER_VIDEO_FROZEN: _('Your replay was frozen. See its details and the freeze reason below.'),
     EmailNotificationType.USER_VIDEO_UNFROZEN: _('Your replay is no longer frozen. Its current review status is shown below.'),
     EmailNotificationType.USER_TOURNAMENT_AWARDED: _('Results for a tournament you participated in are now available. Visit the tournament page for details.'),
