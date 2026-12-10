@@ -15,7 +15,7 @@ function assertTournamentNames(names: string[]) {
     });
 }
 
-function assertListFilters(category: string, subclasses: string[] = [], states: string[] = [], alias = '@tournaments') {
+function assertListFilters(category: string, subclasses: string[] = [], states: string[] = [], alias: `@${string}` = '@tournaments') {
     cy.wait(alias).then(({ request }) => {
         const params = new URL(request.url).searchParams;
         expect(params.get('category')).to.equal(category);
