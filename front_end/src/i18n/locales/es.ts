@@ -560,10 +560,13 @@ export default {
         host: 'Organizador',
         index: 'Índice',
         listTabs: {
-            normal: 'Normal',
-            awarded: 'Premiado',
+            normal: 'Activos',
+            gsc: 'GSC',
+            weekly: 'Registro de velocidad',
+            weeklyEff: 'Registro de eficiencia',
             other: '@:other',
-            all: '@:all',
+            pending: '@:tournament.state.p',
+            cancelled: '@:tournament.state.c',
         },
         startsFrom: 'Fecha de inicio',
         state: {
