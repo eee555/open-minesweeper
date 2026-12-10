@@ -34,6 +34,8 @@ import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 
+import MedalArt from './MedalArt.vue';
+
 import BaseTooltip from '@/components/common/BaseTooltip.vue';
 import MemorialBadge from '@/components/widgets/MemorialBadge.vue';
 import PlayerBadge from '@/components/widgets/PlayerBadge.vue';
@@ -42,7 +44,6 @@ import { cachedPlayerMedalState, fetchPlayerMedalState, medalCaption, medalSerie
 import { fetchUserInfo, userInfoRevision } from '@/services/userService';
 import { local } from '@/store/local';
 import { UserProfile } from '@/utils/userprofile';
-import MedalArt from '@/views/UserView/MedalArt.vue';
 
 const props = defineProps({
     interactive: { type: Boolean, default: true },

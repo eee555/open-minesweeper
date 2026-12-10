@@ -5,24 +5,8 @@ from config.text_choices import MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import VideoModel
 from .msgames.utils import supports_replay
+from .utils import MINERACER_USERID_MAX_LENGTH, Platform
 from .wom.utils import ENDURANCE_BASE_MS
-
-
-class Platform(models.TextChoices):
-    BILIBILI = 'B', ('Bilibili')
-    DISCORD = 'd', ('Discord')
-    MSGAMES = 'a', ('Authoritative Minesweeper')
-    MINERACER = 'm', ('Mineracer')
-    QQ = 'q', ('腾讯QQ')
-    SAOLEI = 'c', ('扫雷网')
-    WOM = 'w', ('Minesweeper.Online')
-    CLASSIC = 'x', ('95经典扫雷')
-    GITHUB = 'g', ('GitHub')
-
-
-MINERACER_USERID_MAX_LENGTH = 64
-CLASSIC_USERID_MIN = 10000000
-CLASSIC_USERID_MAX = 99999999
 
 
 # 用于验证的队列

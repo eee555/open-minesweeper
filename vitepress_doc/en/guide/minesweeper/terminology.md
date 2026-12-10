@@ -15,7 +15,7 @@ Flag-and-chord: flagging a mine and then chording. These two operations are ofte
 
 FL: flagging play. It is also sometimes called "flying flags" in Chinese communities. This style uses both left clicks and flag-and-chord operations.
 
-NF (No Flag): no-flag play. This style only uses left clicks and does not use right clicks or chords to solve the board.
+NF (No Flag): no-flag play. A style in which no cell is ever marked during the replay (flag = 0).
 
 Pseudo-FL: a style mainly based on NF thinking, with occasional flags to improve efficiency. This style often appears when a player is transitioning from NF to FL.
 

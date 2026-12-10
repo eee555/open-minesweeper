@@ -37,7 +37,6 @@ await mkdir(join(output, 'licenses'), { recursive: true });
 for (const [source, destination] of [
     ['src/styles/theme/LICENSE.element-plus.txt', 'LICENSE.element-plus-theme.txt'],
     ['src/styles/theme/LICENSE.element-plus.txt', 'LICENSE.element-plus-parameters.txt'],
-    ['licenses/LICENSE.primeuix-parameters.txt', 'LICENSE.primeuix-parameters.txt'],
     ['node_modules/primeicons/LICENSE', 'LICENSE.primeicons.txt'],
     ['licenses/ms-toollib/LICENSE', 'LICENSE.ms-toollib.txt'],
 ]) await writeFile(join(output, 'licenses', destination), await readFile(join(frontend, source)));

@@ -1,20 +1,6 @@
 from unittest.mock import patch
 
-from .base import (
-    _task_award_tournament_impl,
-    _task_weekly_finish_impl,
-    _task_weekly_refresh_best_impl,
-    MS_TextChoices,
-    refresh_tournament_ranks,
-    refresh_weekly_scores,
-    timedelta,
-    timezone,
-    Tournament_TextChoices,
-    TournamentTestCaseBase,
-    TournamentUser,
-    weekly_encode_best,
-    WeeklyParticipant,
-)
+from .base import _task_award_tournament_impl, _task_weekly_finish_impl, _task_weekly_refresh_best_impl, MS_TextChoices, refresh_tournament_ranks, refresh_weekly_scores, timedelta, timezone, Tournament_TextChoices, TournamentTestCaseBase, TournamentUser, weekly_encode_best, WeeklyParticipant
 
 
 class TestWeekly(TournamentTestCaseBase):

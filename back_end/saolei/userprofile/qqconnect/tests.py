@@ -15,8 +15,13 @@ from utils.exceptions import ExceptionToResponse
 from . import client
 from ..models import EmailVerifyRecord, QQConnectIdentity, UserProfile
 
+
 BASE = '/api/userprofile/qq'
+
+
 IDENTITY = {'appid': '12345', 'openid': 'A' * 32, 'unionid': None, 'nickname': 'QQ Player', 'avatar_url': 'https://q.qlogo.cn/qqapp/avatar/40'}
+
+
 QQ_SETTINGS = {
     'QQ_OAUTH_CLIENT_ID': '12345', 'QQ_OAUTH_CLIENT_SECRET': 'fake-test-secret',
     'QQ_OAUTH_REDIRECT_URI': 'https://openms.top/api/userprofile/qq/callback',

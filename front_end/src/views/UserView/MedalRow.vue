@@ -64,9 +64,8 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import MedalArt from './MedalArt.vue';
-
 import BaseButton from '@/components/common/BaseButton.vue';
+import MedalArt from '@/components/MedalArt.vue';
 import type { MedalItem } from '@/services/medalService';
 import { medalArtPlate, medalCaption, medalDisplayName, medalStageLabel } from '@/services/medalService';
 

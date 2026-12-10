@@ -11,8 +11,9 @@ from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
 from .client import poll_mineracer_account_link, request_mineracer_account_link
 from .dtos import MINERACER_STATUS_CONFIRMED, MINERACER_STATUS_EXPIRED, MINERACER_STATUS_FAILED, MINERACER_STATUS_PENDING, MineracerAccountLinkSession
-from ..models import AccountMineracer, Platform
+from ..models import AccountMineracer
 from ..services import save_verified_account_link
+from ..utils import Platform
 
 logger = logging.getLogger('accountlink')
 

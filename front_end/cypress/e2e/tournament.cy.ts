@@ -254,17 +254,17 @@ describe('Tournament page backed by real API data', () => {
     it('loads each homepage category tab from the backend', () => {
         cy.visit('/#/tournament/');
 
-        cy.contains('.el-tabs__item.is-active', '正常').should('be.visible');
+        cy.contains('.el-tabs__item.is-active', '活跃').should('be.visible');
         assertVisibleTournamentNames(['第21届金羊杯']);
 
-        cy.contains('.el-tabs__item', '已颁奖').click();
-        assertVisibleTournamentNames(['第22届金羊杯']);
-
-        cy.contains('.el-tabs__item', '其他').click();
-        assertVisibleTournamentNames(['第23届金羊杯', '第24届金羊杯']);
-
-        cy.contains('.el-tabs__item', '全部').click();
+        selectHomepageListTab('金羊杯');
         assertVisibleTournamentNames(['第21届金羊杯', '第22届金羊杯', '第23届金羊杯', '第24届金羊杯']);
+
+        selectHomepageListTab('审核中');
+        assertVisibleTournamentNames(['第23届金羊杯']);
+
+        selectHomepageListTab('已取消');
+        assertVisibleTournamentNames(['第24届金羊杯']);
     });
 
     it('opens tournament detail as a standalone route from the list', () => {
@@ -278,7 +278,7 @@ describe('Tournament page backed by real API data', () => {
 
             cy.visit('/#/tournament/');
             cy.location('hash').should('eq', '#/tournament/');
-            cy.contains('.el-tabs__item.is-active', '正常').should('be.visible');
+            cy.contains('.el-tabs__item.is-active', '活跃').should('be.visible');
             cy.contains('.el-tabs__item', `第${data.order}届金羊杯`).should('not.exist');
 
             cy.contains('.el-table__row', `第${data.order}届金羊杯`).click();
@@ -315,7 +315,7 @@ describe('GSC tournament', () => {
         cy.contains('开始时间：2100-01-01 00:00:00');
 
         cy.visit('/#/tournament/');
-        selectHomepageListTab('其他');
+        selectHomepageListTab('审核中');
         cy.contains('第2届金羊杯').should('be.visible');
         cy.get('table:visible').getTable().should((tableData) => {
             const tournament = tableData.find((row) => row.比赛 === '第2届金羊杯');
@@ -332,7 +332,7 @@ describe('GSC tournament', () => {
         cy.contains('结束时间：2100-01-02 00:00:00');
 
         cy.visit('/#/tournament/');
-        selectHomepageListTab('其他');
+        selectHomepageListTab('审核中');
         cy.contains('第2届金羊杯').should('be.visible');
         cy.get('table:visible').getTable().should((tableData) => {
             const tournament = tableData.find((row) => row.比赛 === '第2届金羊杯');
@@ -349,7 +349,7 @@ describe('GSC tournament', () => {
         cy.contains('开始时间：2099-12-31 00:00:00');
 
         cy.visit('/#/tournament/');
-        selectHomepageListTab('其他');
+        selectHomepageListTab('审核中');
         cy.contains('第2届金羊杯').should('be.visible');
         cy.get('table:visible').getTable().should((tableData) => {
             const tournament = tableData.find((row) => row.比赛 === '第2届金羊杯');
@@ -365,7 +365,7 @@ describe('GSC tournament', () => {
         cy.contains('结束时间：2100-01-03 00:00:00');
 
         cy.visit('/#/tournament/');
-        selectHomepageListTab('其他');
+        selectHomepageListTab('审核中');
         cy.contains('第2届金羊杯').should('be.visible');
         cy.get('table:visible').getTable().should((tableData) => {
             const tournament = tableData.find((row) => row.比赛 === '第2届金羊杯');
@@ -391,7 +391,7 @@ describe('GSC tournament', () => {
         setEndDateTime('2000-01-02', '00:00:00');
 
         cy.visit('/#/tournament/');
-        selectHomepageListTab('其他');
+        selectHomepageListTab('审核中');
         cy.contains(`用户#${HOST.id}`);
 
         assertTableData([
@@ -437,13 +437,12 @@ describe('GSC tournament', () => {
         cy.visit('/#/tournament/');
         cy.contains(`用户#${HOST.id}`);
 
-        cy.contains('.el-tabs__item.is-active', '正常').should('be.visible');
+        cy.contains('.el-tabs__item.is-active', '活跃').should('be.visible');
         assertVisibleTournamentNames(['第21届金羊杯', '第2届金羊杯', '第3届金羊杯', '第4届金羊杯']);
 
-        selectHomepageListTab('已颁奖');
-        assertVisibleTournamentNames(['第22届金羊杯']);
+        selectHomepageListTab('金羊杯');
+        assertVisibleTournamentNames(['第21届金羊杯', '第22届金羊杯', '第23届金羊杯', '第24届金羊杯', '第2届金羊杯', '第3届金羊杯', '第4届金羊杯']);
 
-        selectHomepageListTab('全部');
         assertTableData([
             { 状态: '即将开始', 比赛: '第2届金羊杯', 主办方: `用户#${HOST.id}`, 开始时间: '2099-12-31 00:00:00', 结束时间: '2100-01-03 00:00:00' },
             { 状态: '结算中', 比赛: '第4届金羊杯', 主办方: `用户#${HOST.id}`, 开始时间: '2000-01-01 00:00:00', 结束时间: '2000-01-02 00:00:00' },

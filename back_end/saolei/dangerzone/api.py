@@ -9,8 +9,10 @@ from django_redis import get_redis_connection
 from ninja import Field, NinjaAPI, Schema
 from ninja.errors import HttpError
 
-from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, Platform
-from common.api import LOG_DIR, TaskDetailOut
+from accountlink.models import AccountLinkQueue, AccountMinesweeperGames
+from accountlink.utils import Platform
+from common.api import TaskDetailOut
+from common.utils import LOG_DIR
 from config.text_choices import Tournament_TextChoices
 from config.tournaments import TournamentWeights
 from identifier.models import Identifier

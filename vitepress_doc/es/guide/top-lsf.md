@@ -42,7 +42,7 @@ Principiante, Intermedio y Experto tienen cada uno clasificaciones de Tiempo, Bv
 
 Solo incluyen repeticiones en modo estándar aprobadas que no estén ocultas por un torneo. El mínimo de 3BV es **10 para Principiante, 30 para Intermedio y 100 para Experto**, para todos los tres indicadores.
 
-Las clasificaciones ordinarias incluyen repeticiones de NF. Las clasificaciones de NF solo incluyen repeticiones con cero clics efectivos a la derecha. Cada categoría elige sus propios cinco mejores resultados, por lo que una repetición puede contribuir a ambas.
+Las clasificaciones ordinarias incluyen repeticiones de NF. Las clasificaciones de NF solo incluyen repeticiones con cero banderas. Cada categoría elige sus propios cinco mejores resultados, por lo que una repetición puede contribuir a ambas.
 
 Si hay menos de cinco resultados, cada resultado de tiempo faltante se cuenta como **999.999 segundos**, y cada resultado de Bvs o Stnb faltante se cuenta como 0. El promedio sigue dividiéndose entre cinco. Un jugador con al menos una repetición válida en top participa en cada categoría, usando estos valores por defecto en los casos en que los resultados faltan.
 

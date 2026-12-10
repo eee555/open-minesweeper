@@ -12,15 +12,7 @@ from tournament.minigsc.services import refresh_minigsc_scores
 from tournament.minigsc.utils import minigsc_encode_best
 from tournament.models import MiniGSCParticipant, MiniGSCTournament
 from tournament.services import award_tournament_rank_scores, ensure_tournament_users
-from .base import (
-    MAX_TOURNAMENT_BEST,
-    MS_TextChoices,
-    timezone,
-    Tournament,
-    TournamentTestCaseBase,
-    TournamentUser,
-    VideoModel,
-)
+from .base import MAX_TOURNAMENT_BEST, MS_TextChoices, timezone, Tournament, TournamentTestCaseBase, TournamentUser, VideoModel
 
 
 class TestMiniGSC(TournamentTestCaseBase):

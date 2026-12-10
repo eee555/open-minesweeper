@@ -10,8 +10,8 @@
             <BaseButton size="small" :disabled="busy" :title="t('local.importAllHint')" data-cy="saolei-import-all" @click="runAction('import')">
                 {{ t('local.importAll') }}
             </BaseButton>
-            <BaseButton v-if="busy" size="small" :disabled="stopping" @click="stopping = true">
-                {{ t('local.stop') }}
+            <BaseButton v-if="busy" size="small" :disabled="stopping" @click="stop">
+                {{ t(progress?.stage === 'catalogue' ? 'local.stopWaiting' : 'local.stop') }}
             </BaseButton>
         </div>
         <p v-if="owner" class="text-small">
@@ -161,10 +161,11 @@ import BasePagination from '@/components/common/BasePagination.vue';
 import BaseTable from '@/components/common/BaseTable.vue';
 import SortIcon from '@/components/common/SortIcon.vue';
 import { nextSortOrder, sortState } from '@/components/common/sortState';
-import { httpErrorNotification } from '@/components/Notifications';
+import { generalErrorNotification, httpErrorNotification } from '@/components/Notifications';
 import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
 import GameLevelIcon from '@/components/widgets/GameLevelIcon.vue';
 import SoftwareIcon from '@/components/widgets/SoftwareIcon.vue';
+import { AccountLinkTaskError } from '@/services/accountLinkService';
 import { canImportSaoleiVideo, fetchSaoleiSummary, fetchSaoleiVideoPage, importPendingSaoleiVideos, importSaoleiVideo, refreshSaoleiCatalogue } from '@/services/saoleiSyncService';
 import type { SaoleiSyncProgress } from '@/services/saoleiSyncService';
 import type { SaoleiImportSummary, SaoleiVideo } from '@/utils/accountlinks';
@@ -188,6 +189,7 @@ const sortField = ref<SortField>('upload_time');
 const sortOrder = ref<number | undefined>(-1);
 const appendToBody = () => document.body;
 let context = 0;
+let taskRequests = new AbortController();
 
 type ImportFilterField = keyof ImportQueueFilters;
 
@@ -269,21 +271,34 @@ async function runAction(action: 'full' | 'incremental' | 'import') {
     stopping.value = false;
     failures.value = {};
     progress.value = undefined;
+    taskRequests = new AbortController();
     const cancelled = () => current !== context || stopping.value;
     const report = (value: SaoleiSyncProgress) => {
         if (current === context) progress.value = value;
     };
     try {
         if (action === 'import') await importPendingSaoleiVideos(id, cancelled, report, recordFailure);
-        else await refreshSaoleiCatalogue(id, action === 'full', cancelled, report);
+        else {
+            progress.value = { stage: 'catalogue' };
+            await refreshSaoleiCatalogue(id, action === 'full', taskRequests.signal);
+        }
     } catch (error) {
-        if (current === context) httpErrorNotification(error);
+        if (current === context && !stopping.value) {
+            if (error instanceof AccountLinkTaskError) generalErrorNotification(error.object, error.category);
+            else httpErrorNotification(error);
+        }
     } finally {
         if (current === context) {
+            if (progress.value?.stage === 'catalogue') progress.value = undefined;
             await refresh(current);
             if (current === context) busy.value = false;
         }
     }
+}
+
+function stop() {
+    stopping.value = true;
+    taskRequests.abort();
 }
 
 async function importOne(video: SaoleiVideo) {
@@ -303,6 +318,7 @@ async function importOne(video: SaoleiVideo) {
 }
 
 watch(() => [props.saoleiId, props.owner] as const, () => {
+    taskRequests.abort();
     context++;
     videos.value = [];
     summary.value = undefined;
@@ -314,22 +330,24 @@ watch(() => [props.saoleiId, props.owner] as const, () => {
     void refresh();
 }, { immediate: true });
 onBeforeUnmount(() => {
+    taskRequests.abort();
     context++;
 });
 
 const { t } = useI18n({ messages: {
     'zh-cn': { local: {
         refreshFull: '全量刷新列表',
-        refreshFullHint: '从头逐页扫描全部录像目录，仅刷新列表，不导入录像。',
+        refreshFullHint: '后台从头刷新全部目录，匹配已有本站录像时直接关联，不下载文件。',
         refreshIncremental: '增量刷新列表',
-        refreshIncrementalHint: '从上次保存的进度继续逐页扫描录像目录，仅刷新列表，不导入录像。',
+        refreshIncrementalHint: '后台从上次保存的进度继续刷新目录，匹配已有本站录像时直接关联，不下载文件。',
         importAll: '导入全部录像',
         importAllHint: '逐个导入当前列表中符合条件的待导入录像；如需获取新录像，请先刷新列表。',
         stop: '停止后续操作',
-        keepOpen: '操作期间请保持窗口打开；关闭或停止后可继续，已完成进度和已导入录像的关联、审核结果都会保留。',
+        stopWaiting: '停止等待',
+        keepOpen: '列表刷新在关闭窗口或停止等待后仍会继续。批量导入录像时请保持窗口打开；停止后保留已完成的进度。',
         supportedSoftware: '仅接受',
         importNotes: '。导入失败的录像不再自动重试。',
-        catalogueProgress: '已刷新 {pages} 页列表',
+        catalogueProgress: '正在后台刷新列表…',
         importProgress: '已处理 {completed} 个录像，失败 {failed} 个',
         summary: '已收藏 {total}，已导入 {imported}，待导入 {pending}，拒收 {rejected}，不支持 {skipped}',
         software: '软件',
@@ -345,16 +363,17 @@ const { t } = useI18n({ messages: {
     } },
     en: { local: {
         refreshFull: 'Full list refresh',
-        refreshFullHint: 'Scan the entire catalogue page by page from the beginning. Updates the list without importing replays.',
+        refreshFullHint: 'Refresh the entire catalogue in the background from the beginning. Links existing local replays without downloading files.',
         refreshIncremental: 'Incremental list refresh',
-        refreshIncrementalHint: 'Resume scanning the catalogue page by page from the saved cursor. Updates the list without importing replays.',
+        refreshIncrementalHint: 'Refresh the catalogue in the background from the saved cursor. Links existing local replays without downloading files.',
         importAll: 'Import all replays',
         importAllHint: 'Import eligible pending replays from the current list one at a time. Refresh the list first to find new replays.',
         stop: 'Stop further requests',
-        keepOpen: 'Keep this window open during the operation. You can resume after stopping or closing it; completed progress, replay links and review results are preserved.',
+        stopWaiting: 'Stop waiting',
+        keepOpen: 'List refreshes continue after closing this window or stopping the wait. Keep the window open for batch replay imports; stopping preserves completed progress.',
         supportedSoftware: 'Only ',
         importNotes: ' are supported. Replays that fail to import are not retried automatically.',
-        catalogueProgress: 'Refreshed {pages} list pages',
+        catalogueProgress: 'Refreshing the list in the background…',
         importProgress: 'Processed {completed} replays; {failed} failed',
         summary: 'Collected {total}; imported {imported}; pending {pending}; rejected {rejected}; unsupported {skipped}',
         software: 'Software',
@@ -370,16 +389,17 @@ const { t } = useI18n({ messages: {
     } },
     es: { local: {
         refreshFull: 'Actualización completa de la lista',
-        refreshFullHint: 'Recorre todo el catálogo desde la primera página. Actualiza la lista sin importar las repeticiones.',
+        refreshFullHint: 'Actualiza todo el catálogo en segundo plano desde el principio. Vincula repeticiones locales existentes sin descargar archivos.',
         refreshIncremental: 'Actualización incremental',
-        refreshIncrementalHint: 'Continúa desde la última página guardada. Actualiza la lista sin importar las repeticiones.',
+        refreshIncrementalHint: 'Actualiza el catálogo en segundo plano desde el progreso guardado. Vincula repeticiones locales existentes sin descargar archivos.',
         importAll: 'Importar todos los videos de partida',
         importAllHint: 'Importa una a una las repeticiones pendientes que cumplen los requisitos. Actualiza la lista para encontrar repeticiones nuevas.',
         stop: 'Detener las solicitudes pendientes',
-        keepOpen: 'Mantén esta ventana abierta durante la operación. Si la detienes o cierras la ventana, podrás reanudarla sin perder el progreso, los enlaces ni los resultados de revisión.',
+        stopWaiting: 'Dejar de esperar',
+        keepOpen: 'La lista sigue actualizándose al cerrar la ventana o dejar de esperar. Mantén la ventana abierta para importar repeticiones por lotes; el progreso completado se conserva al detenerse.',
         supportedSoftware: 'Solo se admiten ',
         importNotes: '. Las importaciones fallidas no se reintentan automáticamente.',
-        catalogueProgress: 'Páginas actualizadas: {pages}',
+        catalogueProgress: 'Actualizando la lista en segundo plano…',
         importProgress: 'Repeticiones procesadas: {completed}. Fallidas: {failed}',
         summary: 'Total: {total}. Importadas: {imported}. Pendientes: {pending}. Rechazadas: {rejected}. Incompatibles: {skipped}',
         software: 'Software',

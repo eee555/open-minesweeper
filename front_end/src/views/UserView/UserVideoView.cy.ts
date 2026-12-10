@@ -22,7 +22,7 @@ const ScatterStub = defineComponent({
     setup: (props) => () => h('div', { 'data-cy': 'scatter-videos' }, props.videos.map((video) => video.id).join(',')),
 });
 
-function mountUserVideos(userId = 99, hiddenStates = [true, false], overrides: Record<string, unknown>[] = []) {
+function mountUserVideos(userId = 99, hiddenStates = [true, false], overrides: Record<string, unknown>[] = [], tailReady?: Promise<undefined>) {
     store.login({ id: 99, username: 'player', realname: 'Player' });
     videoColumnStore('fixed-player').columns.value = [presetColumn('time')];
     BBBvSummaryConfig.value.softwareFilter = ['e', 'a', 'r', 'm'];
@@ -42,6 +42,13 @@ function mountUserVideos(userId = 99, hiddenStates = [true, false], overrides: R
             ...overrides[index],
         }))),
     }).as('videos');
+    if (tailReady !== undefined) {
+        cy.intercept('GET', '**/api/video/staticdetailbatch*', (request) => {
+            if (String(request.query.ids).split(',').map(Number).some((id) => id >= 126)) {
+                request.on('before:response', () => tailReady);
+            }
+        });
+    }
     cy.intercept('GET', '**/api/video/preview*', { statusCode: 404 }).as('preview');
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/player/:id/videos', name: 'user-videos', component: UserVideoView }] });
     void router.push(`/player/${userId}/videos`);
@@ -68,6 +75,25 @@ function openActions(videoId: number) {
 }
 
 describe('<UserVideoView />', () => {
+    it('shows the first page with a thin table progress strip while remaining rows load', () => {
+        const tail = Promise.withResolvers<undefined>();
+        mountUserVideos(100, Array.from({ length: 60 }, () => false), [], tail.promise);
+        cy.get('[data-cy=video-list] [role=progressbar]').should('be.visible').
+            and('have.attr', 'aria-valuenow', '25').and('have.attr', 'aria-valuemax', '60');
+        cy.get(VIDEO_TABLE).extractTableData().should('have.length', 26);
+        cy.get('[data-cy=video-overview]').should('be.disabled');
+        cy.get('[data-cy=video-list] [role=progressbar]').should(($bar) => {
+            expect(getComputedStyle($bar[0]).position).to.equal('absolute');
+            expect($bar[0].getBoundingClientRect().height).to.equal(2);
+        });
+        cy.then(() => {
+            tail.resolve(undefined);
+        });
+        cy.get('[data-cy=video-list] [role=progressbar]').should('not.exist');
+        cy.get('[data-cy=video-overview]').should('be.enabled');
+        cy.get('[data-cy=video-range]').should('contain.text', '60 videos in range');
+    });
+
     it('merges local CSV rows into the existing table, clears before failed imports and preserves server data', () => {
         const user = mountUserVideos();
         cy.get('[data-cy=arbiter-csv-upload] input[type=file]').should('not.exist');
@@ -162,13 +188,13 @@ describe('<UserVideoView />', () => {
         cy.get('[data-cy=cell-2026-10-14]').focus();
         cy.realPress('Space');
         cy.get('[data-cy=cell-2026-10-14]').should('have.attr', 'aria-pressed', 'false');
-        cy.get('[data-cy=scatter-videos]').should('have.text', '101,102');
+        cy.get('[data-cy=scatter-videos]').should('have.text', '102,101');
         cy.get('[data-cy=cell-2026-10-13]').click();
         cy.get('[data-cy=cell-2026-10-13]').should('have.attr', 'aria-pressed', 'true');
         cy.get('[data-cy=video-range]').should('contain.text', '0 videos in range, 0 after filtering');
         cy.get('[data-cy=scatter-videos]').should('have.text', '');
         cy.get('[data-cy=video-overview]').select('none');
-        cy.get('[data-cy=scatter-videos]').should('have.text', '101,102');
+        cy.get('[data-cy=scatter-videos]').should('have.text', '102,101');
         cy.get('@videos.all').should('have.length', 1);
     });
 

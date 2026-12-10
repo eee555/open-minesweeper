@@ -50,13 +50,15 @@ GitHub 使用默认 Django cache（当前 Redis DB 1），所有键 TTL 为 600 
 
 ## 录像与账号数据
 
-扫雷网首批迁移由 [sync_saolei_api](./management-commands.md#sync-saolei-api) 串行执行。迁移后开放前端逐页、逐条手动同步；`AccountSaolei.auto_sync=True` 的账号（默认开启）每日由 APScheduler 直接同步目录并每批最多 50 条刷新详情元数据，每小时由 Django Task 按录像 ID 最多尝试导入 100 条。没有专用 Redis 进度或任务缓存；目录与 `AccountSaolei.video_sync_cursor` 同数据库事务提交，`video_update_time` 仅标记目录扫描完成，不代表全部详情或文件成功；游标不等待详情或文件导入，未完成来源独立补取。旧账号成绩、人气、三级录像数量及任务指针字段随迁移删除，不再维护对应历史值。创建本站录像和同主重复文件的更早上传时间仍经过既有保存信号及排行缓存更新，不清理本站录像缓存来重建来源目录。
+扫雷网首批迁移由 [sync_saolei_api](./management-commands.md#sync-saolei-api) 串行执行。手动目录刷新由 `task_sync_saolei_catalogue` 执行，API 仅入队和查询，前端每两秒轮询；同账号、归属和刷新模式的 READY／RUNNING 任务复用。任务参数保存当时归属，执行及查询重新核对绑定；关闭窗口或停止等待不取消后台任务。复用 `DBTaskResult` 保存结果，成功任务保留七天，业务错误作为任务结果返回，框架失败保留排查；不增加 Redis 任务缓存。录像文件仍由前端逐条导入。`AccountSaolei.auto_sync=True` 的账号（默认开启）每日由 APScheduler 直接同步目录并每批最多 50 条刷新详情元数据，每小时由 Django Task 尝试导入未完成来源。目录与 `AccountSaolei.video_sync_cursor` 同数据库事务提交，`video_update_time` 仅标记目录扫描完成，不代表全部详情或文件成功；游标不等待详情或文件导入。创建本站录像和修正同主录像上传时间仍经过既有保存信号及排行缓存更新。
 
 `saolei:throttle:data` 和 `saolei:throttle:download` 是网页、worker 和命令共享的上游节流键，只存常量 `1`，由 Redis `SET NX PX` 原子占用，分别在 2100ms、400ms 后自动过期。没有用户数据或密钥。各客户端竞争同一额度，最多等待 6 秒；不要手动清除正在使用的键。
 
-`SaoleiApiVideo` 不保存录像文件地址，也没有单独的 URL 缓存：上游不再返回 `fileUrl`，导入直接用 `remote_id` 请求 `https://saolei.wang/video/download/{id}`，文件名取下载响应的 `Content-Disposition`。目录与批量详情只维护元数据；详情缺项保留已有信息。自动导入和命令 videos 阶段不重复请求详情，前端单条手动导入仍先取得该条最新详情。
+`SaoleiApiVideo` 不保存录像文件地址，也没有单独的 URL 缓存：上游已恢复可选的 `fileUrl`，本站继续用 `remote_id` 请求 `https://saolei.wang/video/download/{id}`，文件名取下载响应的 `Content-Disposition`。目录与批量详情只维护元数据；详情缺项保留已有信息。自动导入和命令 videos 阶段不重复请求详情，前端单条手动导入仍先取得该条最新详情。
 
-`SaoleiApiVideo.import_rejected` 在数据库中持久化本站文件校验直接拒收的结果，不使用缓存。导入事务回滚后单独写入；后续同步在请求详情和下载文件前跳过，目录刷新及 `--full` 不清除此标记。需人工重试时由站长在 Django shell 清除；网络、上游及其他非文件校验故障不设置标记，仍按本地未完成来源补导。
+目录写入时临时使用响应中的 `hash2`（原始文件 SHA256 的前 96 位），来源表和缓存均不保存它。有效的 24 位十六进制字符串归一化为小写后，通过同一个加锁查询匹配同主、尚未关联的本站 `original_hash`；白名单内、未被拒收且未关联的来源可直接绑定，并沿用更早上传时间规则。匹配、时间修正、关联与本页游标同事务提交，排行准入覆盖提交回调。已有来源关联保持不变；无效摘要、未命中及异主匹配不影响目录落库，后续导入按实际下载文件计算摘要并检查冲突。
+
+`SaoleiApiVideo.import_rejected` 在数据库中持久化，不使用缓存。单条手动导入仅记录导入服务明确报告的文件校验拒收，网络故障保留重试机会；自动任务和命令的批量导入在其他失败后也会单独设置标记，避免自动反复尝试，鉴权失败和限流除外。目录刷新及 `--full` 不清除此标记，网页和自动任务在下载前跳过。站长可通过 `sync_saolei_api` 的文件阶段强制重试（该阶段忽略标记），或在 Django shell 清除标记。
 
 MSGames 手动列表同步使用 `accountlink.msgames.tasks.task_sync_msgames`，复用 Django Tasks 的 `DBTaskResult` 保存状态和业务结果，不增加 Redis 进度缓存。列表 API 仅入队／查询，前端每两秒轮询；单条录像保持同步导入和五秒超时，批量逐条等待响应。列表重复提交复用同一关联的 `READY/RUNNING` 任务。任务参数包含当时的账号归属，执行与查询均防止解绑重绑后误用旧任务。成功完成的任务保留七天，由既有任务清理流程分批删除；返回业务错误的任务同样适用，框架标记 `FAILED` 的任务保留用于人工排查。
 
@@ -881,7 +883,7 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 
 ## 读取约定
 
-- NORMAL 比赛列表只读 `tournament:normal`，不在缓存未命中时回落数据库；缓存与数据库不同步视为写路径 bug。
+- NORMAL 比赛列表只读 `tournament:normal`，不在缓存未命中时回落数据库；缓存与数据库不同步视为写路径 bug。`GET /api/tournament/get_list` 的 `subclass`、`state` 可重复传入多个值，并与 `category` 取交集；`category=normal` 在缓存结果上筛选，其他分类在数据库查询时筛选后再读取子类数据。比赛页的四个类型标签只按赛种筛选，例如金羊杯使用 `category=all&subclass=g&subclass=m`；审核中、已取消分别使用 `category=all&state=p`、`category=all&state=c`。标签栏右侧的刷新按钮只重新请求当前标签。
 - 共享录像变更缓存仅发布公开录像，API 层统一过滤当前隐藏记录。
 - 参赛 checkin 先读 `tournament:normal:participants`，命中后再按 tournament id 查询数据库对象，用于写入录像的多对多关系。
 - `customranking:pluck:{level}:rank` 只保存排序所需数据，展示字段来自同级 `detail` hash。

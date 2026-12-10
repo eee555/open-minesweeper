@@ -71,58 +71,31 @@ OAuth 错误码仅记录白名单值，其他值显示 `unknown`。不记录异�
 
 ## 扫雷网同步
 
-首批迁移已由站长执行完成，最初使用 `saolei-api==0.4.0` 的官方 Release wheel；当前固定版本与 SHA256 见 `requirements.txt` 和 `requirements-wheels.txt`。上游 2026-11-11 不再返回 `fileUrl`，改用录像 ID 下载后，本站改用 `saolei-api==0.4.3`。完整业务约定见[扫雷网官方 API 接入方案](SAOLEI_API_IMPORT_PLAN.md)。
+使用 `accountlink/saolei/` 中的 `saolei-api==0.5.1` 客户端，官方 wheel 与 SHA256 固定在 `requirements.txt` / `requirements-wheels.txt`。客户端惰性读取服务器 `secrets.json` 的 `saolei_api_key`。旧来源迁移已经完成，日常同步不清空来源表，也不重建本站录像。
 
-现在开放 `/api/accountlink/saolei/` 下的新 Ninja API 和前端账号卡片。权限统一在 API 层处理：只有已验证关联账号本人可以刷新资料、修改自动同步设置、同步目录或导入录像；本地目录和摘要可公开读取。每次手动请求只同步一页目录或导入一条录像，由前端顺序控制整个流程；关闭窗口或停止后保留已完成的进度。旧爬取接口和旧 Task 仍关闭，不恢复网页爬虫。
+同步分为目录更新和文件导入：
 
-`AccountSaolei.auto_sync` 默认 `True`，迁移后已有账号及新绑定账号均默认启用。自动同步分两阶段：统一 APScheduler 每天 03:30（调度器时区，当前 UTC）直接执行资料和增量目录同步，按每批最多 50 个录像 ID 调用 `video_info` 刷新元数据，不创建后台任务或下载文件；每小时整点入队一条低优先级 Django Task，按录像 ID 逐个下载待导入来源，整轮最多尝试 100 条，失败也计入上限，不再逐条请求详情。小时任务仍 READY／RUNNING 时不重复入队。两个阶段都尊重开关和有效绑定；关闭后仍可通过网页手动同步；管理命令默认也尊重开关，只有显式指定 `--ignore-auto-sync` 才包含已关闭的账号。
+| 入口 | 目录更新 | 文件导入 |
+| --- | --- | --- |
+| 网页手动操作 | `sync/start` 入队 `task_sync_saolei_catalogue`，前端每两秒查询任务状态 | 前端顺序调用单条导入接口 |
+| 自动同步 | APScheduler 每日 03:30（UTC）更新资料、增量目录及批量详情 | 每小时入队低优先级任务，最多尝试 1000 条，失败也计入上限 |
+| `sync_saolei_api` | `all` 或 `metadata` 阶段串行执行 | `all` 或 `videos` 阶段串行执行 |
 
-网页、每日目录调度、每小时导入任务和管理命令通过 `ThrottledTransport` 共用 Redis 节流键，数据请求至少间隔 2.1 秒，文件请求至少间隔 0.4 秒。只协调站内共享配额，HTTP、认证、响应校验和下载继续复用依赖。竞争等待最多 6 秒，超时或上游限流返回 429 并停止当前手动流程，不无限重试。
+手动刷新任务复用同账号、归属和刷新模式的 READY／RUNNING 任务，执行和查询均核对当前绑定。关闭窗口或停止等待只停止轮询，后台继续；完成后前端重新读取本地目录。成功任务保留七天，框架失败保留排查。部署后需重启 Web 和 worker，加载新的任务路径。权限在 API 层检查，详情见自动生成的 Ninja 文档。
 
-自动生成的结构迁移删除旧 `VideoSaolei` 来源模型及全部数据，创建独立的 `SaoleiApiVideo` 来源表；不按相同数字对应新旧来源 ID。账号绑定、已导入本站的 `VideoModel`、扩展记录和文件保留。重新取得的原文件按本站哈希查重，同主复用已有录像，异主冲突不关联或修改既有录像。`SaoleiApiVideo.import_video` 使用可空的 `OneToOneField`，同一条本站录像最多关联一条扫雷网来源记录。仓库不跟踪迁移文件，部署时沿用目标服务器的历史迁移自动生成并核对，不依赖开发机的迁移编号。
+`AccountSaolei.auto_sync` 默认开启。自动同步与管理命令均尊重开关；管理命令仅在显式指定 `--ignore-auto-sync` 时绕过，且不修改保存的偏好。关闭开关不影响本人手动同步，已开始的操作仍可能完成。
 
-新旧扫雷网用户 ID 保持一致，沿用现有绑定。新来源录像的 `status` 仅展示，不影响是否导入；上游 `hash` 不采集或保存。取得文件后继续复用本站原有录像解析及查重业务。
+目录与 `video_sync_cursor` 按页同事务提交，进度使用上游 `next_cursor`，不自行加 1；一轮以 `stats().max_video_id` 为边界。`video_update_time` 仅表示目录扫描完成，不保证详情和文件全部成功。增量续跑不加 `--full`；要为历史来源补做哈希匹配，执行一次全量目录刷新。全量刷新保留已有成功关联与游标，不清空数据。
 
-`SaoleiApiVideo` 不再保存文件地址：上游已不返回 `fileUrl`，导入直接用 `remote_id` 作为下载后缀调用 `download_videos`。按 ID 下载时 URL 不含扩展名，文件名只取下载响应 `Content-Disposition`，缺失则按文件类型拒绝并保留重试机会。目录列表和详情只维护元数据，不再决定能否下载；详情请求失败的来源留待下次补取。原录像网页链接的 `url` getter 已移除。
+目录写入时临时使用 `hash2`：它是原始文件 SHA256 的前 96 位，与本站 `original_hash` 一致，只接受 24 位十六进制字符串并统一小写，不保存到来源表或缓存。在行锁内匹配同主、尚未关联的本站录像，仅为白名单内、未被拒收且未关联的来源直接绑定，并沿用更早上传时间规则；关联、时间修正与页游标同事务提交。无效、未命中或异主匹配不影响目录落库。文件导入始终根据实际下载内容计算摘要，异主冲突不改变归属或上传时间。`import_video` 保持一对一关系。
 
-账号资料只接入 `id`、`name` 和 `banned`，不使用任何账号成绩数据（`scores`、`scores_nf`）或 `signatures`，不进行账号成绩精度升级。`AccountSaolei` 删除旧成绩、人气、三级录像数量和 `video_import_task` 字段，保留基础资料、同步游标及时间，并新增本地 `auto_sync` 设置。录像自身的成绩解析和文件内标识校验继续沿用现有业务。
+来源 `status` 仅展示，不影响导入；`software` 保存原始字符串，仅接受 `Clone`、`Vienna`、`Arbiter`、`元扫雷`。其他软件保留目录但不下载。本站录像的软件和审核状态仍由文件解析确定，标识按既有规则校验。历史取值调查见[软件名称抽样](SAOLEI_SOFTWARE_SURVEY.md)。来源表不保存文件 URL，下载用 `remote_id`，文件名取响应的 `Content-Disposition`；缺失时拒绝导入。账号只同步 ID、姓名和外站封禁状态，不采集账号成绩或 `signatures`。
 
-账号新增本地进度字段 `video_sync_cursor`（默认 0），保存上次成功落库的目录页对应的 `next_cursor`，供增量更新和中断续跑使用。后续请求返回 ID 大于游标的录像，`next_cursor` 可等于本页最后一条 ID，不自行加 1；本轮超过 `stats().max_video_id` 的记录留待下次处理，游标最多保存到该上界。目录记录与游标同事务提交，失败不推进；录像文件导入失败单独重试，不回退目录进度。`video_update_time` 仅在目录扫描完成后更新，不代表所有文件均已导入。
+单条手动导入仅持久化导入服务明确报告的文件校验拒收，网络故障保留重试机会。自动任务和命令的批量导入将其他失败来源标为 `import_rejected=True`，避免自动反复尝试；鉴权失败或限流立即停止当前轮，不设置该标记。管理命令的文件阶段会忽略拒收标记，作为站长的强制重试通道；网页不会绕过。冻结、待审核或标识不匹配但正常保存为本站录像的结果仍算成功。命令参数与续跑方式见[管理命令](../../../vitepress_doc/zh/guide/development/management-commands.md#sync-saolei-api)。
 
-新来源录像保存 `software` 原始软件名称，目录接口和录像管理列表使用此字段；本站录像的软件类型仍由实际文件解析确定。已完成[官方 API 软件名称抽样](SAOLEI_SOFTWARE_SURVEY.md)，包含 `Vienna` 和 `元扫雷3.3.4`（上游现已改名为 `元扫雷`）等实际取值。
+网络请求在数据库事务和排行锁之外。网页、调度器、worker 和命令通过 `ThrottledTransport` 共用 Redis 节流：数据请求间隔 2.1 秒，下载间隔 0.4 秒，竞争等待最多 6 秒；HTTP、认证及响应校验复用依赖，不无限重试。缓存、任务结果及目录事务的维护约定见[录像与账号数据](../../../vitepress_doc/zh/guide/development/cache.md#录像与账号数据)。
 
-新接入方案按软件白名单导入，仅接受 `software` 原字符串精确匹配的 `Clone`、`Vienna`、`Arbiter`、`元扫雷`。`Saolei.wang` 和其他白名单外取值保留来源目录记录，单条、批量、全站重建及重试均跳过导入，不下载文件；跳过与失败分别统计，`status` 仍不作为导入筛选条件。
-
-旧站资料页、录像列表和下载地址的爬取逻辑已删除。账号关联申请、人工审核、绑定关系、已保存资料和历史录像继续保留；审核扫雷网关联时不再自动刷新资料。
-
-- 资料刷新 `POST /api/accountlink/update/` 的 `platform=c` 返回 HTTP 410，错误类别为 `saolei/crawling_disabled`；管理员可附加 `user_id` 代纪念账号刷新，其他参数沿用原流程。
-- 触发爬取的 `/accountlink/saolei_import_video/`、`/accountlink/saolei_import_videos/` 已移除，返回 HTTP 404。
-- 历史列表 `/accountlink/saolei/videolist/get/` 和统计 `/accountlink/saolei/videoimport/stat/` 已移除，对应视图及旧模型引用一并清理。
-- 三个旧 Django Task 路径保留为失败入口，处理升级前已入队的任务，并禁止管理员重启这些爬取任务。部署时需要重启 Web 和任务 worker，使它们加载新代码；不清除历史任务或业务数据。
-- 前端使用新 Ninja 目录、摘要和同步接口，不再查询旧任务状态或旧来源字段。
-
-管理命令在同一进程共用客户端，串行完成资料、目录和文件导入，不创建 Django Task。默认跳过 `auto_sync=False` 的账号，指定 `--account-id` 或 `--full` 也不例外；需要绕过时另加 `--ignore-auto-sync`，不会修改账号原有开关状态。执行中会在每个账号的元数据阶段、每条文件下载前复查开关，已经开始的操作仍可能完成。部署后在服务器配置 `secrets.json` 中的 `saolei_api_key`，先核对原文件哈希并运行结构迁移，再小范围联调：
-
-```bash
-python manage.py backfill_video_hashes
-python manage.py makemigrations accountlink --noinput
-python manage.py migrate
-python manage.py sync_saolei_api --account-id 101 --full
-python manage.py sync_saolei_api --all-linked --full
-python manage.py sync_saolei_api --all-linked --phase metadata
-python manage.py sync_saolei_api --all-linked --phase videos --limit 100
-python manage.py sync_saolei_api --account-id 101 --phase videos --ignore-auto-sync
-```
-
-`--account-id` 是扫雷网账号 ID，可重复指定；只处理已验证且与 `AccountSaolei.parent` 一致的绑定，不自动修复绑定。`--phase` 默认为 `all`，先批量更新所有选中账号的目录和详情，再逐个下载；`metadata` 只运行第一阶段，`videos` 只按本地 URL 导入，不请求 `stats`、列表或详情。`--limit` 限制整轮导入尝试数，默认不限；`--full` 仅用于 `all` 或 `metadata`。只有涉及文件导入的阶段要求存量录像哈希完整。旧任务指针随结构迁移删除，不另设清理接口。
-
-中断续跑或以后增量更新使用 `python manage.py sync_saolei_api --all-linked`，去掉 `--full`。每次运行还会扫描选中账号本地白名单内所有尚未关联本站录像的记录（含已标记跳过的），从头按 `remote_id` 升序补导。`--full` 从 0 重新对账目录，不清空新表，也不回退已保存的成功游标。
-
-资料或单条录像失败不撤销绑定和既有成功结果；管理命令失败会汇总并返回非零退出码。鉴权失败或限流立即停止，不自动重试。任何录像导入失败（包括网络、上游、文件、解析、绑定或写入故障）都会把来源的 `import_rejected` 置为 `True`，所以每小时自动任务每轮都从最小的未完成 `remote_id` 开始，不会反复卡在同一批记录上，无需游标。执行期间请勿并行运行多个同步命令。手动流程遇到失败继续下一条，网络故障、鉴权或限流则停止后续请求。
-
-`sync_saolei_api` 是无视 `import_rejected` 的强制重试通道：只要 `--phase` 涉及文件导入，就会尝试导入所有在软件白名单内、尚未关联本站录像的来源，不清除标记；重试成功后写入 `import_video`，再次失败保持标记。软件白名单外的来源仍计入跳过数量、不下载。前端手动单条导入遇到该标记直接返回 `skipped`，不能用于重试；站长重试请运行 `python manage.py sync_saolei_api --account-id <ID> --phase videos`，也可以按来源通过 Django shell 清除 `import_rejected`。冻结、待审核及标识不匹配等能正常保存为本站录像的结果仍记为导入成功。
-
-扫雷网导入使用 `MSVideoParser(file, isolate=True)`，每份文件在独立 Python 子进程中执行 `ms_toollib` 的解析、分析和审核，超时为 60 秒；子进程不启动 Django 应用或访问数据库。原生中止（如 SIGABRT）、异常退出或超时归为 `rust/panic`，当前文件的导入事务回滚，自动任务及管理命令继续处理后续录像；本轮仍汇总为失败。这类故障同样置 `import_rejected`，由管理命令重试。解析前记录来源 ID 和账号 ID，进程失败时记录文件名、退出码和诊断尾部，供站长提取样本定位上游问题。其他上传入口保持原有解析路径。
+扫雷网录像在独立解析子进程中处理，60 秒超时、原生中止或异常退出归为 `rust/panic`，当前导入回滚；批量流程记录失败后继续。其他上传入口保持原有解析路径。旧网页爬虫与查询接口保持关闭，旧任务路径仅作为失败入口，不能重启旧爬取任务；既有绑定、本站录像、扩展记录和文件继续保留。
 
 ## 95经典扫雷接入
 

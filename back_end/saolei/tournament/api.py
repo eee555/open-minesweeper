@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.db import transaction
@@ -7,7 +7,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django_ratelimit.decorators import ratelimit
 from django_tasks_db.models import DBTaskResult
-from ninja import Field, Form, Router, Schema
+from ninja import Field, Form, Query, Router, Schema
 from ninja.decorators import decorate_view
 from ninja.errors import HttpError
 from ninja.orm import create_schema
@@ -104,12 +104,34 @@ class TournamentNewsOut(Schema):
 
 
 @router.get('/get_list', response=list[TournamentOut])
+@decorate_view(ratelimit(key='ip', rate='60/m', block=True))
 def get_tournament_list(
     request: HttpRequest,
     category: Literal['normal', 'awarded', 'other', 'all'] = 'all',
+    subclass: Annotated[list[str] | None, Query()] = None,
+    state: Annotated[list[Tournament_TextChoices.State] | None, Query()] = None,
 ):
+    """
+    - `ratelimit(key='ip', rate='60/m', block=True)`
+
+    按 category、赛种和状态取交集；subclass、state 均支持重复查询参数传入多个值。
+    subclass 按字符串匹配，未知代码没有匹配记录时返回空列表，不触发枚举校验；state 非法值返回 422。
+    """
     if category == 'normal':
-        return cache.get_tournament_all()
+        tournaments = cache.get_tournament_all()
+        if subclass is not None:
+            tournaments = [
+                tournament
+                for tournament in tournaments
+                if tournament.subclass in subclass
+            ]
+        if state is not None:
+            tournaments = [
+                tournament
+                for tournament in tournaments
+                if tournament.state in state
+            ]
+        return tournaments
 
     queryset = Tournament.objects.all()
     if category == 'awarded':
@@ -119,6 +141,10 @@ def get_tournament_list(
             Tournament_TextChoices.State.NORMAL,
             Tournament_TextChoices.State.AWARDED,
         ])
+    if subclass is not None:
+        queryset = queryset.filter(subclass__in=subclass)
+    if state is not None:
+        queryset = queryset.filter(state__in=state)
 
     return list(queryset.select_subclasses())
 

@@ -15,8 +15,9 @@ describe('email notification settings transport', () => {
         const changes = [
             { type: 'staff_video_plain', enabled: true },
             { type: 'staff_media_review', enabled: false },
+            { type: 'user_video_unfrozen', enabled: true },
         ] as const;
-        const mask = 2 ** 31 + 4;
+        const mask = 2 ** 31 + 4 + 256;
         const settings = { email_notification_mask: mask, language: 'es' } as const;
         const originalContentType = $axios.defaults.headers['Content-Type'];
         $axios.defaults.adapter = (config) => {

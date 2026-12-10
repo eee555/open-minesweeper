@@ -3,7 +3,8 @@ from django.db.models import F, Max, Min, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from accountlink.models import AccountLinkQueue, Platform
+from accountlink.models import AccountLinkQueue
+from accountlink.utils import Platform
 from config.text_choices import Medal_TextChoices, MS_TextChoices
 from userprofile.models import UserProfile
 from videomanager.models import STNB_COEFFICIENTS, VideoModel

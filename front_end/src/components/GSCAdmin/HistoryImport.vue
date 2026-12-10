@@ -48,10 +48,10 @@ import HistoryVideos from './HistoryVideos.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import BaseTable from '@/components/common/BaseTable.vue';
 import PlayerName from '@/components/PlayerName.vue';
+import DisqualifyParticipant from '@/components/tournament/DisqualifyParticipant.vue';
 import { historyErrorText } from '@/i18n/historyErrorText';
 import { fetchGSCHistory } from '@/services/gscHistoryService';
 import { store } from '@/store';
-import DisqualifyParticipant from '@/views/TournamentView/common/DisqualifyParticipant.vue';
 
 const props = defineProps({ order: { type: Number, required: true } });
 const i18nMessages = {

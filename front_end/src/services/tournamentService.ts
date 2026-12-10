@@ -3,6 +3,7 @@ import type { DjangoTaskResultStatus } from '@/utils/common/structInterface';
 import { toDate } from '@/utils/datetime';
 import { GSCParticipant } from '@/utils/gsc';
 import { MiniGSCParticipant } from '@/utils/minigsc';
+import type { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { TournamentParticipant } from '@/utils/tournaments';
 import type { TournamentInfo } from '@/utils/tournaments';
 import type { VideoAbstractData } from '@/utils/videoabstract';
@@ -84,6 +85,10 @@ interface ParticipantVideosParams {
 }
 
 export type TournamentListCategory = 'normal' | 'awarded' | 'other' | 'all';
+export interface TournamentListFilters {
+    subclass?: TournamentSubclass[];
+    state?: TournamentState[];
+}
 export const TournamentUserRankFields = [
     'score_current', 'score_total',
     'gsc_total', 'gsc_best',
@@ -129,9 +134,10 @@ interface TournamentUserRankingParams {
     end: number;
 }
 
-export async function fetchTournamentList(category: TournamentListCategory = 'all'): Promise<TournamentInfo[]> {
+export async function fetchTournamentList(category: TournamentListCategory = 'all', filters: TournamentListFilters = {}): Promise<TournamentInfo[]> {
     const { data } = await $axios.get<TournamentInfo[]>('/api/tournament/get_list', {
-        params: { category },
+        params: { category, ...filters },
+        paramsSerializer: { indexes: null },
     });
     return data;
 }

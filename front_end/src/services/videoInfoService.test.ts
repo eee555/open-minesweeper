@@ -6,7 +6,7 @@ import { nextTick } from 'vue';
 import { getDatabase, VIDEO_INFO_STORE_NAME } from './database';
 import { serviceConfig } from './store';
 import { clearUnpublishedVideoCache, fetchVideoInfo, fetchVideoInfos, setVideoInfoViewer, videoDisplayFields, videoInfoDownloads } from './videoInfoService';
-import type { ParsedVideoInfo } from './videoInfoService';
+import type { ParsedVideoInfo, VideoInfoProgress } from './videoInfoService';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/http', () => ({ default: { get } }));
@@ -246,6 +246,40 @@ describe('parsed video cache', () => {
         expect(videoInfoDownloads.value).toEqual([]);
         await fetchVideoInfos([publicRow(1), publicRow(2)]);
         expect(get.mock.calls.at(-1)?.[1]).toEqual({ params: { ids: '2' } });
+    });
+
+    it('publishes the first visible batch before the remaining download completes', async () => {
+        const remaining = Promise.withResolvers<{ data: (ParsedVideoInfo & { ongoing_tournament: boolean })[] }>();
+        get.mockImplementationOnce((_url: string, options: { params: { ids: string } }) => Promise.resolve({ data: options.params.ids.split(',').map((id) => ({ ...parsed(Number(id)), ongoing_tournament: false })) }));
+        get.mockReturnValueOnce(remaining.promise);
+        const onBatch = vi.fn<(rows: ParsedVideoInfo[]) => void>();
+        const onProgress = vi.fn<(progress: VideoInfoProgress) => void>();
+        const rows = Array.from({ length: 60 }, (_, index) => publicRow(index + 1));
+        const loading = fetchVideoInfos(rows, onBatch, { firstBatchSize: 25, onProgress });
+        await vi.waitFor(() => {
+            expect(get).toHaveBeenCalledTimes(2);
+        });
+        expect(onBatch).toHaveBeenCalledOnce();
+        expect(onBatch.mock.calls[0][0].map((row) => row.id)).toEqual(rows.slice(0, 25).map((row) => row.id));
+        expect(onProgress).toHaveBeenCalledWith({ completed: 25, total: 60 });
+        remaining.resolve({ data: rows.slice(25).map((row) => ({ ...parsed(row.id), ...row })) });
+        expect(await loading).toHaveLength(60);
+        expect(onProgress).toHaveBeenLastCalledWith({ completed: 60, total: 60 });
+    });
+
+    it('emits cached first-page rows before reading and downloading the tail', async () => {
+        await fetchVideoInfos([publicRow(1)]);
+        const remaining = Promise.withResolvers<{ data: (ParsedVideoInfo & { ongoing_tournament: boolean })[] }>();
+        get.mockReturnValueOnce(remaining.promise);
+        const onBatch = vi.fn<(rows: ParsedVideoInfo[]) => void>();
+        const loading = fetchVideoInfos([publicRow(1), publicRow(2)], onBatch, { firstBatchSize: 1 });
+        await vi.waitFor(() => {
+            expect(get).toHaveBeenCalledTimes(2);
+        });
+        expect(onBatch).toHaveBeenCalledOnce();
+        expect(onBatch.mock.calls[0][0]).toMatchObject([{ id: 1 }]);
+        remaining.resolve({ data: [{ ...parsed(2), ...publicRow(2) }] });
+        expect(await loading).toHaveLength(2);
     });
 
     it('returns downloaded data when writing to IndexedDB fails', async () => {
