@@ -22,6 +22,7 @@ from userprofile.models import UserProfile
 from utils.ranking_lock import ranking_access, TopRankingWriteMiddleware
 from videomanager.models import ExpandVideoModel, VideoModel
 from .cache import TopRankingCache
+from .lock_fixtures import hold_lock
 from .services import rebuild_soft_ranks, write_records
 from .tasks import task_refresh_soft_ranks
 from .utils import insert_video, MINIMUM_BV, RANK_FIELDS, ranking_score, record_field, record_mean, SOFT_FIELDS, soft_values, stat_record
@@ -247,17 +248,6 @@ class TopRankingTests(TestCase):
                 rebuild_soft_ranks()
         self.assertEqual(self.ranking.get_publication(), published)
         self.assertEqual(cache.zrange(self.ranking.soft_key('lsf'), 0, -1, withscores=True), before)
-
-
-def hold_lock(path, exclusive, started, entered, release):
-    started.set()
-    lock = ReadWriteLock(path, is_singleton=False)
-    try:
-        with lock.write_lock() if exclusive else lock.read_lock():
-            entered.set()
-            release.wait(15)
-    finally:
-        lock.close()
 
 
 class TopLockTests(SimpleTestCase):
