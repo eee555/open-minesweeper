@@ -6,7 +6,7 @@ import { nextTick } from 'vue';
 import { getDatabase, VIDEO_INFO_STORE_NAME } from './database';
 import { serviceConfig } from './store';
 import { clearUnpublishedVideoCache, fetchVideoInfo, fetchVideoInfos, setVideoInfoViewer, videoDisplayFields, videoInfoDownloads } from './videoInfoService';
-import type { ParsedVideoInfo } from './videoInfoService';
+import type { ParsedVideoInfo, VideoInfoProgress } from './videoInfoService';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/http', () => ({ default: { get } }));
@@ -252,15 +252,15 @@ describe('parsed video cache', () => {
         const remaining = Promise.withResolvers<{ data: (ParsedVideoInfo & { ongoing_tournament: boolean })[] }>();
         get.mockImplementationOnce((_url: string, options: { params: { ids: string } }) => Promise.resolve({ data: options.params.ids.split(',').map((id) => ({ ...parsed(Number(id)), ongoing_tournament: false })) }));
         get.mockReturnValueOnce(remaining.promise);
-        const onBatch = vi.fn();
-        const onProgress = vi.fn();
+        const onBatch = vi.fn<(rows: ParsedVideoInfo[]) => void>();
+        const onProgress = vi.fn<(progress: VideoInfoProgress) => void>();
         const rows = Array.from({ length: 60 }, (_, index) => publicRow(index + 1));
         const loading = fetchVideoInfos(rows, onBatch, { firstBatchSize: 25, onProgress });
         await vi.waitFor(() => {
             expect(get).toHaveBeenCalledTimes(2);
         });
         expect(onBatch).toHaveBeenCalledOnce();
-        expect(onBatch.mock.calls[0][0].map((row: ParsedVideoInfo) => row.id)).toEqual(rows.slice(0, 25).map((row) => row.id));
+        expect(onBatch.mock.calls[0][0].map((row) => row.id)).toEqual(rows.slice(0, 25).map((row) => row.id));
         expect(onProgress).toHaveBeenCalledWith({ completed: 25, total: 60 });
         remaining.resolve({ data: rows.slice(25).map((row) => ({ ...parsed(row.id), ...row })) });
         expect(await loading).toHaveLength(60);
@@ -271,7 +271,7 @@ describe('parsed video cache', () => {
         await fetchVideoInfos([publicRow(1)]);
         const remaining = Promise.withResolvers<{ data: (ParsedVideoInfo & { ongoing_tournament: boolean })[] }>();
         get.mockReturnValueOnce(remaining.promise);
-        const onBatch = vi.fn();
+        const onBatch = vi.fn<(rows: ParsedVideoInfo[]) => void>();
         const loading = fetchVideoInfos([publicRow(1), publicRow(2)], onBatch, { firstBatchSize: 1 });
         await vi.waitFor(() => {
             expect(get).toHaveBeenCalledTimes(2);

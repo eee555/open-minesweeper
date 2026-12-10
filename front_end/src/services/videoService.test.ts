@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoInfoProgress } from './videoInfoService';
 import { fetchVideoList, fetchVideoQuery, LatestVideoList } from './videoService';
 
+import type { VideoAbstract } from '@/utils/videoabstract';
+
 const { get, fetchVideoInfos } = vi.hoisted(() => ({
     get: vi.fn(),
     fetchVideoInfos: vi.fn(),
@@ -87,17 +89,17 @@ describe('fetchVideoQuery', () => {
 
     it('prepares the newest profile uploads before older rows', async () => {
         get.mockResolvedValueOnce({ data: [queryRow, { ...queryRow, id: 15, upload_time: '2026-12-01T00:00:00Z' }] });
-        const onBatch = vi.fn();
+        const onBatch = vi.fn<(videos: VideoAbstract[]) => void>();
         const videos = await fetchVideoList('/api/userprofile/videolist', { user_id: 1 }, { onBatch });
         expect(videos.map((row) => row.id)).toEqual([15, 12]);
-        expect(onBatch.mock.calls[0][0].map((row: { id: number }) => row.id)).toEqual([15, 12]);
+        expect(onBatch.mock.calls[0][0].map((row) => row.id)).toEqual([15, 12]);
         expect(fetchVideoInfos).toHaveBeenCalledWith(expect.any(Array), expect.any(Function), expect.objectContaining({ firstBatchSize: 25 }));
     });
 
     it('publishes partial latest rows but retains the previous cursor when the tail fails', async () => {
         const tail = Promise.withResolvers<Record<string, unknown>[]>();
-        const onBatch = vi.fn();
-        const onProgress = vi.fn();
+        const onBatch = vi.fn<(videos: VideoAbstract[]) => void>();
+        const onProgress = vi.fn<(progress: VideoInfoProgress) => void>();
         get.mockResolvedValueOnce({ data: { next_since: 100, since_index: 2, items: [{ ...queryRow, id: 15 }, queryRow] } });
         fetchVideoInfos.mockImplementationOnce((rows: Record<string, unknown>[], batch: (value: Record<string, unknown>[]) => void, options: { onProgress: (progress: VideoInfoProgress) => void }) => {
             batch([{ ...parsedFields, ...rows[0] }]);
@@ -110,7 +112,7 @@ describe('fetchVideoQuery', () => {
         await vi.waitFor(() => {
             expect(onBatch).toHaveBeenCalledOnce();
         });
-        expect(onBatch.mock.calls[0][0].map((row: { id: number }) => row.id)).toEqual([15]);
+        expect(onBatch.mock.calls[0][0].map((row) => row.id)).toEqual([15]);
         expect(onProgress).toHaveBeenLastCalledWith({ completed: 1, total: 2 });
         expect(localStorage.getItem('latest-video-since-v1')).toBeNull();
         tail.reject(new Error('network'));
