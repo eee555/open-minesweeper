@@ -1,14 +1,18 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from accountlink.events import account_linked
 from accountlink.models import AccountLinkQueue
 from config.text_choices import MS_TextChoices
 from identifier.models import Identifier
+from media.events import media_reviewed
 from media.models import Media
 from media.utils import MediaStatus
+from tournament.events import tournament_awarded
+from userprofile.events import players_verified
 from userprofile.utils import EmailNotificationType
 from videomanager.models import VideoModel
-from videomanager.signals import field_changed
+from videomanager.signals import field_changed, get_old_value
 from .tasks import enqueue_notification
 
 
@@ -28,6 +32,10 @@ def notify_video_state(sender, instance, created, raw=False, using='default', **
     }.get(instance.state)
     if notification_type is not None:
         enqueue_notification(notification_type, instance.pk, using=using)
+    if instance.state == MS_TextChoices.State.FROZEN:
+        enqueue_notification(EmailNotificationType.USER_VIDEO_FROZEN, instance.pk, using=using)
+    elif not created and get_old_value(instance, 'state') == MS_TextChoices.State.FROZEN:
+        enqueue_notification(EmailNotificationType.USER_VIDEO_UNFROZEN, instance.pk, using=using)
 
 
 @receiver(post_save, sender=AccountLinkQueue, dispatch_uid='common.email_account_link_review')
@@ -40,3 +48,28 @@ def notify_account_link_review(sender, instance, created, raw=False, using='defa
 def notify_identifier_unsafe(sender, instance, created, raw=False, using='default', **kwargs):
     if not raw and created and not instance.safe:
         enqueue_notification(EmailNotificationType.STAFF_IDENTIFIER_UNSAFE, instance.pk, using=using)
+
+
+@receiver(media_reviewed, dispatch_uid='common.email_media_result')
+def notify_media_result(sender, instance, **kwargs):
+    kind = {
+        MediaStatus.VERIFIED: EmailNotificationType.USER_MEDIA_VERIFIED,
+        MediaStatus.REJECTED: EmailNotificationType.USER_MEDIA_REJECTED,
+    }.get(instance.status)
+    if kind is not None:
+        enqueue_notification(kind, instance.pk, using=instance._state.db or 'default')
+
+
+@receiver(account_linked, dispatch_uid='common.email_account_linked')
+def notify_account_linked(sender, instance, **kwargs):
+    enqueue_notification(EmailNotificationType.USER_ACCOUNT_LINKED, instance.pk, using=instance._state.db or 'default')
+
+
+@receiver(players_verified, dispatch_uid='common.email_player_verified')
+def notify_players_verified(sender, user_ids, verifier_id, **kwargs):
+    enqueue_notification(EmailNotificationType.USER_PLAYER_VERIFIED, user_ids, verifier_id=verifier_id)
+
+
+@receiver(tournament_awarded, dispatch_uid='common.email_tournament_awarded')
+def notify_tournament_awarded(sender, tournament_id, **kwargs):
+    enqueue_notification(EmailNotificationType.USER_TOURNAMENT_AWARDED, tournament_id)

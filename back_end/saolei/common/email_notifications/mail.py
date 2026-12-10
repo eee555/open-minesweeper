@@ -3,8 +3,8 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils.translation import ngettext, override
 
-from userprofile.utils import EmailNotificationType
-from .messages import SUBJECTS
+from userprofile.utils import EmailNotificationType, STAFF_NOTIFICATION_TYPES
+from .messages import INTRODUCTIONS, SUBJECTS
 from .services import describe_notification_objects
 
 
@@ -20,6 +20,8 @@ class NotificationEmail(EmailMultiAlternatives):
             title = str(SUBJECTS[notification_type])
             context = {
                 'language': language, 'title': title,
+                'introduction': str(INTRODUCTIONS.get(notification_type, '')),
+                'staff_notification': notification_type in STAFF_NOTIFICATION_TYPES,
                 'items': describe_notification_objects(notification_type, objects, settings.EMAIL_WEBSITE_URL),
                 'count': total,
                 'review_url': review_url, 'settings_url': settings_url, 'more': '',

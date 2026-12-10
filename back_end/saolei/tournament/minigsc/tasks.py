@@ -4,6 +4,7 @@ from django.tasks import task, TaskResultStatus
 from django.utils import timezone
 
 from config.text_choices import Tournament_TextChoices
+from tournament.events import tournament_awarded
 from tournament.models import MiniGSCTournament
 from tournament.services import delete_participants_without_videos, ensure_tournament_users, reveal_videos_for_tournament
 from tournament.tasks import task_award_tournament
@@ -58,6 +59,7 @@ def _task_minigsc_finish_impl(minigsc_order: int):
         if tournament.state != Tournament_TextChoices.State.AWARDED:
             tournament.state = Tournament_TextChoices.State.AWARDED
             tournament.save(update_fields=['state'])
+            tournament_awarded.send_robust(sender=MiniGSCTournament, tournament_id=tournament.id)
             logger.info(f'MiniGSC#{tournament.order} 状态已切换为 AWARDED')
         else:
             logger.info(f'MiniGSC#{tournament.order} 状态已是 AWARDED，跳过状态切换')

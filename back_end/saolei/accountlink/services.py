@@ -17,6 +17,7 @@ from utils.ranking_lock import ranking_access
 from videomanager.models import VideoModel
 from videomanager.services import find_identical_video, set_import_upload_time
 from videomanager.utils import calculate_original_hash
+from .events import account_linked
 from .github.services import unlink_github_account
 from .models import AccountBilibili, AccountLinkQueue, AccountMinesweeperGames, AccountWorldOfMinesweeper, PLATFORM_CONFIG, VideoMSGames
 from .msgames.client import download_replay as download_msgames_replay, fetch_profile as fetch_msgames_profile, fetch_replays as fetch_msgames_replays
@@ -105,10 +106,17 @@ def save_verified_account_link(user: UserProfile, platform: Platform, identifier
             if collision or account_collision or existing_user_account or existing_user_link:
                 raise ExceptionToResponse('accountlink', 'collision', status_code=409)
             account = link_account(platform, identifier, user)
-            AccountLinkQueue.objects.update_or_create(
+            link, created = AccountLinkQueue.objects.select_for_update().get_or_create(
                 platform=platform, userprofile=user,
                 defaults={'identifier': identifier, 'verified': True},
             )
+            changed = created or not link.verified or link.identifier != identifier
+            if not created and changed:
+                link.identifier = identifier
+                link.verified = True
+                link.save(update_fields=['identifier', 'verified'])
+            if changed:
+                account_linked.send_robust(sender=AccountLinkQueue, instance=link)
             return account
     except IntegrityError:
         raise ExceptionToResponse('accountlink', 'collision', status_code=409) from None
@@ -139,6 +147,7 @@ def verify_account_link(user_id: int, platform: str, identifier: str, actor_id: 
     link_account(platform, identifier, user)
     link.verified = True
     link.save(update_fields=['verified'])
+    account_linked.send_robust(sender=AccountLinkQueue, instance=link)
     return user, True
 
 
