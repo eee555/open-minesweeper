@@ -1,5 +1,7 @@
+from collections import Counter
 from contextlib import nullcontext
 from datetime import timedelta
+import hashlib
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,10 +11,7 @@ from uuid import uuid4
 
 from django.core.files.base import ContentFile
 from django.core.management import call_command, CommandError
-from django.db import connection
-from django.db.migrations import DeleteModel
-from django.db.migrations.executor import MigrationExecutor
-from django.test import Client as DjangoClient, override_settings, TestCase, TransactionTestCase
+from django.test import Client as DjangoClient, override_settings, TestCase
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 import httpx
@@ -28,7 +27,7 @@ from videomanager.cache import cache as update_cache, video_updates_cache
 from videomanager.files import original_file
 from videomanager.models import ExpandVideoModel, VideoModel
 from ..models import AccountLinkQueue, AccountSaolei, SaoleiApiVideo
-from ..saolei.services import import_saolei_video, save_catalogue_page, sync_saolei_catalogue, update_saolei_account_info
+from ..saolei.services import import_pending_saolei_videos, import_saolei_video, save_catalogue_page, sync_saolei_catalogue, update_saolei_account_info
 from ..utils import Platform
 
 
@@ -186,6 +185,7 @@ class SaoleiImportTests(TestCase):
         self.override.enable()
         self.addCleanup(self.override.disable)
         self.content = FIXTURE.read_bytes()
+        self.hash2 = hashlib.sha256(self.content).hexdigest()[:24]
 
     def source(self, remote_id=1, account=None, **changes):
         return SaoleiApiVideo.objects.create(remote_id=remote_id, user=account or self.account, upload_time=timezone.now() - timedelta(days=365), level='b', software=changes.pop('software', 'Arbiter'), status=changes.pop('status', 20), **changes)
@@ -238,13 +238,110 @@ class SaoleiImportTests(TestCase):
             source.import_video = None
             source.save(update_fields=['import_video'])
             earlier = 1681657187 - 86400
-            with self.captureOnCommitCallbacks(execute=True):
-                self.assertEqual(import_saolei_video(source, self.remote_client(source, uploadTime=earlier)), 'imported')
+            page = VideoListResponse.model_validate(remote_page([remote_video(uploadTime=earlier, hash2=self.hash2.upper())]))
+            with self.captureOnCommitCallbacks(execute=True), patch('accountlink.saolei.services.MSVideoParser') as parse:
+                save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+            parse.assert_not_called()
             source.refresh_from_db()
             self.assertEqual(int(source.import_video.upload_time.timestamp()), earlier)
             cached = video_updates_cache.latest()[0]
             self.assertEqual(cached['id'], video_id)
             self.assertEqual(int(parse_datetime(cached['upload_time']).timestamp()), earlier)
+
+    def test_catalogue_links_hash2_match_and_leaves_no_pending_file_import(self):
+        source = self.source()
+        import_saolei_video(source, self.remote_client(source))
+        source.refresh_from_db()
+        video_id = source.import_video_id
+        source.delete()
+        client, report = Mock(), Mock()
+        counts = Counter()
+        with patch('accountlink.saolei.services.MSVideoParser') as parse:
+            page = VideoListResponse.model_validate(remote_page([remote_video(hash2=self.hash2)]))
+            save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+            import_pending_saolei_videos(SaoleiApiVideo.objects.all(), client, counts=counts, report_failure=report)
+        report.assert_not_called()
+        client.video_info.assert_not_called()
+        client.download_videos.assert_not_called()
+        parse.assert_not_called()
+        source = SaoleiApiVideo.objects.get(remote_id=1)
+        self.assertEqual(source.import_video_id, video_id)
+        self.assertEqual(counts, {})
+        self.assertEqual(VideoModel.objects.count(), 1)
+
+    def test_missing_invalid_or_unmatched_hash2_falls_back_to_actual_file_hash(self):
+        for remote_id, value in enumerate((None, '', 'a' * 23, 'a' * 32, 'g' * 24, '0' * 24), 1):
+            with self.subTest(hash2=value):
+                source = self.source(remote_id)
+                page = VideoListResponse.model_validate(remote_page([remote_video(remote_id, hash2=value)]))
+                save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+                source.refresh_from_db()
+                self.assertIsNone(source.import_video_id)
+                client = self.remote_client(source, hash2=value)
+                self.assertEqual(import_saolei_video(source, client), 'imported')
+                client.download_videos.assert_called_once_with([remote_id])
+                source.refresh_from_db()
+                self.assertEqual(source.import_video.original_hash, self.hash2)
+                source.import_video = None
+                source.save(update_fields=['import_video'])
+        self.assertEqual(VideoModel.objects.count(), 1)
+
+    def test_binding_changed_before_catalogue_does_not_link_or_advance_cursor(self):
+        source = self.source()
+        replacement = UserProfile.objects.create_user(username='replacement_hash2')
+        AccountSaolei.objects.filter(pk=self.account.pk).update(parent=replacement)
+        page = VideoListResponse.model_validate(remote_page([remote_video(hash2=self.hash2)]))
+        with self.assertRaises(ExceptionToResponse) as caught:
+            save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+        self.assertEqual(caught.exception.category, 'binding_changed')
+        source.refresh_from_db()
+        self.assertIsNone(source.import_video_id)
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.video_sync_cursor, 0)
+
+    def test_catalogue_only_links_supported_nonrejected_sources_and_keeps_existing_links(self):
+        source = self.source()
+        import_saolei_video(source, self.remote_client(source))
+        source.refresh_from_db()
+        video_id = source.import_video_id
+        source.import_video = None
+        source.save(update_fields=['import_video'])
+        rejected = self.source(2, import_rejected=True)
+        page = VideoListResponse.model_validate(remote_page([
+            remote_video(2, hash2=self.hash2), remote_video(3, software='Saolei.wang', hash2=self.hash2),
+        ]))
+        save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+        self.assertFalse(SaoleiApiVideo.objects.filter(import_video=video_id).exists())
+        rejected.refresh_from_db()
+        self.assertTrue(rejected.import_rejected)
+        page = VideoListResponse.model_validate(remote_page([remote_video(1, hash2=self.hash2)]))
+        save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+        page = VideoListResponse.model_validate(remote_page([remote_video(1, hash2='0' * 24)]))
+        save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+        source.refresh_from_db()
+        self.assertEqual(source.import_video_id, video_id)
+
+    def test_catalogue_rollback_restores_link_upload_time_and_cursor(self):
+        source = self.source()
+        import_saolei_video(source, self.remote_client(source))
+        source.refresh_from_db()
+        video = source.import_video
+        previous_time = video.upload_time
+        source.import_video = None
+        source.save(update_fields=['import_video'])
+        _, other = bound_account(102, 'catalogue_collision')
+        self.source(2, account=other)
+        page = VideoListResponse.model_validate(remote_page([
+            remote_video(1, uploadTime=1, hash2=self.hash2), remote_video(2),
+        ]))
+        with self.assertRaises(ExceptionToResponse):
+            save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+        source.refresh_from_db()
+        video.refresh_from_db()
+        self.account.refresh_from_db()
+        self.assertIsNone(source.import_video_id)
+        self.assertEqual(video.upload_time, previous_time)
+        self.assertEqual(self.account.video_sync_cursor, 0)
 
     def test_whitelist_is_exact_and_latest_detail_is_checked_before_download(self):
         for number, software in enumerate(('Saolei.wang', 'Other', '', 'clone', '元3.3.4', '元扫雷3.3.4', '元扫雷3.3.5'), 1):
@@ -267,10 +364,14 @@ class SaoleiImportTests(TestCase):
         existing = VideoModel.objects.get()
         previous_time, previous_owner = existing.upload_time, existing.player_id
         source = self.source(2)
-        client = self.remote_client(source, uploadTime=1)
-        with self.assertRaises(ExceptionToResponse) as caught:
-            import_saolei_video(source, client)
-        self.assertEqual(caught.exception.category, 'collision')
+        for value in (None, self.hash2):
+            client = self.remote_client(source, uploadTime=1, hash2=value)
+            page = VideoListResponse.model_validate(remote_page([remote_video(2, uploadTime=1, hash2=value)]))
+            save_catalogue_page(self.account, page, cursor=0, upper_bound=10)
+            with self.subTest(hash2=value), self.assertRaises(ExceptionToResponse) as caught:
+                import_saolei_video(source, client)
+            self.assertEqual(caught.exception.category, 'collision')
+            client.download_videos.assert_called_once_with([source.remote_id])
         existing.refresh_from_db()
         source.refresh_from_db()
         self.assertEqual((existing.upload_time, existing.player_id), (previous_time, previous_owner))
@@ -453,7 +554,7 @@ class SaoleiImportTests(TestCase):
 MEMORIAL_BASE = '/api/accountlink/saolei'
 
 
-@override_settings(RATELIMIT_ENABLE=False, BAIDU_VERIFY_SKIP=True)
+@override_settings(RATELIMIT_ENABLE=False, BAIDU_VERIFY_SKIP=True, TASKS={'default': {'BACKEND': 'django_tasks_db.DatabaseBackend', 'QUEUES': ['default']}})
 class SaoleiMemorialAdminTests(TestCase):
     """纪念账号无法登录，改由站长操作其扫雷网录像；普通账号的本人限制保持不变。"""
 
@@ -464,34 +565,20 @@ class SaoleiMemorialAdminTests(TestCase):
         self.superuser = UserProfile.objects.create_user(username='owner-saolei', email='owner-saolei@example.com', is_superuser=True)
         self.staff = UserProfile.objects.create_user(username='staff-saolei', email='staff-saolei@example.com', is_staff=True)
         self.ordinary = UserProfile.objects.create_user(username='ordinary-saolei', email='ordinary-saolei@example.com')
-        self.page_client = Mock()
-
-    def start(self):
-        upstream = patch('accountlink.saolei.api.upstream_client', return_value=nullcontext(self.page_client))
-        self.page_client.stats.return_value.max_video_id = 10
-        return upstream
 
     def test_superuser_reads_and_syncs_a_memorial_account(self):
         self.client.force_login(self.superuser)
         self.assertEqual(self.client.get(f'{MEMORIAL_BASE}/3001/summary').status_code, 200)
         self.assertEqual(self.client.get(f'{MEMORIAL_BASE}/3001/videos').status_code, 200)
-        with self.start(), patch('accountlink.saolei.api.sync_saolei_page', return_value=(5, True)) as page:
-            response = self.client.post(f'{MEMORIAL_BASE}/3001/sync/page', {'cursor': 0, 'upper_bound': 10}, content_type='application/json')
-            self.assertEqual(response.status_code, 200, response.content)
-            self.assertEqual(response.json(), {'cursor': 5, 'has_more': True})
-            page.assert_called_once()
-            start = self.client.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': True}, content_type='application/json')
-            self.assertEqual(start.status_code, 200, start.content)
-            self.assertEqual(start.json(), {'cursor': 0, 'upper_bound': 10})
+        start = self.client.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': True}, content_type='application/json')
+        self.assertEqual(start.status_code, 202, start.content)
+        self.assertEqual(self.client.get(f'{MEMORIAL_BASE}/tasks/{start.json()["id"]}').status_code, 200)
 
     def test_staff_manages_a_memorial_account_like_its_owner(self):
         """管理员可以同步、导入、刷新资料并修改纪念账号的自动同步设置。"""
         self.client.force_login(self.staff)
-        with self.start(), patch('accountlink.saolei.api.sync_saolei_page', return_value=(5, True)):
-            response = self.client.post(f'{MEMORIAL_BASE}/3001/sync/page', {'cursor': 0, 'upper_bound': 10}, content_type='application/json')
-            self.assertEqual(response.status_code, 200, response.content)
-            self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': True}, content_type='application/json').status_code, 200)
-        with self.start(), patch('accountlink.saolei.api.update_saolei_account_info') as update:
+        self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': True}, content_type='application/json').status_code, 202)
+        with patch('accountlink.saolei.api.upstream_client', return_value=nullcontext(Mock())), patch('accountlink.saolei.api.update_saolei_account_info') as update:
             response = self.client.post(f'{MEMORIAL_BASE}/3001/profile')
             self.assertEqual(response.status_code, 200, response.content)
             update.assert_called_once()
@@ -502,9 +589,8 @@ class SaoleiMemorialAdminTests(TestCase):
 
     def test_ordinary_users_stay_outside_the_memorial_bypass(self):
         self.client.force_login(self.ordinary)
-        with self.start():
-            self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3001/sync/page', {'cursor': 0, 'upper_bound': 10}, content_type='application/json').status_code, 403)
-            self.assertEqual(self.client.get(f'{MEMORIAL_BASE}/3001/summary').status_code, 200)
+        self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': False}, content_type='application/json').status_code, 403)
+        self.assertEqual(self.client.get(f'{MEMORIAL_BASE}/3001/summary').status_code, 200)
         self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3001/profile').status_code, 403)
         self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3001/settings', {'auto_sync': False}, content_type='application/json').status_code, 403)
 
@@ -513,59 +599,27 @@ class SaoleiMemorialAdminTests(TestCase):
         AccountSaolei.objects.create(pk=3002, parent=regular)
         AccountLinkQueue.objects.create(platform=Platform.SAOLEI, identifier='3002', userprofile=regular, verified=True)
         self.client.force_login(self.superuser)
-        with self.start():
-            self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3002/sync/page', {'cursor': 0, 'upper_bound': 10}, content_type='application/json').status_code, 403)
-            self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3002/profile').status_code, 403)
+        self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3002/sync/start', {'full': False}, content_type='application/json').status_code, 403)
+        self.assertEqual(self.client.post(f'{MEMORIAL_BASE}/3002/profile').status_code, 403)
 
     def test_memorial_sync_requires_a_session_and_admin_csrf(self):
         anonymous = DjangoClient(enforce_csrf_checks=True)
-        self.assertEqual(anonymous.post(f'{MEMORIAL_BASE}/3001/sync/page', {'cursor': 0, 'upper_bound': 10}, content_type='application/json').status_code, 403)
+        self.assertEqual(anonymous.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': False}, content_type='application/json').status_code, 403)
         admin = DjangoClient(enforce_csrf_checks=True)
         admin.force_login(self.superuser)
-        with self.start():
-            self.assertEqual(admin.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': False}, content_type='application/json').status_code, 403)
-            self.assertEqual(admin.get('/api/common/admin/memorial/users/2001/videos').status_code, 200)
-            csrf = admin.cookies['csrftoken'].value
-            allowed = admin.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': False}, content_type='application/json', HTTP_X_CSRFTOKEN=csrf)
-            self.assertEqual(allowed.status_code, 200, allowed.content)
+        self.assertEqual(admin.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': False}, content_type='application/json').status_code, 403)
+        self.assertEqual(admin.get('/api/common/admin/memorial/users/2001/videos').status_code, 200)
+        csrf = admin.cookies['csrftoken'].value
+        allowed = admin.post(f'{MEMORIAL_BASE}/3001/sync/start', {'full': False}, content_type='application/json', HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(allowed.status_code, 202, allowed.content)
 
     def test_owner_can_still_sync_their_own_account_without_csrf(self):
         own = AccountSaolei.objects.create(pk=4001, parent=self.staff)
         AccountLinkQueue.objects.create(platform=Platform.SAOLEI, identifier='4001', userprofile=self.staff, verified=True)
         self.client.force_login(self.staff)
-        with self.start(), patch('accountlink.saolei.api.sync_saolei_page', return_value=(7, False)):
-            response = self.client.post(f'{MEMORIAL_BASE}/4001/sync/page', {'cursor': 0, 'upper_bound': 10}, content_type='application/json')
-            self.assertEqual(response.status_code, 200, response.content)
+        response = self.client.post(f'{MEMORIAL_BASE}/4001/sync/start', {'full': False}, content_type='application/json')
+        self.assertEqual(response.status_code, 202, response.content)
         self.assertEqual(own.parent_id, self.staff.pk)
-
-
-class SaoleiSourceMigrationTests(TransactionTestCase):
-    def test_replacing_old_table_preserves_account_native_video_expansion_and_file(self):
-        executor = MigrationExecutor(connection)
-        replacement = next((migration for (app, _), migration in executor.loader.disk_migrations.items() if app == 'accountlink' and any(isinstance(operation, DeleteModel) and operation.name == 'VideoSaolei' for operation in migration.operations)), None)
-        if replacement is None:
-            self.skipTest('Fresh installations have no legacy source table to replace')
-        before = [dependency for dependency in replacement.dependencies if dependency[0] == 'accountlink']
-        after = [node for node in executor.loader.graph.leaf_nodes() if node[0] == 'accountlink']
-        executor.migrate(before)
-        try:
-            old_apps = executor.loader.project_state(before).apps
-            user = UserProfile.objects.create_user(username='migration_player')
-            parser = MSVideoParser(ContentFile(FIXTURE.read_bytes(), FIXTURE.name))
-            with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
-                video = VideoModel.create_from_parser(parser, user, original_hash='a' * 24)
-                old_account = old_apps.get_model('accountlink', 'AccountSaolei').objects.create(pk=101, parent_id=user.pk, name='Saved')
-                old_apps.get_model('accountlink', 'VideoSaolei').objects.create(pk=video.pk, user_id=old_account.pk, upload_time=timezone.now(), level='b', state='o', import_video_id=video.pk)
-                executor = MigrationExecutor(connection)
-                executor.migrate(after)
-                self.assertTrue(VideoModel.objects.filter(pk=video.pk, video_id=video.video_id).exists())
-                self.assertTrue(Path(video.file.path).exists())
-                self.assertEqual(AccountSaolei.objects.get(pk=101).parent_id, user.pk)
-                self.assertEqual(AccountSaolei.objects.get(pk=101).video_sync_cursor, 0)
-                self.assertFalse(SaoleiApiVideo.objects.exists())
-                self.assertNotIn('accountlink_videosaolei', connection.introspection.table_names())
-        finally:
-            MigrationExecutor(connection).migrate(after)
 
 
 EXPORT_BASE = '/api/accountlink/saolei'

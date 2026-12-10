@@ -23,13 +23,13 @@ from .test_saolei_api import bound_account, FIXTURE, remote_page, remote_video
 from ..models import AccountLinkQueue, AccountSaolei, SaoleiApiVideo
 from ..saolei.client import ThrottledTransport
 from ..saolei.services import save_video_details, sync_saolei_metadata_daily
-from ..saolei.tasks import enqueue_saolei_hourly_import, task_import_saolei_hourly
+from ..saolei.tasks import enqueue_saolei_hourly_import, task_import_saolei_hourly, task_sync_saolei_catalogue
 
 
 BASE = '/api/accountlink/saolei'
 
 
-@override_settings(RATELIMIT_ENABLE=False, BAIDU_VERIFY_SKIP=True)
+@override_settings(RATELIMIT_ENABLE=False, BAIDU_VERIFY_SKIP=True, TASKS={'default': {'BACKEND': 'django_tasks_db.DatabaseBackend', 'QUEUES': ['default']}})
 class SaoleiSyncTests(TestCase):
     def setUp(self):
         self.user, self.account = bound_account()
@@ -49,11 +49,20 @@ class SaoleiSyncTests(TestCase):
     def post(self, path, data=None):
         return self.client.post(BASE + path, data or {}, content_type='application/json')
 
+    def finish_task(self, response):
+        self.assertEqual(response.status_code, 202, response.content)
+        queued = DBTaskResult.objects.get(pk=response.json()['id'])
+        result = task_sync_saolei_catalogue.call(*queued.args_kwargs['args'])
+        DBTaskResult.objects.filter(pk=queued.pk).update(status='SUCCESSFUL', return_value=result)
+        response = self.client.get(f'{BASE}/tasks/{queued.pk}')
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()['return_value']
+
     def test_only_verified_owner_can_write_and_all_writes_check_before_network(self):
         source = SaoleiApiVideo.objects.create(user=self.account, remote_id=1, upload_time=timezone.now(), level='b', status=20, software='Arbiter')
         operations = [
             ('/101/settings', {'auto_sync': False}), ('/101/profile', {}), ('/101/sync/start', {}),
-            ('/101/sync/page', {'cursor': 0, 'upper_bound': 2}), (f'/videos/{source.pk}/import', {}),
+            (f'/videos/{source.pk}/import', {}),
         ]
         with patch('accountlink.saolei.api.saolei_client') as factory:
             for user in [None, self.other]:
@@ -69,20 +78,20 @@ class SaoleiSyncTests(TestCase):
         self.account.refresh_from_db()
         self.assertTrue(self.account.auto_sync)
 
-    def test_default_auto_sync_can_be_disabled_without_disabling_manual_pages(self):
+    def test_auto_sync_opt_out_allows_manual_background_refresh_without_downloading(self):
         self.assertTrue(self.account.auto_sync)
         self.client.force_login(self.user)
         self.assertEqual(self.post('/101/settings', {'auto_sync': False}).json()['auto_sync'], False)
-        with patch('accountlink.saolei.api.saolei_client', return_value=nullcontext(self.remote)):
-            self.assertEqual(self.post('/101/sync/start').json(), {'cursor': 0, 'upper_bound': 2})
-            self.assertEqual(self.post('/101/sync/page', {'cursor': 0, 'upper_bound': 2}).json(), {'cursor': 1, 'has_more': True})
-            self.remote.video_list.assert_called_once_with(player_id=101, cursor=0, size=200)
-            self.remote.download_videos.assert_not_called()
-            self.account.refresh_from_db()
-            self.assertEqual(self.account.video_sync_cursor, 1)
-            self.assertIsNone(self.account.video_update_time)
-            self.remote.video_list.return_value = VideoListResponse.model_validate(remote_page([remote_video(2, software='Saolei.wang')], cursor=1))
-            self.assertEqual(self.post('/101/sync/page', {'cursor': 1, 'upper_bound': 2}).json(), {'cursor': 2, 'has_more': False})
+        with patch('accountlink.saolei.tasks.saolei_client', return_value=nullcontext(self.remote)):
+            submitted = self.post('/101/sync/start')
+            self.remote.stats.assert_not_called()
+            self.assertEqual(self.post('/101/sync/start').json()['id'], submitted.json()['id'])
+            self.remote.video_list.side_effect = [
+                VideoListResponse.model_validate(remote_page([remote_video(1)], more=True)),
+                VideoListResponse.model_validate(remote_page([remote_video(2, software='Saolei.wang')], cursor=1)),
+            ]
+            self.assertEqual(self.finish_task(submitted)['status'], 'SYNCED')
+        self.remote.download_videos.assert_not_called()
         self.account.refresh_from_db()
         self.assertFalse(self.account.auto_sync)
         self.assertIsNotNone(self.account.video_update_time)
@@ -108,15 +117,41 @@ class SaoleiSyncTests(TestCase):
         self.assertEqual(VideoModel.objects.count(), 1)
         self.assertTrue(Path(VideoModel.objects.get().file.path).is_file())
 
-    def test_upstream_failure_keeps_progress_and_returns_non_success_status(self):
+    def test_task_upstream_failure_keeps_progress_and_returns_business_error(self):
         self.client.force_login(self.user)
-        with patch('accountlink.saolei.api.saolei_client', return_value=nullcontext(self.remote)):
-            for error, status in [(ResponseError('bad response'), 502), (RateLimitError('stats', 5), 429)]:
+        with patch('accountlink.saolei.tasks.saolei_client', return_value=nullcontext(self.remote)):
+            for error, category in [(ResponseError('bad response'), 'upstream'), (RateLimitError('stats', 5), 'rate_limit')]:
                 self.remote.stats.side_effect = error
-                self.assertEqual(self.post('/101/sync/start').status_code, status)
+                self.assertEqual(self.finish_task(self.post('/101/sync/start'))['category'], category)
         self.account.refresh_from_db()
         self.assertEqual(self.account.video_sync_cursor, 0)
         self.assertTrue(AccountLinkQueue.objects.get(userprofile=self.user).verified)
+
+    def test_task_cannot_be_read_or_run_under_a_replaced_or_unverified_binding(self):
+        self.client.force_login(self.user)
+        submitted = self.post('/101/sync/start')
+        task_id = submitted.json()['id']
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(f'{BASE}/tasks/{task_id}').status_code, 403)
+        AccountSaolei.objects.filter(pk=101).update(parent=self.other)
+        self.assertEqual(self.client.get(f'{BASE}/tasks/{task_id}').status_code, 409)
+        with patch('accountlink.saolei.tasks.saolei_client') as factory:
+            self.assertEqual(task_sync_saolei_catalogue.call(101, self.user.pk, False)['category'], 'not_found')
+            factory.assert_not_called()
+        AccountLinkQueue.objects.filter(userprofile=self.user).update(userprofile=self.other)
+        self.assertEqual(self.client.get(f'{BASE}/tasks/{task_id}').status_code, 404)
+
+    def test_full_and_incremental_tasks_use_the_saved_cursor_and_complete_empty_catalogues(self):
+        self.client.force_login(self.user)
+        self.account.video_sync_cursor = 1
+        self.account.save(update_fields=['video_sync_cursor'])
+        self.remote.stats.return_value.max_video_id = 1
+        with patch('accountlink.saolei.tasks.saolei_client', return_value=nullcontext(self.remote)):
+            self.assertEqual(self.finish_task(self.post('/101/sync/start'))['status'], 'SYNCED')
+            self.remote.video_list.assert_not_called()
+            self.remote.video_list.return_value = VideoListResponse.model_validate(remote_page([remote_video(1)]))
+            self.assertEqual(self.finish_task(self.post('/101/sync/start', {'full': True}))['status'], 'SYNCED')
+            self.remote.video_list.assert_called_once_with(player_id=101, cursor=0, size=200)
 
     def test_local_pagination_and_pending_selection_use_source_ids(self):
         SaoleiApiVideo.objects.bulk_create([

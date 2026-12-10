@@ -115,7 +115,7 @@ import SortIcon from '@/components/common/SortIcon.vue';
 import { nextSortOrder, sortState } from '@/components/common/sortState';
 import { generalErrorNotification, httpErrorNotification } from '@/components/Notifications';
 import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
-import { fetchMSGamesImportSummary, fetchMSGamesVideos, importMSGamesVideo, MSGamesTaskError, syncMSGamesVideos } from '@/services/accountLinkService';
+import { AccountLinkTaskError, fetchMSGamesImportSummary, fetchMSGamesVideos, importMSGamesVideo, syncMSGamesVideos } from '@/services/accountLinkService';
 import type { MSGamesImportSummary, MSGamesVideo } from '@/utils/accountlinks';
 import { canImportMSGamesVideo, msgamesVideoImportBlocker } from '@/utils/accountlinks';
 
@@ -213,7 +213,7 @@ async function sync() {
 }
 
 function syncErrorNotification(error: unknown) {
-    if (error instanceof MSGamesTaskError) generalErrorNotification(error.object, error.category);
+    if (error instanceof AccountLinkTaskError) generalErrorNotification(error.object, error.category);
     else httpErrorNotification(error);
 }
 
