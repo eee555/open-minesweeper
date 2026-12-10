@@ -1,5 +1,6 @@
 <template>
     <ElConfigProvider :locale="locale === 'es' ? es : undefined">
+        <NotificationHost />
         <Menu>
             <main class="common-layout" :class="{ 'common-layout--home': route.name === 'home' }">
                 <VideoPlayer />
@@ -37,6 +38,7 @@ import { useRoute } from 'vue-router';
 
 import BaseButtonConfirm from './components/common/BaseButtonConfirm.vue';
 import Footer from './components/Footer.vue';
+import NotificationHost from './components/NotificationHost.vue';
 import VideoInfoProgress from './components/VideoInfoProgress.vue';
 import VideoPlayer from './components/VideoPlayer/App.vue';
 import { local } from './store';
