@@ -17,7 +17,10 @@ from ..models import AccountGitHub, AccountLinkQueue
 from ..services import save_verified_account_link
 from ..utils import Platform
 
+
 BASE = '/api/accountlink/github'
+
+
 TEST_CACHES = {
     'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'github-flows'},
     'saolei_website': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'github-sessions'},

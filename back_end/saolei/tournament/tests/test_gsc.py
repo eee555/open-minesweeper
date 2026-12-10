@@ -1,23 +1,4 @@
-from .base import (
-    _task_award_tournament_impl,
-    _task_gsc_finish_impl,
-    _task_gsc_refresh_best_impl,
-    GSC_Defaults,
-    gsc_encode_best,
-    GSCParticipant,
-    GSCTournament,
-    Identifier,
-    MS_TextChoices,
-    refresh_gsc_scores,
-    refresh_tournament_ranks,
-    reveal_videos_for_tournament,
-    timedelta,
-    timezone,
-    Tournament_TextChoices,
-    TournamentTestCaseBase,
-    TournamentUser,
-    VideoModel,
-)
+from .base import _task_award_tournament_impl, _task_gsc_finish_impl, _task_gsc_refresh_best_impl, GSC_Defaults, gsc_encode_best, GSCParticipant, GSCTournament, Identifier, MS_TextChoices, refresh_gsc_scores, refresh_tournament_ranks, reveal_videos_for_tournament, timedelta, timezone, Tournament_TextChoices, TournamentTestCaseBase, TournamentUser, VideoModel
 
 
 class TestGsc(TournamentTestCaseBase):

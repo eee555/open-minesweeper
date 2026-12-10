@@ -1,24 +1,6 @@
 from tournament.cache import TOURNAMENT_USER_SCORE_CURRENT_TIME_KEY
 from tournament.utils import tournament_score_reference_time
-from .base import (
-    award_tournament_rank_scores,
-    cache,
-    call_command,
-    gsc_encode_best,
-    GSCParticipant,
-    GSCTournament,
-    MAX_TOURNAMENT_BEST,
-    refresh_weekly_best_scores,
-    StringIO,
-    timedelta,
-    timezone,
-    Tournament_TextChoices,
-    TOURNAMENT_USER_CACHE_KEYS,
-    TournamentTestCaseBase,
-    TournamentUser,
-    weekly_encode_best,
-    WeeklyParticipant,
-)
+from .base import award_tournament_rank_scores, cache, call_command, gsc_encode_best, GSCParticipant, GSCTournament, MAX_TOURNAMENT_BEST, refresh_weekly_best_scores, StringIO, timedelta, timezone, Tournament_TextChoices, TOURNAMENT_USER_CACHE_KEYS, TournamentTestCaseBase, TournamentUser, weekly_encode_best, WeeklyParticipant
 
 
 class TestScore(TournamentTestCaseBase):

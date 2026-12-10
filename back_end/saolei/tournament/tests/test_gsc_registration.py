@@ -1,13 +1,6 @@
 from unittest.mock import patch
 
-from .base import (
-    GSCParticipant,
-    Identifier,
-    timedelta,
-    timezone,
-    Tournament_TextChoices,
-    TournamentTestCaseBase,
-)
+from .base import GSCParticipant, Identifier, timedelta, timezone, Tournament_TextChoices, TournamentTestCaseBase
 
 
 class TestGscRegistration(TournamentTestCaseBase):
