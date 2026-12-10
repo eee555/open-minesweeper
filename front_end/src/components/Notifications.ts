@@ -1,10 +1,6 @@
-import { renderNotification } from './notificationRenderer';
-
-import { notifyError, notifySuccess, setNotificationHandler } from '@/services/notification';
+import { notifyError, notifySuccess } from '@/services/notification';
 
 export { httpErrorNotification, isRankingRefreshError, successNotification, unknownErrorNotification } from '@/services/notification';
-
-setNotificationHandler(renderNotification);
 
 export function baseErrorNotification(title: string, message: string): void {
     notifyError({ title: title, message: message });
