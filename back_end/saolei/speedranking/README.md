@@ -126,6 +126,8 @@ top 在共同读取时增加一次 HMGET。共同写入后，对本批次均值�
 - `remove_videos_from_speed_ranks(queryset)` 用于批量失效后的补位，传入按录像 id 固定的 queryset，不要继续使用依赖旧状态的过滤条件。录像仍须存在；实际删除由删除信号处理。
 - Redis 更新在 `transaction.on_commit` 执行，不参与数据库回滚。Redis 故障可能导致数据库已提交但榜单未同步，修复后应重建。全量重建期间暂停上传、审核、绑定、删除、比赛公开等写入。
 
+Top 补位的排序使用 `F(column) + 0`，仅改变执行计划，不改变指标值或排序方向。直接 `ORDER BY timems/bvs/iqg LIMIT 5` 可能被 MySQL 改为扫描全站排序索引，跳过大量其他玩家的录像；表达式排序使其先按玩家、状态、级别筛选候选，再取前五。该处理也覆盖管理员单项重建和批量失效补位，不新增索引、不固定索引名称、不修改连接或全局优化器配置。背景见 [MySQL ORDER BY 优化](https://dev.mysql.com/doc/refman/8.4/en/order-by-optimization.html)与 [LIMIT 优化](https://dev.mysql.com/doc/refman/8.4/en/limit-optimization.html)。
+
 ## 重建与接口
 
 ### 扫雷网规则
