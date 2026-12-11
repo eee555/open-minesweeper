@@ -60,7 +60,8 @@ class VideoDeleteOut(Schema):
 def _get_share_video(video_id: int, *, metadata=False, stats=()):
     if not 0 < video_id <= 2**63 - 1:
         raise HttpError(404, 'Video not found.')
-    videos = VideoModel.objects.filter(pk=video_id, state__in=[MS_TextChoices.State.OFFICIAL, MS_TextChoices.State.IDENTIFIER], ongoing_tournament=False)
+    # Review state does not control public visibility; unrevealed tournaments do.
+    videos = VideoModel.objects.filter(pk=video_id, ongoing_tournament=False)
     fields = ['id', 'level', 'board']
     if metadata:
         videos = videos.select_related('player')

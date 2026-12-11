@@ -478,24 +478,52 @@ class PreviewApiTests(TestCase):
                 self.assertNotContains(response, 'Hidden legal name')
                 self.assertNotContains(response, 'Private replay identifier')
 
-    def test_owners_and_staff_cannot_share_private_states_or_unrevealed_tournaments(self):
-        self.assertEqual(self.client.get(self.image_url).status_code, 200)
-        for login in (False, True):
-            if login:
-                UserProfile.objects.filter(pk=self.user.pk).update(is_staff=True)
-                self.user.refresh_from_db()
-                self.client.force_login(self.user)
-            for state, ongoing in (('a', False), ('b', False), ('e', False), ('c', True), ('d', True)):
-                VideoModel.objects.filter(pk=self.video.pk).update(state=state, ongoing_tournament=ongoing)
+    def test_all_review_states_can_be_shared_anonymously(self):
+        filename = preview_board(self.video.level, self.video.board).filename(self.video.pk)
+        path = preview_directory() / filename
+        for state in MS_TextChoices.State.values:
+            VideoModel.objects.filter(pk=self.video.pk).update(state=state)
+            path.unlink(missing_ok=True)
+            with self.subTest(state=state, cache='cold'):
+                response = self.client.head(self.image_url)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(path.is_file())
+                self.assertEqual(response['X-Accel-Redirect'], f'/internal-media/thumbnail/{filename}')
+            with patch('videomanager.share_preview.render_preview', side_effect=AssertionError('Cached preview rendered again')):
                 for url in (self.page_url, self.page_url + '?stat=path,pluck,stnb', self.image_url):
                     for method in ('get', 'head'):
-                        with self.subTest(login=login, state=state, ongoing=ongoing, url=url, method=method):
+                        with self.subTest(state=state, url=url, method=method, cache='warm'):
+                            response = getattr(self.client, method)(url)
+                            self.assertEqual(response.status_code, 200)
+                            if url == self.image_url:
+                                self.assertEqual(response.content, b'')
+                                self.assertEqual(response['X-Accel-Redirect'], f'/internal-media/thumbnail/{filename}')
+                            else:
+                                self.assertEqual(response.context['title'], 'STD 8x8/10 1.234/12 by share-preview')
+
+    def test_unrevealed_tournaments_cannot_be_shared_by_guests_owners_or_staff(self):
+        cached = self.client.get(self.image_url)
+        self.assertEqual(cached.status_code, 200)
+        for role in ('guest', 'owner', 'staff'):
+            if role != 'guest':
+                UserProfile.objects.filter(pk=self.user.pk).update(is_staff=role == 'staff')
+                self.user.refresh_from_db()
+                self.client.force_login(self.user)
+            for state in MS_TextChoices.State.values:
+                VideoModel.objects.filter(pk=self.video.pk).update(state=state, ongoing_tournament=True)
+                for url in (self.page_url, self.page_url + '?stat=path,pluck,stnb', self.image_url):
+                    for method in ('get', 'head'):
+                        with self.subTest(role=role, state=state, url=url, method=method), patch('videomanager.api.ensure_preview', side_effect=AssertionError('Unrevealed tournament reached preview cache')):
                             response = getattr(self.client, method)(url)
                             self.assertEqual(response.status_code, 404)
-                            self.assertNotContains(response, 'Fixture', status_code=404)
+                            self.assertNotContains(response, 'share-preview', status_code=404)
                             self.assertNotIn('X-Accel-Redirect', response)
-        VideoModel.objects.filter(pk=self.video.pk).update(state='d', ongoing_tournament=False)
-        self.assertEqual(self.client.get(self.image_url).status_code, 200)
+        self.client.logout()
+        VideoModel.objects.filter(pk=self.video.pk).update(ongoing_tournament=False)
+        with patch('videomanager.share_preview.render_preview', side_effect=AssertionError('Revealed tournament rendered cached preview again')):
+            response = self.client.get(self.image_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['X-Accel-Redirect'], cached['X-Accel-Redirect'])
 
     def test_missing_invalid_and_oversized_boards_are_not_rendered(self):
         self.assertEqual(self.client.get('/video/0').status_code, 404)
