@@ -44,6 +44,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import BoardSettingsControl from './BoardSettingsControl.vue';
@@ -52,9 +53,9 @@ import type { CellSizeMode } from './config';
 import BaseButton from '@/components/common/BaseButton.vue';
 import InputNumber from '@/components/common/InputNumber.vue';
 
-const mode = defineModel<CellSizeMode>({ required: true });
-const fixedSize = defineModel<number>('fixedSize', { required: true });
-const scale = defineModel<number>('scale', { required: true });
+const mode = defineModel({ type: String as PropType<CellSizeMode>, required: true });
+const fixedSize = defineModel('fixedSize', { type: Number, required: true });
+const scale = defineModel('scale', { type: Number, required: true });
 const fixedPresets = [16, 24, 32, 48];
 const scalePresets = [50, 100, 150, 200];
 const scalePercent = computed({

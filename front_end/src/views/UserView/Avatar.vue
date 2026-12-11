@@ -32,7 +32,7 @@ const props = defineProps({
 
 const { proxy } = useCurrentInstance();
 
-const user = defineModel<UserProfile>('user', { type: UserProfile, default: () => new UserProfile() });
+const user = defineModel('user', { type: Object as PropType<UserProfile>, default: () => new UserProfile() });
 
 const avatarVersion = ref(0);
 const avatarSrc = ref(DefaultAvatar);

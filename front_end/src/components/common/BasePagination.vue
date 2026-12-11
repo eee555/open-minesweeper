@@ -59,8 +59,8 @@ const emit = defineEmits<{
     change: [range: PaginationRange];
 }>();
 
-const currentStart = defineModel<number>('currentStart', { default: 1 });
-const pageSize = defineModel<number>('pageSize', { default: 25 });
+const currentStart = defineModel('currentStart', { type: Number, default: 1 });
+const pageSize = defineModel('pageSize', { type: Number, default: 25 });
 
 const normalizedTotal = computed(() => normalizeTotal(props.total));
 const effectivePageSize = computed(() => normalizePageSize(pageSize.value));

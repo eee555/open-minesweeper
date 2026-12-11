@@ -18,7 +18,7 @@ import { MS_Softwares } from '@/utils/ms_const';
 
 const emit = defineEmits<{ change: [value: MS_Software[]] }>();
 
-const level = defineModel<MS_Software[]>({
+const level = defineModel({
     type: Array as PropType<MS_Software[]>,
     default: () => [...MS_Softwares],
 });
