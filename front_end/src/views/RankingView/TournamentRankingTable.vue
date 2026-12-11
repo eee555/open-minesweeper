@@ -50,7 +50,7 @@ import { ms_to_s } from '@/utils';
 import { globalNow } from '@/utils/datetime';
 import { calculateTournamentScoreCurrent, decodeGSCBest, decodeMiniGSCBest, decodeWeeklyClassicBest } from '@/utils/tournamentUser';
 
-type RankingKind = 'overall' | 'gsc' | 'minigsc' | 'weekly' | 'weekly_eff';
+type RankingKind = 'overall' | 'gsc' | 'minigsc' | 'weekly' | 'weeklyEff';
 interface Column { field: TournamentUserRankField | 'edition'; label: string }
 const props = defineProps({ kind: { type: String as PropType<RankingKind>, default: 'overall' } });
 const columnSets: Record<RankingKind, Column[]> = {
@@ -68,7 +68,7 @@ const columnSets: Record<RankingKind, Column[]> = {
         { field: 'weekly_qwc_total', label: 'qwcTotal' }, { field: 'weekly_qwc_best', label: 'qwcBest' },
         { field: 'weekly_qwc_nf_total', label: 'qwcNfTotal' }, { field: 'weekly_qwc_nf_best', label: 'qwcNfBest' },
     ],
-    weekly_eff: [{ field: 'weekly_eff_total', label: 'total' }, { field: 'weekly_eff_best', label: 'best' }, { field: 'edition', label: 'edition' }],
+    weeklyEff: [{ field: 'weekly_eff_total', label: 'total' }, { field: 'weekly_eff_best', label: 'best' }, { field: 'edition', label: 'edition' }],
 };
 const columns = computed(() => columnSets[props.kind]);
 const rankFields = computed(() => columns.value.map((column) => column.field).filter((field): field is TournamentUserRankField => field !== 'edition'));
@@ -135,10 +135,10 @@ const i18nMessages = {
         empty: '暂无比赛积分排行',
         current: '当前积分',
         historical: '历史总积分',
-        gsc: 'GSC 总积分',
-        minigsc: '小金羊杯总积分',
-        weekly: '竞速打卡赛总积分',
-        weeklyEff: '效率打卡赛总积分',
+        gsc: '@:{\'tournament.gsc\'}总积分',
+        minigsc: '@:{\'tournament.minigsc\'}总积分',
+        weekly: '@:{\'tournament.weekly\'}总积分',
+        weeklyEff: '@:{\'tournament.weeklyEff\'}总积分',
         total: '总积分',
         classicTotal: '经典总积分',
         classicBest: '经典最好成绩',
@@ -155,10 +155,10 @@ const i18nMessages = {
         empty: 'No tournament ranking data',
         current: 'Current',
         historical: 'History Total',
-        gsc: 'GSC Total',
-        minigsc: 'MiniGSC Total',
-        weekly: 'Speed Weekly Total',
-        weeklyEff: 'Efficiency Weekly Total',
+        gsc: '@:{\'tournament.gsc\'} Total',
+        minigsc: '@:{\'tournament.minigsc\'} Total',
+        weekly: '@:{\'tournament.weekly\'} Total',
+        weeklyEff: '@:{\'tournament.weeklyEff\'} Total',
         total: 'Total',
         classicTotal: 'Classic Total',
         classicBest: 'Classic Best',
@@ -175,10 +175,10 @@ const i18nMessages = {
         empty: 'Sin datos de clasificación de torneo',
         current: 'Actual',
         historical: 'Historial Total',
-        gsc: 'Total GSC',
-        minigsc: 'Total Mini Copa de la Oveja de Oro',
-        weekly: 'Velocidad Semanal Total',
-        weeklyEff: 'Eficiencia Semanal Total',
+        gsc: 'Total @:{\'tournament.gsc\'}',
+        minigsc: 'Total @:{\'tournament.minigsc\'}',
+        weekly: '@:{\'tournament.weekly\'} Total',
+        weeklyEff: '@:{\'tournament.weeklyEff\'} Total',
         total: 'Total',
         classicTotal: 'Total clásico',
         classicBest: 'Mejor clásico',
