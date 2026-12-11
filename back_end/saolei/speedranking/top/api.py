@@ -8,8 +8,8 @@ from ninja.errors import HttpError
 from userprofile.decorators import staff_required
 from userprofile.models import UserProfile
 from .cache import TopRankingCache
-from .services import rebuild_player_record
-from .utils import record_field, TopLevel, TopStat
+from .services import rebuild_player_record, rebuild_top1_player_record
+from .utils import record_field, Top1Level, TopLevel, TopStat
 
 router = Router()
 
@@ -59,6 +59,32 @@ def get_player_records(request, player_id: int):
     一次读取用户完整纪录，保留 hash 中所有字段和录像明细。
     """
     return TopRankingCache().get_record(player_id)
+
+
+@router.get('/top1/rank', response=TopRankingOut)
+@decorate_view(ratelimit(key='ip', rate='5/s'))
+def get_top1_ranking(request, level: Top1Level = 'sum', stat: TopStat = 't', nf: bool = False, start: int = 0, end: int = 20):
+    """
+    - ratelimit(key='ip', rate='5/s')
+
+    按 top1 索引分页，返回共享 top hash 的全部明细。
+    """
+    start = max(0, start)
+    end = min(max(start, end), start + 100)
+    return TopRankingCache().get_range(record_field(nf, level, stat), start, end, top1=True)
+
+
+@router.post('/top1/admin/rebuild_record', response=TopRecordOut)
+@decorate_view(staff_required)
+def rebuild_top1_record(request, player_id: Form[int], level: Form[Top1Level], stat: Form[TopStat], nf: Form[bool] = False):
+    """
+    - staff_required
+
+    单级别复用 top 重建；sum 仅从缓存计算，不查询录像。
+    """
+    if not UserProfile.objects.filter(pk=player_id).exists():
+        raise HttpError(404, 'User not found')
+    return rebuild_top1_player_record(player_id, level, stat, nf)
 
 
 @router.get('/anchors', response=dict)

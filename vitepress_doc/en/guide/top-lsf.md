@@ -46,6 +46,12 @@ Ordinary rankings include NF replays. NF rankings only include replays with zero
 
 With fewer than five results, each missing Time result counts as **999.999 seconds**, and each missing Bvs or Stnb result counts as 0. The mean still divides by five. A player with at least one qualifying top replay participates in every category, using these defaults wherever results are missing.
 
+## top1: Your Best Single Result
+
+top1 uses the same replay eligibility as top, but takes only the best result in each category, not a five-result mean. The page groups Time, Bvs and Stnb by Beginner, Intermediate, Expert and Sum, with an NF toggle.
+
+Each sum adds the three levels' independent best results, which may come from different replays. A missing result counts as **999.999 seconds** for Time and **0** for Bvs/Stnb. top1 does not contribute to anchors or LSF.
+
 ## Anchors and Relative Strength
 
 Raw metrics cannot simply be added: lower Time is better, higher Bvs and Stnb are better, and the three difficulty levels have different numerical ranges. Each ranking therefore has a high-level reference called an **anchor**.

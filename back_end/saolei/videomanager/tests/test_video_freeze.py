@@ -158,6 +158,7 @@ class VideoFreezeTests(TestCase):
             self.assertEqual(tpe[stat]['video_id'], backup.pk)
         top = TopRankingCache().get_record(self.owner.pk)
         for nf in (False, True):
+            self.assertEqual(cache.zscore(TopRankingCache().top1_key(record_field(nf, 'i', 't')), self.owner.pk), -backup.timems)
             for stat in ('t', 'b', 's'):
                 self.assertEqual([item['video_id'] for item in top[record_field(nf, 'i', stat)]['videos']], [backup.pk])
 

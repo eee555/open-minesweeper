@@ -1,4 +1,6 @@
 from copy import deepcopy
+from itertools import batched
+import json
 import uuid
 
 from django.db.models import F, Q, Window
@@ -7,11 +9,11 @@ from django.db.models.functions import RowNumber
 from config.text_choices import MS_TextChoices
 from utils.querysets import player_batches
 from utils.ranking_lock import ranking_access
-from videomanager.models import VideoModel
+from videomanager.models import STNB_COEFFICIENTS, VideoModel
 from .cache import TopRankingCache
 from .events import soft_refresh_requested
-from .utils import insert_video, merge_videos, MINIMUM_BV, parse_field, RANK_FIELDS, ranking_score, record_field, record_mean, score, SOFT_FIELDS, soft_values, STAT_COLUMNS, stat_record, TOP_SIZE
-from ..cache import pipeline
+from .utils import insert_video, merge_videos, MINIMUM_BV, MISSING_TIMEMS, parse_field, RANK_FIELDS, ranking_score, record_field, record_mean, score, SOFT_FIELDS, soft_values, STAT_COLUMNS, stat_record, TOP1_FIELDS, TOP_SIZE
+from ..cache import cache, pipeline
 from ..utils import log_update_errors
 
 
@@ -103,8 +105,29 @@ def prepare_remove_videos(ids_by_player, previous):
     return records
 
 
+def top1_scores(record):
+    """首项派生全部 24 个索引；Stnb 先按级别换算，再求和。"""
+    scores = {}
+    for nf in (False, True):
+        for stat in STAT_COLUMNS:
+            total = 0
+            for level in MINIMUM_BV:
+                field = record_field(nf, level, stat)
+                videos = record.get(field, {}).get('videos', [])
+                value = MISSING_TIMEMS if stat == 't' else 0
+                if videos:
+                    value = videos[0]['value']
+                if stat == 's':
+                    value *= STNB_COEFFICIENTS[level]
+                value = -value if stat == 't' else value
+                scores[field] = value
+                total += value
+            scores[record_field(nf, 'sum', stat)] = total
+    return scores
+
+
 def write_records(pipe, previous, records, ranking=None, force_fields=None):
-    """写入变更明细与均值索引，返回需要重算锚点的小榜。"""
+    """写入变更明细、top1 与均值索引，返回需要重算锚点的小榜。"""
     ranking = ranking or TopRankingCache()
     force_fields = force_fields or {}
     affected = set()
@@ -112,16 +135,64 @@ def write_records(pipe, previous, records, ranking=None, force_fields=None):
         old = previous[player_id]
         if old != record or player_id in force_fields:
             ranking.write_record(pipe, player_id, record)
+        membership_changed = bool(old) != bool(record)
+        old_top1, new_top1 = top1_scores(old), top1_scores(record)
+        forced_top1 = set(force_fields.get(player_id, ()))
+        for field in force_fields.get(player_id, ()):
+            nf, _, stat = parse_field(field)
+            forced_top1.add(record_field(nf, 'sum', stat))
+        for field in TOP1_FIELDS:
+            if membership_changed or field in forced_top1 or old_top1[field] != new_top1[field]:
+                ranking.write_score(pipe, player_id, field, new_top1[field] if record else None, top1=True)
         for field in RANK_FIELDS:
             before, after = old.get(field), record.get(field)
             stat = parse_field(field)[2]
-            membership_changed = bool(old) != bool(record)
             forced = field in force_fields.get(player_id, set())
             if not membership_changed and not forced and record_mean(stat, before) == record_mean(stat, after):
                 continue
             ranking.write_score(pipe, player_id, field, ranking_score(stat, record_mean(stat, after)) if record else None)
             affected.add(field)
     return affected
+
+
+@ranking_access(operation='top1.rebuild_record')
+def rebuild_top1_player_record(player_id: int, level: str, stat: str, nf: bool):
+    if level != 'sum':
+        return rebuild_player_record(player_id, level, stat, nf)
+    field = record_field(nf, level, stat)
+    ranking = TopRankingCache()
+    with log_update_errors('top1.rebuild_record', player_id=player_id, field=field):
+        record = ranking.get_record(player_id)
+        with pipeline() as pipe:
+            ranking.write_score(pipe, player_id, field, top1_scores(record)[field] if record else None, top1=True)
+            pipe.execute()
+        return {'player_id': player_id, 'records': record}
+
+
+@ranking_access(exclusive=True, operation='top1.rebuild')
+def rebuild_top1_ranks(batch_size: int = 100):
+    """仅扫描已有 top hash 构建 24 个临时索引，全部成功后发布。"""
+    if batch_size <= 0:
+        raise ValueError('batch_size must be positive')
+    ranking = TopRankingCache()
+    temporary = TopRankingCache(namespace=f'speedranking:rebuild:{uuid.uuid4().hex}')
+    count = 0
+    with log_update_errors('top1.rebuild', batch_size=batch_size):
+        try:
+            for batch in batched(cache.hscan_iter(ranking.detail_key, count=batch_size), batch_size):
+                with pipeline() as pipe:
+                    for player_id, raw in batch:
+                        record = json.loads(raw)
+                        if not record:
+                            continue
+                        for field, value in top1_scores(record).items():
+                            temporary.write_score(pipe, int(player_id), field, value, top1=True)
+                        count += 1
+                    pipe.execute()
+            temporary.publish_top1_to(ranking)
+        finally:
+            temporary.flush()
+    return count
 
 
 def complete_update(previous, records, affected, ranking=None, *, force=False, snapshot_players=None):
