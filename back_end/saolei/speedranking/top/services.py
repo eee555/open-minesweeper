@@ -42,7 +42,9 @@ def best_videos(player_id: int, field: str):
     nf, level, stat = parse_field(field)
     column = STAT_COLUMNS[stat]
     videos = eligible_videos(VideoModel.objects.filter(player_id=player_id, level=level), nf).filter(**{f'{column}__isnull': False})
-    order = column if stat == 't' else f'-{column}'
+    # Sort this player's candidates instead of scanning a global score index for LIMIT 5.
+    value = F(column) + 0
+    order = value.asc() if stat == 't' else value.desc()
     return [{'video_id': video['id'], 'value': video[column]} for video in videos.order_by(order).values('id', column)[:TOP_SIZE]]
 
 

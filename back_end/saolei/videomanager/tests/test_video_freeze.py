@@ -1,13 +1,27 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.test import Client, override_settings, TestCase
 
 from config.text_choices import MS_TextChoices
+from effranking.nf_ioe.cache import NFIOERankingCache
+from effranking.path.cache import PathRankingCache
+from effranking.services import _sync_video as sync_eff_video
+from effranking.thrp.cache import ThrpRankingCache
+from effranking.tpe.cache import TPERankingCache
 from msuser.models import UserMS
+from speedranking.cache import cache
+from speedranking.pb.cache import PBRankingCache
+from speedranking.pb_derived.cache import PBDerivedCache
+from speedranking.saolei.cache import SpeedRankingCache
+from speedranking.services import _sync_video as sync_speed_video
+from speedranking.strict_ng.cache import SpeedRankingCache as StrictNgRankingCache
+from speedranking.top.cache import TopRankingCache
+from speedranking.top.utils import record_field
 from userprofile.models import UserProfile
 from utils.ranking_lock import RankingRefreshBusy
 from ..models import ExpandVideoModel, VideoModel
@@ -96,6 +110,56 @@ class VideoFreezeTests(TestCase):
         self.assertEqual(self.video.video.freeze_reason, '修正后的原因')
         self.mocks['speedranking.services._sync_video'].assert_not_called()
         self.mocks['effranking.services._sync_video'].assert_not_called()
+
+    def test_freezing_record_holder_backfills_pb_top_and_tpe(self):
+        namespace = f'test:video-freeze:{uuid4().hex}'
+        for ranking_type in (SpeedRankingCache, StrictNgRankingCache, PBRankingCache, PBDerivedCache, TopRankingCache, ThrpRankingCache, NFIOERankingCache, TPERankingCache, PathRankingCache):
+            def isolated_init(instance, *args, _init=ranking_type.__init__, **kwargs):
+                kwargs['namespace'] = namespace
+                _init(instance, *args, **kwargs)
+
+            replacement = patch.object(ranking_type, '__init__', isolated_init)
+            replacement.start()
+            self.addCleanup(replacement.stop)
+
+        def cleanup_cache():
+            keys = list(cache.scan_iter(match=f'{namespace}:*'))
+            if keys:
+                cache.delete(*keys)
+
+        self.addCleanup(cleanup_cache)
+        self.mocks['speedranking.services._sync_video'].side_effect = sync_speed_video
+        self.mocks['effranking.services._sync_video'].side_effect = sync_eff_video
+        fields = {'level': 'i', 'bv': 40, 'timems': 1000, 'left': 40, 'right': 0, 'double': 0, 'left_ce': 40, 'right_ce': 0, 'double_ce': 0, 'flag': 0}
+        with patch('speedranking.top.signals.task_refresh_soft_ranks'), patch('speedranking.services.emit'), patch('effranking.news.emit'):
+            with self.captureOnCommitCallbacks(execute=True):
+                backup = VideoModel.objects.create(
+                    player=self.owner, video=ExpandVideoModel.objects.create(identifier='freeze-backup'),
+                    file='videos/freeze-backup.evf', software='e', mode='00', state=MS_TextChoices.State.OFFICIAL,
+                    **{**fields, 'timems': 2000},
+                )
+                for field, value in fields.items():
+                    setattr(self.video, field, value)
+                self.video.save(update_fields=fields)
+            self.assertEqual({record['video_id'] for record in PBRankingCache().get_player_records(self.owner.pk)}, {self.video.pk})
+            self.assertEqual(TPERankingCache().get_player(self.owner.pk)['i']['video_id'], self.video.pk)
+            self.assertEqual(TopRankingCache().get_record(self.owner.pk)[record_field(False, 'i', 't')]['videos'][0]['video_id'], self.video.pk)
+
+            self.client.force_login(self.staff)
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.freeze('record holder')
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.video.refresh_from_db()
+        self.assertEqual(self.video.state, MS_TextChoices.State.FROZEN)
+        self.assertEqual({record['video_id'] for record in PBRankingCache().get_player_records(self.owner.pk)}, {backup.pk})
+        tpe = TPERankingCache().get_player(self.owner.pk)
+        for stat in ('i', 'i2', 'i3'):
+            self.assertEqual(tpe[stat]['video_id'], backup.pk)
+        top = TopRankingCache().get_record(self.owner.pk)
+        for nf in (False, True):
+            for stat in ('t', 'b', 's'):
+                self.assertEqual([item['video_id'] for item in top[record_field(nf, 'i', stat)]['videos']], [backup.pk])
 
     def test_rejects_invalid_ids_and_empty_or_nontext_reasons(self):
         self.client.force_login(self.staff)
