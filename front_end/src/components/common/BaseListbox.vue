@@ -47,7 +47,7 @@ const props = defineProps({
     disabled: { type: Boolean, default: false },
 });
 
-const model = defineModel<TModel>({ required: true });
+const model = defineModel({ type: null as unknown as PropType<TModel>, required: true });
 
 defineSlots<{
     option?: (props: { option: ListboxOption<TValue>; selected: boolean }) => unknown;

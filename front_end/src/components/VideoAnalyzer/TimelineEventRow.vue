@@ -28,8 +28,8 @@ defineProps({
     playback: { type: Object as PropType<PlaybackController>, required: true },
 });
 const emit = defineEmits<{ edit: []; eventEnter: [event: HoveredCustomEvent, pointer: PointerEvent]; eventMove: [pointer: PointerEvent]; eventLeave: [] }>();
-const timeWindow = defineModel<TimeWindow>('window', { required: true });
-const hoverMs = defineModel<number | null>('hoverMs', { default: null });
+const timeWindow = defineModel('window', { type: Object as PropType<TimeWindow>, required: true });
+const hoverMs = defineModel('hoverMs', { type: Number as PropType<number | null>, default: null });
 const i18nMessages = {
     'zh-cn': { local: { settings: '自定义事件设置' } },
     en: { local: { settings: 'Custom event settings' } },

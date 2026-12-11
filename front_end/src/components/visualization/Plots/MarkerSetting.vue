@@ -54,6 +54,7 @@ import '@/styles/cards.css';
 
 import { ElInputNumber, ElSlider } from 'element-plus';
 import { computed } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Tippy } from 'vue-tippy';
 
@@ -66,10 +67,10 @@ const props = defineProps({
     options: { type: String, default: 'shape radius opacity strokeWidth' },
 });
 
-const shape = defineModel<MarkerShape>('shape', { default: 'circle' });
-const radius = defineModel<number>('radius', { default: 3 });
-const opacity = defineModel<number>('opacity', { default: 1 });
-const strokeWidth = defineModel<number>('strokeWidth', { default: 0 });
+const shape = defineModel('shape', { type: String as PropType<MarkerShape>, default: 'circle' });
+const radius = defineModel('radius', { type: Number, default: 3 });
+const opacity = defineModel('opacity', { type: Number, default: 1 });
+const strokeWidth = defineModel('strokeWidth', { type: Number, default: 0 });
 
 const optionSet = computed(() => new Set(props.options.split(/\s+/).filter(Boolean)));
 const iconRadius = computed(() => Math.min(8, Math.max(2, radius.value)));

@@ -44,7 +44,7 @@ defineSlots<{
     default?: () => unknown;
 }>();
 
-const data = defineModel<TData[]>({ default: () => [] });
+const data = defineModel({ type: Array as PropType<TData[]>, default: () => [] });
 
 const { t } = useI18n();
 const format = ref<DataExportFormat>('csv');

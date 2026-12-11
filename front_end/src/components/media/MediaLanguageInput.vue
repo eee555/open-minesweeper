@@ -9,5 +9,5 @@ import { ElOption, ElSelect } from 'element-plus';
 
 import { mediaLanguages } from '@/utils/media';
 
-const model = defineModel<string>({ required: true });
+const model = defineModel({ type: String, required: true });
 </script>
