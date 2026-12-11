@@ -40,7 +40,7 @@ describe('<Top1Ranking />', () => {
         cy.wait('@ranking').its('request.query').should('include', { level: 'sum', stat: 't', nf: 'false', start: '0', end: '20' });
         cy.get('.top1-ranking-table thead').extractTableData().should('deep.equal', [
             ['#', 'Player', 'Beginner', 'Intermediate', 'Expert', 'Sum'],
-            ['Time', 'Bvs', 'Stnb', 'Time', 'Bvs', 'Stnb', 'Time', 'Bvs', 'Stnb', 'Time', 'Bvs', 'Stnb'],
+            ['Time', 'Bvs', 'STNB', 'Time', 'Bvs', 'STNB', 'Time', 'Bvs', 'STNB', 'Time', 'Bvs', 'STNB'],
         ]);
         cy.get('.top1-ranking-table tbody').extractTableData().should((rows) => {
             expect(rows[0]?.slice(2)).to.deep.equal(['1.000', '5.556', '72.000', '999.999', '0.000', '0.000', '999.999', '0.000', '0.000', '2000.998', '5.556', '72.000']);
@@ -71,7 +71,7 @@ describe('<Top1Ranking />', () => {
         cy.wait('@failed').its('request.query').should('include', { level: 'sum', stat: 's', nf: 'true', start: '20', end: '40' });
         cy.get('[role=alert]').should('be.visible');
         cy.intercept('GET', '**/api/speedranking/top/top1/rank*', { count: 41, players: [{ player_id: 42, records }] }).as('retry');
-        cy.get<ComponentWrapper<typeof Top1Ranking>>('@vue').then((wrapper) => wrapper.vm.refresh());
+        cy.get('@vue').its('vm').invoke('refresh');
         cy.wait('@retry');
         cy.get('[role=alert]').should('not.exist');
         cy.get('.top1-ranking-table tbody').extractTableData().should((rows) => {
