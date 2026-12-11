@@ -72,17 +72,17 @@ describe('<TournamentView />', () => {
         cy.wrap(router.isReady()).then(() => cy.mount(TournamentView, { global: { plugins: [router, i18n], config: { globalProperties: { $axios } } } }));
         assertListFilters('normal');
         cy.get('[role=tab]').should(($tabs) => {
-            expect([...$tabs].map((tab) => tab.textContent?.trim())).to.deep.equal(['Active', 'GSC', 'Speed Check-in', 'Efficiency Check-in', 'Other', 'Pending', 'Cancelled']);
+            expect([...$tabs].map((tab) => tab.textContent?.trim())).to.deep.equal(['Active', 'GSC', 'Speed Weekly', 'Efficiency Weekly', 'Other', 'Pending', 'Cancelled']);
         });
         assertTournamentNames(['Active GSC', 'Active speed', 'Active efficiency', 'Active other']);
 
         cy.contains('[role=tab]', /^GSC$/).click();
         assertListFilters('all', ['g', 'm']);
         assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC', 'Pending GSC']);
-        cy.contains('[role=tab]', /^Speed Check-in$/).click();
+        cy.contains('[role=tab]', /^Speed Weekly$/).click();
         assertListFilters('all', ['w']);
         assertTournamentNames(['Active speed', 'Past speed', 'Cancelled speed']);
-        cy.contains('[role=tab]', /^Efficiency Check-in$/).click();
+        cy.contains('[role=tab]', /^Efficiency Weekly$/).click();
         assertListFilters('all', ['e']);
         assertTournamentNames(['Active efficiency', 'Past efficiency', 'Pending efficiency']);
         cy.contains('[role=tab]', /^Other$/).click();
