@@ -11,10 +11,10 @@ LSF 是竞速页面的首位和默认选项，由 top 纪录派生。规则、�
 - `saolei/`：扫雷网规则的缓存、选优、补位、API 和测试，原有公开 API 路径不变。
 - `strict_ng/`：强无猜规则的缓存、选优、补位、API 和测试。与扫雷网规则形式相同，但独立实现、独立 Redis key，不复用其规则常量或业务函数。
 - `pb/`：PB 专用的缓存、选优、补位、API 和测试，不套用扫雷网的成绩结构。
-- `top/`：top 的前五明细、补位、锚点、软实力、后台任务、API 和测试，不依赖 PB 缓存。
+- `top/`：top 的前五明细、top1 索引、补位、锚点、软实力、后台任务、API 和测试，不依赖 PB 缓存。
 - 根目录 `cache.py`：共享 Redis 连接与 pipeline；`utils.py`：错误日志和 UTC 时间换算。玩家分段工具为跨 app 共用的 `utils.querysets.player_batches`。
 - 根目录 `services.py`：协调各大榜的共同读取、独立判断、共同写入；`signals.py`：录像事件入口；`api.py`：聚合各大榜的 router，扫雷网挂在根路径，强无猜挂在 `/strict_ng`。
-- 前端 `RankingView/routes.ts`：各大榜子路由。`SpeedRanking.vue` 提供大榜选择器、规则提示、“How to improve”上传建议，以及统一的颜色和刷新按钮。子榜通过 `defineExpose` 提供 `refresh`、`loading`，接收 `colored` prop；PB 刷新同时更新人数和榜单。切换大榜使用 push，支持浏览器返回；选项依次为 LSF、top、扫雷网、强无猜、PB，`/ranking/speed` 默认跳转 `/ranking/speed/lsf`。项目使用 hash history，浏览器地址对应 `/#/ranking/speed/...`。
+- 前端 `RankingView/routes.ts`：各大榜子路由。`SpeedRanking.vue` 提供大榜选择器、规则提示、“How to improve”上传建议，以及统一的颜色和刷新按钮。子榜通过 `defineExpose` 提供 `refresh`、`loading`，接收 `colored` prop；PB 刷新同时更新人数和榜单。切换大榜使用 push，支持浏览器返回；选项依次为 LSF、top、top1、扫雷网、强无猜、PB、收集、战力/典型时，`/ranking/speed` 默认跳转 `/ranking/speed/lsf`。项目使用 hash history，浏览器地址对应 `/#/ranking/speed/...`。
 
 各大榜的排序、筛选、明细和分页选项写入 URL query，支持直接定位及浏览器历史恢复；参数说明见 [排行榜 URL](../../../front_end/src/views/RankingView/README.md)。上色统一使用 `store/local.ts` 的 `local.colored`，默认关闭，在 localStorage 持久化；竞速榜工具栏与设置页共享开关。top、PB、扫雷网单级别成绩复用 `store/color.ts` 的分段色阶，top 同时着色均值与真实明细，缺失成绩及扫雷网 sum 不着色。LSF 只给定阶着色，按等价 et 秒数使用 `colorTheme.grade`。色阶默认值来自 `utils/config.ts`，可在设置页编辑或还原当前项；彩色背景文字使用纯黑/白，透明背景继承文字色。原本没有开关的固定配色不受影响。
 
@@ -76,7 +76,7 @@ zset 舍弃部分精度并限制数值范围，是为了简化缓存逻辑：将
 
 PB 写入前通过 `read_previous_ranks` 读取变化 member 的旧排名；共同写入完成后，由 `refresh_changed_ranks` 读取新排名、合并变动范围，再通过 `refresh_ranks` 批量更新区间内的用户 hash 和人数 hash。rank 刷新是单独的读写阶段，不与前面的个人纪录写入组成一个原子操作。
 
-top 在共同读取时增加一次 HMGET。共同写入后，对本批次均值或成员资格变化的小榜去重，读取各榜前二十个 score 并批量更新锚点；明细录像替换但均值不变时不刷新 zset 或锚点。其补位查询独立于扫雷网和 PB，不强行合并不同规则。
+top 在共同读取时增加一次 HMGET。共同写入后，对本批次均值或成员资格变化的小榜去重，读取各榜前二十个 score 并批量更新锚点；明细录像替换但均值不变时不刷新均值索引或锚点，top1 则独立比较首项及 sum。其补位查询独立于扫雷网和 PB，不强行合并不同规则。
 
 读取 pipeline 和写入 pipeline 是两个独立执行阶段，中间的业务判断不在 Redis 事务内。写入阶段保留事务 pipeline，不使用 WATCH 或重试，也不保证读取到写入之间不会发生并发更新。数据库事务产生的事件仍在 `transaction.on_commit` 后处理，Redis 写入不参与数据库回滚。
 
@@ -127,6 +127,20 @@ top 在共同读取时增加一次 HMGET。共同写入后，对本批次均值�
 - Redis 更新在 `transaction.on_commit` 执行，不参与数据库回滚。Redis 故障可能导致数据库已提交但榜单未同步，修复后应重建。全量重建期间暂停上传、审核、绑定、删除、比赛公开等写入。
 
 Top 补位的排序使用 `F(column) + 0`，仅改变执行计划，不改变指标值或排序方向。直接 `ORDER BY timems/bvs/iqg LIMIT 5` 可能被 MySQL 改为扫描全站排序索引，跳过大量其他玩家的录像；表达式排序使其先按玩家、状态、级别筛选候选，再取前五。该处理也覆盖管理员单项重建和批量失效补位，不新增索引、不固定索引名称、不修改连接或全局优化器配置。背景见 [MySQL ORDER BY 优化](https://dev.mysql.com/doc/refman/8.4/en/order-by-optimization.html)与 [LIMIT 优化](https://dev.mysql.com/doc/refman/8.4/en/limit-optimization.html)。
+
+## top1 榜
+
+top1 属于 top，直接读取 `speedranking:top:records` 中每项有序 `videos` 的首条，不使用旧扫雷网规则缓存，也不在 hash 中重复保存首项或总和。准入与 top5 相同：STD、OFFICIAL、非隐藏比赛录像，三级别最低 BV 为 10/30/100；普通榜包含 NF，NF 要求 `flag=0`。
+
+- 新增 24 个 `speedranking:top:top1:{std/nf}:{b/i/e/sum}{t/b/s}` zset，member 为用户 id。Time 的 score 是整数毫秒的负值，Bvs、Stnb 使用正值，统一降序读取，同分按 member 顺序。
+- sum 分别累加三级别的首项。Stnb 必须先将各级别 iqg 乘以 36/162/435，再相加。缺项 Time 为 999999 毫秒，其他为 0；只要 top hash 非空，24 个榜的成员统一，最后一项 top 纪录失效时统一移除。
+- 单录像、批量加入、补位和完整 top 重建均在现有共用写入 pipeline 中更新 top1。比较首项的分数，不依赖 top5 均值变化或锚点刷新；同值换录像只更新共享 hash。top1 不创建锚点、不参与 LSF，也不发新闻。
+- `GET /api/speedranking/top/top1/rank` 接受 `level=b/i/e/sum`、`stat=t/b/s`、`nf` 和零基 `start/end`，仍返回玩家的完整 top hash，不从 zset score 恢复展示值。
+- `POST /api/speedranking/top/top1/admin/rebuild_record` 使用既有管理员会话及 CSRF，参数为 `player_id/level/stat/nf`。单级别复用 top5 查库修复，同步强制更新该 top1 及对应 sum；sum 只读取共享 hash 重算。管理员页面“排行纪录重建”提供普通/NF 选项。
+
+首次部署已有 top 数据时，执行 `python manage.py rebuild_top1_ranks`。命令仅扫描已有 hash，分批构建临时 24 个索引后原子替换，不查询录像、不重算或修改 top5、锚点与 LSF；失败保留旧 top1 索引。使用既有独占准入，相关 HTTP 写请求暂时返回 503，后台写入等待。完整 `rebuild_top_ranks` 同样包含 top1；内存监控、清理和全量发布通过 `TopRankingCache.keys` 自动覆盖新增索引。
+
+前端新增 `/ranking/speed/top1`，默认普通 `sumt`，沿用统一配色/刷新按钮。双行表头依次为 b、i、e、sum 四组，各含 Time、Bvs、Stnb；单级别按通用色阶上色，sum 不上色。成绩三位小数、title 保留完整数值；真实单项链接首条录像，sum 无录像链接。个人页、top5 明细及现有雷达图保持不变。
 
 ## 重建与接口
 
@@ -246,7 +260,7 @@ npx cypress run --component --spec "src/views/RankingView/PBRanking.cy.ts,src/vi
 
 ## top 榜
 
-原始十八个小榜，以及普通/NF 的六个单级别、两个综合软实力和 LSF 共九个派生榜共享用户明细。面向玩家的动机、公式、等价 et 和定阶称号统一见 [top 榜与 LSF 榜指南](../../../vitepress_doc/zh/guide/top-lsf.md)；本文维护实现和运维约定。
+原始十八个小榜、二十四个 top1 小榜，以及普通/NF 的六个单级别、两个综合软实力和 LSF 共九个派生榜共享用户明细。top1 规则见 [top1 榜](#top1-榜)；面向玩家的动机、公式、等价 et 和定阶称号统一见 [top 榜与 LSF 榜指南](../../../vitepress_doc/zh/guide/top-lsf.md)；本文维护实现和运维约定。
 
 ### 规则与缓存
 
@@ -257,14 +271,14 @@ npx cypress run --component --spec "src/views/RankingView/PBRanking.cy.ts,src/vi
 - 单条同分不挑选特定录像，用户均值同分不细分，也不以上传时间排序。不依赖 PB 缓存，以免丢失同 BV 的其他入选录像。
 - 明细 hash 为 `speedranking:top:records`，field 是用户 id；JSON 中 `std:bt`、`nf:es` 等项只包含最多五条 `{value, video_id}` 的 `videos`。均值按需计算，不存 `mean`，不构造缺项录像。
 - 十八个 zset 为 `speedranking:top:{std|nf}:{level}{stat}`，member 直接为用户 id。score 分别为 `1 / Time均值`、`Bvs均值`、`iqg均值 ** (1 / 1.7)`，统一降序，不打包上传时间或量化成绩。
-- 有任意合格 top 录像的用户参与全部 27 项排行；缺项写默认 score，失去最后一条合格录像时全部移除。hash 仍仅保存真实成绩。
+- 有任意合格 top 录像的用户参与全部 51 项排行（18 项 top5、24 项 top1、9 项软实力/LSF）；缺项写默认 score，失去最后一条合格录像时全部移除。hash 仍仅保存真实成绩。
 - 锚点 hash 为 `speedranking:top:anchors`，field 同十八项标识，JSON 为 `{value, sample_count}`。每项是该榜前二十名用户均值的平均值；测试不足二十人按实际人数平均，空榜计算为 0，未写入的字段由前端按 0 展示。
 
-单录像新增或改善只与缓存的五条比较；已入选五条的录像变差、失效或删除时，仅对受影响用户和指标从数据库补位。批量加入用窗口函数按用户、等级、指标、NF 取最多五条，再合并缓存；批量移除只补位受影响项。明细改变但均值不变仅写 hash。各榜共用读取与写入 pipeline，zset 写完后有界重算变动小榜的锚点，每项最多二十个 score。
+单录像新增或改善只与缓存的五条比较；已入选五条的录像变差、失效或删除时，仅对受影响用户和指标从数据库补位。批量加入用窗口函数按用户、等级、指标、NF 取最多五条，再合并缓存；批量移除只补位受影响项。均值未变时不更新均值索引，首项或 sum 改变仍更新 top1。各榜共用读取与写入 pipeline，zset 写完后有界重算变动小榜的锚点，每项最多二十个 score。
 
 ### 重建与接口
 
-首次部署、旧 score 编码升级或缓存丢失后执行 `rebuild_top_ranks`，普通查询不自动重建。命令在临时命名空间构建明细、十八个原始索引、实时锚点、九个派生索引和发布元数据，再原子发布三十个正式 key；旧榜可继续读取。参数、部署注意事项和本地初始化入口统一见 [管理命令文档](../../../vitepress_doc/zh/guide/development/management-commands.md#rebuild-top-ranks)。
+首次部署、旧 score 编码升级或缓存丢失后执行 `rebuild_top_ranks`，普通查询不自动重建。命令在临时命名空间构建明细、十八个均值索引、二十四个 top1 索引、实时锚点、九个软实力/LSF 索引和发布元数据，再原子发布五十四个正式 key；旧榜可继续读取。参数、部署注意事项和本地初始化入口统一见 [管理命令文档](../../../vitepress_doc/zh/guide/development/management-commands.md#rebuild-top-ranks)。
 
 - `GET /api/speedranking/top/rank?level=e&stat=t&nf=false&start=0&end=20`：左闭右开，最多一百条，返回 `count` 和 `players`；每个用户为 `{player_id, records}`，`records` 是该用户的完整 hash JSON，小榜参数只决定排序，不筛选返回字段。
 - `GET /api/speedranking/top/player/{player_id}`：一次 HGET 原样返回用户完整纪录，每项保留真实 `videos`；不附加逐项 rank，不构造 `record_count`，没有纪录返回 `{}`。缺项和均值展示由前端处理。

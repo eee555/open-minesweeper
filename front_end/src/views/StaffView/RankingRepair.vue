@@ -7,6 +7,8 @@
                 <option value="saolei_nf">{{ t('local.nf') }}</option>
                 <option value="strict_ng">{{ t('local.strictNg') }}</option>
                 <option value="strict_ng_nf">{{ t('local.strictNgNF') }}</option>
+                <option value="top1">Top1</option>
+                <option value="top1_nf">Top1 (NF)</option>
                 <option value="thrp">{{ t('prop.thrp') }}</option>
                 <option value="nf_ioe">NF IOE</option>
                 <option value="tpe">TPE</option>
@@ -27,6 +29,9 @@
             </select>
             <select v-else-if="rankingName === 'path'" v-model="pathStat" class="base-select" :aria-label="t('local.stat')" :disabled="working">
                 <option v-for="column in pathColumns" :key="column.stat" :value="column.stat">{{ t(`level.${column.level}`) }} {{ column.label }}</option>
+            </select>
+            <select v-else-if="isTop1" v-model="top1Stat" class="base-select" :aria-label="t('local.stat')" :disabled="working">
+                <option v-for="column in top1Columns" :key="column.field" :value="column.field">{{ t(`level.${column.level}`) }} {{ t(`prop.${topStatNames[column.stat]}`) }}</option>
             </select>
             <span v-else-if="rankingName === 'pb_derived'" class="text-secondary">{{ t('local.allDerivedFields') }}</span>
             <select v-else v-model="stat" class="base-select" :aria-label="t('local.stat')" :disabled="working">
@@ -68,22 +73,31 @@ import type { StrictNgRankingName } from '@/services/strictNgRankingService';
 import { formatStrictNgValue, rebuildStrictNgRecord, strictNgFields, strictNgVideoId } from '@/services/strictNgRankingService';
 import { formatThrpValue, rebuildThrpRecord, thrpStats, thrpVideoId } from '@/services/thrpRankingService';
 import type { ThrpStat } from '@/services/thrpRankingService';
+import { formatTop1Value, rebuildTop1Record, top1Columns, top1VideoId } from '@/services/top1RankingService';
+import type { Top1Field } from '@/services/top1RankingService';
+import { topStatNames } from '@/services/topRankingService';
 import { formatTPEValue, rebuildTPERecord, tpeColumns, tpeVideoId } from '@/services/tpeRankingService';
 import type { TPEStat } from '@/services/tpeRankingService';
 
-const rankingName = ref<SaoleiRankingName | StrictNgRankingName | 'thrp' | 'nf_ioe' | 'tpe' | 'path' | 'pb_derived'>('saolei');
+const rankingName = ref<SaoleiRankingName | StrictNgRankingName | 'top1' | 'top1_nf' | 'thrp' | 'nf_ioe' | 'tpe' | 'path' | 'pb_derived'>('saolei');
 const stat = ref<SaoleiField>('bt');
 const thrpStat = ref<ThrpStat>('b');
 const ioeStat = ref<NFIOEStat>('b');
 const tpeStat = ref<TPEStat>('i');
 const pathStat = ref<PathStat>('sum_epath');
+const top1Stat = ref<Top1Field>('sumt');
 const userId = ref<number>();
 const working = ref(false);
 const result = ref<{ value: string; videoId?: number }>();
 const canRebuild = computed(() => userId.value !== undefined && Number.isSafeInteger(userId.value) && userId.value > 0);
 const isStrictNg = computed(() => rankingName.value === 'strict_ng' || rankingName.value === 'strict_ng_nf');
+const isTop1 = computed(() => rankingName.value === 'top1' || rankingName.value === 'top1_nf');
 const fields = computed(() => (isStrictNg.value ? strictNgFields : saoleiFields));
 const selectedLabel = computed(() => {
+    if (isTop1.value) {
+        const column = top1Columns.find((item) => item.field === top1Stat.value);
+        return column ? `${t(`level.${column.level}`)} ${t(`prop.${topStatNames[column.stat]}`)}` : top1Stat.value;
+    }
     if (rankingName.value === 'pb_derived') return t('local.pbDerived');
     if (rankingName.value === 'nf_ioe') return t(`level.${ioeStat.value}`);
     if (rankingName.value === 'path') {
@@ -98,7 +112,7 @@ const selectedLabel = computed(() => {
     return t(`local.${stat.value}`);
 });
 
-watch([rankingName, stat, thrpStat, ioeStat, tpeStat, pathStat, userId], () => {
+watch([rankingName, stat, thrpStat, ioeStat, tpeStat, pathStat, top1Stat, userId], () => {
     result.value = undefined;
 });
 
@@ -107,7 +121,13 @@ async function rebuild() {
     working.value = true;
     result.value = undefined;
     try {
-        if (rankingName.value === 'pb_derived') {
+        if (rankingName.value === 'top1' || rankingName.value === 'top1_nf') {
+            const column = top1Columns.find((item) => item.field === top1Stat.value);
+            if (!column) return;
+            const nf = rankingName.value === 'top1_nf';
+            const record = await rebuildTop1Record(userId.value, column.level, column.stat, nf);
+            result.value = { value: formatTop1Value(record.records, nf, column.level, column.stat), videoId: top1VideoId(record.records, nf, column.level, column.stat) };
+        } else if (rankingName.value === 'pb_derived') {
             const record = await rebuildDerivedPlayer(userId.value);
             result.value = { value: t('local.derivedFields', { count: record.fields }) };
         } else if (rankingName.value === 'thrp') {

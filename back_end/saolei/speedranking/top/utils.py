@@ -1,6 +1,7 @@
 from typing import Literal
 
 TopLevel = Literal['b', 'i', 'e']
+Top1Level = Literal['b', 'i', 'e', 'sum']
 TopStat = Literal['t', 'b', 's']
 MINIMUM_BV = {'b': 10, 'i': 30, 'e': 100}
 STAT_COLUMNS = {'t': 'timems', 'b': 'bvs', 's': 'iqg'}
@@ -17,6 +18,7 @@ def record_field(nf: bool, level: str, stat: str) -> str:
 
 
 RANK_FIELDS = tuple(record_field(nf, level, stat) for nf in (False, True) for level in MINIMUM_BV for stat in STAT_COLUMNS)
+TOP1_FIELDS = tuple(record_field(nf, level, stat) for nf in (False, True) for level in (*MINIMUM_BV, 'sum') for stat in STAT_COLUMNS)
 
 
 def parse_field(field: str):

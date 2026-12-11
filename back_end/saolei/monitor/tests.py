@@ -247,7 +247,7 @@ class ProcessMemoryTests(SimpleTestCase):
 
 
 class RedisMemoryTests(SimpleTestCase):
-    NON_MINIGAME_RANKING_KEYS = 129  # Includes 17 tournament zsets, 3 MEDIA_CACHE_KEYS, 10 TPE and 13 Path keys.
+    NON_MINIGAME_RANKING_KEYS = 153  # Includes 24 top1 zsets, 17 tournament zsets, 3 media, 10 TPE and 13 Path keys.
 
     def redis_client(self, fields=None, sizes=None, total=1000):
         client = MagicMock()
@@ -277,6 +277,7 @@ class RedisMemoryTests(SimpleTestCase):
             'speedranking:strict_ng:records': 25, 'speedranking:strict_ng_nf:sumb': 15,
             'customranking:pluck:c8_8_40:detail': 60, 'tournament:user:score_current': 70, 'video:recent-updates:metadata': 80, 'video:recent-updates': 15,
             'speedranking:top:records': 90, 'speedranking:top:anchors': 10,
+            'speedranking:top:top1:std:sumt': 20,
             'effranking:thrp:records': 10, 'effranking:thrp:b': 20, 'effranking:thrp:i': 30,
             'effranking:thrp:e': 40, 'effranking:thrp:sum': 50, 'effranking:thrp:e_nf': 60,
             'effranking:nf_ioe:records': 10, 'effranking:nf_ioe:b': 20, 'effranking:nf_ioe:i': 30,
@@ -298,7 +299,7 @@ class RedisMemoryTests(SimpleTestCase):
         self.assertEqual(len([key for key in measured if not key.startswith(('speedranking:pb:', 'speedranking:pb_derived:')) and key not in ('video:recent-updates:metadata', 'video:recent-updates')]), self.NON_MINIGAME_RANKING_KEYS + 3 * len(RANKINGS))
         self.assertEqual(len([key for key in measured if key.startswith('speedranking:pb_derived:')]), len(list(PBDerivedCache().keys())))
         self.assertEqual(result['groups']['pb_rankings'], 100)
-        self.assertEqual(result['groups']['other_rankings'], 760)
+        self.assertEqual(result['groups']['other_rankings'], 780)
         for category in ('minigsc', 'weekly_nf', 'weekly_qwc', 'weekly_qwc_nf'):
             for field in ('total', 'best'):
                 self.assertIn(f'tournament:user:{category}_{field}', measured)

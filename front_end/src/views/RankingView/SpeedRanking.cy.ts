@@ -115,6 +115,13 @@ describe('<SpeedRanking /> child routes', () => {
         cy.wait('@top');
         checkImprovementHelp('Each metric selects its own best five');
         checkColorPropagation('TopRanking');
+        cy.intercept('GET', '**/api/speedranking/top/top1/rank*', { count: 0, players: [] }).as('top1');
+        cy.get('.ranking-selector').select('top1');
+        cy.wait('@top1').its('request.query').should('include', { level: 'sum', stat: 't', nf: 'false' });
+        checkImprovementHelp('Each metric selects one best replay');
+        checkColorPropagation('Top1Ranking');
+        cy.get('.ranking-selector').select('top');
+        cy.wait('@top');
         cy.get('[data-cy=ranking-color]').click();
         cy.get('[data-cy=ranking-color]').should('have.attr', 'aria-pressed', 'false');
         cy.get<ComponentWrapper<typeof RankingApp>>('@vue').should((wrapper) => {
