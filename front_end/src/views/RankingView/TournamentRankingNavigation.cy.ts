@@ -24,7 +24,7 @@ describe('Tournament ranking navigation', () => {
             ['gsc', 'gsc_total', '123.456', 'GSC#7'],
             ['minigsc', 'minigsc_total', '234.567', 'MiniGSC#8'],
             ['weekly', 'weekly_total', '345.678', '2026-W12'],
-            ['weekly_eff', 'weekly_eff_total', '456.123', '2026-W13'],
+            ['weeklyEff', 'weekly_eff_total', '456.123', '2026-W13'],
         ]) {
             cy.get('select[aria-label="Tournament ranking"]').select(kind);
             cy.wait('@ranking').its('request.query.sort_by').should('equal', sort);
@@ -34,7 +34,7 @@ describe('Tournament ranking navigation', () => {
                     expect(rows[0][4]).to.equal(`${best} (${edition})`);
                 } else expect(rows[0].slice(-2)).to.deep.equal([best, edition]);
             });
-            cy.wrap(router).its('currentRoute.value.name').should('equal', `ranking_tournament_${kind}`);
+            cy.wrap(router).its('currentRoute.value.name').should('equal', `ranking_tournament_${kind === 'weeklyEff' ? 'weekly_eff' : kind}`);
         }
     });
 });

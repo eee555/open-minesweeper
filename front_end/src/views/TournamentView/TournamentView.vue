@@ -1,8 +1,26 @@
 <template>
     <div v-if="tournamentId === undefined" class="tournament-list-tabs-wrapper">
         <ElTabs v-model="currentListTab" class="tournament-list-tabs" @tab-change="loadTournamentList">
-            <ElTabPane v-for="tab in listTabs" :key="tab.name" :label="t(tab.label)" :name="tab.name" lazy>
-                <TournamentList :tournament-list="tournamentLists[tab.name]" />
+            <ElTabPane key="normal" :label="t('tournament.state.n')" name="normal" lazy>
+                <TournamentList :tournament-list="tournamentLists.normal" />
+            </ElTabPane>
+            <ElTabPane key="gsc" :label="t('tournament.gsc')" name="gsc" lazy>
+                <TournamentList :tournament-list="tournamentLists.gsc" />
+            </ElTabPane>
+            <ElTabPane key="weekly" :label="t('tournament.weekly')" name="weekly" lazy>
+                <TournamentList :tournament-list="tournamentLists.weekly" />
+            </ElTabPane>
+            <ElTabPane key="weeklyEff" :label="t('tournament.weeklyEff')" name="weeklyEff" lazy>
+                <TournamentList :tournament-list="tournamentLists.weeklyEff" />
+            </ElTabPane>
+            <ElTabPane key="other" :label="t('local.other')" name="other" lazy>
+                <TournamentList :tournament-list="tournamentLists.other" />
+            </ElTabPane>
+            <ElTabPane key="pending" :label="t('tournament.state.p')" name="pending" lazy>
+                <TournamentList :tournament-list="tournamentLists.pending" />
+            </ElTabPane>
+            <ElTabPane key="cancelled" :label="t('tournament.state.c')" name="cancelled" lazy>
+                <TournamentList :tournament-list="tournamentLists.cancelled" />
             </ElTabPane>
         </ElTabs>
         <BaseTextButton
@@ -43,18 +61,16 @@ import type { TournamentListCategory, TournamentListFilters } from '@/services/t
 import { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { Tournament } from '@/utils/tournaments';
 
-const { t } = useI18n();
-
 type ListTabName = 'normal' | 'gsc' | 'weekly' | 'weeklyEff' | 'other' | 'pending' | 'cancelled';
 
-const listTabs: { name: ListTabName; label: string; category: TournamentListCategory; filters?: TournamentListFilters }[] = [
-    { name: 'normal', label: 'tournament.listTabs.normal', category: 'normal' },
-    { name: 'gsc', label: 'tournament.listTabs.gsc', category: 'all', filters: { subclass: [TournamentSubclass.GSC, TournamentSubclass.MiniGSC] } },
-    { name: 'weekly', label: 'tournament.listTabs.weekly', category: 'all', filters: { subclass: [TournamentSubclass.Weekly] } },
-    { name: 'weeklyEff', label: 'tournament.listTabs.weeklyEff', category: 'all', filters: { subclass: [TournamentSubclass.WeeklyEff] } },
-    { name: 'other', label: 'tournament.listTabs.other', category: 'all', filters: { subclass: [TournamentSubclass.Unknown] } },
-    { name: 'pending', label: 'tournament.listTabs.pending', category: 'all', filters: { state: [TournamentState.Pending] } },
-    { name: 'cancelled', label: 'tournament.listTabs.cancelled', category: 'all', filters: { state: [TournamentState.Cancelled] } },
+const listTabs: { name: ListTabName; category: TournamentListCategory; filters?: TournamentListFilters }[] = [
+    { name: 'normal', category: 'normal' },
+    { name: 'gsc', category: 'all', filters: { subclass: [TournamentSubclass.GSC, TournamentSubclass.MiniGSC] } },
+    { name: 'weekly', category: 'all', filters: { subclass: [TournamentSubclass.Weekly] } },
+    { name: 'weeklyEff', category: 'all', filters: { subclass: [TournamentSubclass.WeeklyEff] } },
+    { name: 'other', category: 'all', filters: { subclass: [TournamentSubclass.Unknown] } },
+    { name: 'pending', category: 'all', filters: { state: [TournamentState.Pending] } },
+    { name: 'cancelled', category: 'all', filters: { state: [TournamentState.Cancelled] } },
 ];
 const currentListTab = ref<ListTabName>('normal');
 const tournamentLists = ref<Record<ListTabName, Tournament[]>>({
@@ -110,6 +126,14 @@ watch(tournamentId, async (newId) => {
         tournament.value = new Tournament(data);
     }).catch(httpErrorNotification);
 }, { immediate: true });
+
+const i18nMessages = {
+    'zh-cn': { local: { other: '其他' } },
+    en: { local: { other: 'Other' } },
+    es: { local: { other: 'Otro' } },
+};
+
+const { t } = useI18n({ messages: i18nMessages });
 </script>
 
 <style scoped>
