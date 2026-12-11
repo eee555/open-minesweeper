@@ -481,11 +481,6 @@ export default {
         loadFailed: '排行榜加载失败',
         refreshBusy: '排行榜锚点正在刷新，暂时无法执行此操作。请稍候再试。',
     },
-    server: {
-        videoSummary: {
-            title: '录像总量',
-        },
-    },
     software: {
         software_download: '软件下载',
         arbiter: 'Minesweeper Arbiter',

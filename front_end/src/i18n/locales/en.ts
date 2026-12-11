@@ -490,11 +490,6 @@ export default {
         loadFailed: 'Unable to load ranking',
         refreshBusy: 'Ranking anchors are being refreshed. This operation is temporarily unavailable. Please wait a moment and retry.',
     },
-    server: {
-        videoSummary: {
-            title: 'Video Summary',
-        },
-    },
     software: {
         software_download: 'Software Downloads',
         arbiter: 'Minesweeper Arbiter',

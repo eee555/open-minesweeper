@@ -492,11 +492,6 @@ export default {
         loadFailed: 'Imposible cargar la clasificación',
         refreshBusy: 'Se están actualizando los valores de referencia de la clasificación. Espera un momento y vuelve a intentarlo.',
     },
-    server: {
-        videoSummary: {
-            title: 'Total de repeticiones',
-        },
-    },
     software: {
         software_download: 'Descargas de software',
         arbiter: 'Minesweeper Arbiter',
