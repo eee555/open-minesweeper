@@ -18,8 +18,11 @@ import { AccountSaolei } from './saolei';
 import type { AccountSaoleiResponse } from './saolei';
 import { AccountWoM } from './wom';
 import type { AccountWoMResponse } from './wom';
+import { AccountZhihu } from './zhihu';
+import type { AccountZhihuResponse } from './zhihu';
 
 export interface AccountLinksResponse {
+    z?: AccountZhihuResponse | null;
     g?: AccountGitHubResponse | null;
     d?: AccountDiscordResponse | null;
     summary: AccountLinkQueueResponse[];
@@ -33,6 +36,7 @@ export interface AccountLinksResponse {
 }
 
 export class AccountLinks {
+    public z?: AccountZhihu;
     public g?: AccountGitHub;
     public d?: AccountDiscord;
     public summary: AccountLinkQueueResponse[] = [];
@@ -48,6 +52,7 @@ export class AccountLinks {
         if (data === undefined) return;
 
         this.summary = data.summary;
+        this.z = data.z == null ? undefined : new AccountZhihu(data.z);
         this.g = data.g == null ? undefined : new AccountGitHub(data.g);
         this.d = data.d == null ? undefined : new AccountDiscord(data.d);
         this.B = data.B === null ? undefined : new AccountBilibili(data.B);

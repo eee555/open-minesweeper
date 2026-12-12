@@ -2,6 +2,7 @@ from datetime import timedelta
 
 
 TASK_CLEANUP_CONFIGS = [
+    {'task_path': 'accountlink.zhihu.tasks.task_refresh_zhihu_profile', 'expires': timedelta(days=7)},
     {'task_path': 'accountlink.msgames.tasks.task_sync_msgames', 'expires': timedelta(days=7)},
     {'task_path': 'accountlink.saolei.tasks.task_sync_saolei_catalogue', 'expires': timedelta(days=7)},
     {'task_path': 'tournament.weekly_eff.tasks.task_weekly_eff_finish', 'expires': timedelta(days=30)},

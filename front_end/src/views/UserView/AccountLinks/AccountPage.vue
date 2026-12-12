@@ -31,6 +31,7 @@
                     <MsgamesPanel v-else-if="selected === 'a'" :key="selected" :verified="verified" :info="links.a" @refresh="refresh" />
                     <WoMPanel v-else-if="selected === 'w'" :key="selected" :verified="verified" :info="links.w" :owner="managesLinkedAccounts" @refresh="refresh" />
                     <BilibiliPanel v-else-if="selected === 'B'" :key="selected" :verified="verified" :info="links.B" :owner="managesLinkedAccounts" @refresh="refresh" />
+                    <ZhihuPanel v-else-if="selected === 'z'" :key="selected" :verified="verified" :info="links.z" :owner="managesLinkedAccounts" @refresh="refresh" />
                     <MineracerPanel v-else-if="selected === 'm'" :info="links.m" />
                     <ClassicPanel v-else-if="selected === 'x'" :info="links.x" />
                     <GitHubPanel v-else-if="selected === 'g' && links.g" :info="links.g" :owner="ownPage" @refresh="refresh" />
@@ -46,6 +47,7 @@
                     <BilibiliLink v-else-if="selected === 'B'" v-model="drafts.B" :sending="sending.B" :error="errors.B" @submit="submitLink('B')" />
                     <QQLink v-else-if="selected === 'q'" v-model="drafts.q" :sending="sending.q" :error="errors.q" @submit="submitLink('q')" />
                     <DiscordLink v-else-if="selected === 'd'" v-model="drafts.d" :sending="sending.d" :error="errors.d" @submit="submitLink('d')" />
+                    <ZhihuLink v-else-if="selected === 'z'" v-model="drafts.z" :sending="sending.z" :error="errors.z" @submit="submitLink('z')" />
                 </template>
                 <p v-else class="text-secondary">
                     {{ t('local.noPublicLink') }}
@@ -72,6 +74,7 @@ import SaoleiLink from './linking/SaoleiLink.vue';
 import { useClassicLink } from './linking/useClassicLink';
 import { useMineracerLink } from './linking/useMineracerLink';
 import WomLink from './linking/WomLink.vue';
+import ZhihuLink from './linking/ZhihuLink.vue';
 import BilibiliPanel from './panels/BilibiliPanel.vue';
 import ClassicPanel from './panels/ClassicPanel.vue';
 import GitHubPanel from './panels/GitHubPanel.vue';
@@ -80,6 +83,7 @@ import MsgamesPanel from './panels/MsgamesPanel.vue';
 import PrivatePanel from './panels/PrivatePanel.vue';
 import SaoleiPanel from './panels/SaoleiPanel.vue';
 import WoMPanel from './panels/WoMPanel.vue';
+import ZhihuPanel from './panels/ZhihuPanel.vue';
 import PlatformGrid from './PlatformGrid.vue';
 import { useActivePanel } from './useActivePanel';
 

@@ -1,9 +1,11 @@
 from datetime import datetime
+from functools import partial
 import logging
 import re
 from typing import Literal
 
 from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseNotFound
 from django.views.decorators.cache import never_cache
 from django_ratelimit.decorators import ratelimit
@@ -23,6 +25,9 @@ from .mineracer.sessions import poll_mineracer_account_link_session, start_miner
 from .models import AccountBilibili, AccountClassicMinesweeper, AccountDiscord, AccountLinkQueue, AccountMineracer, AccountMinesweeperGames, AccountQQ, AccountSaolei, AccountWorldOfMinesweeper, PLATFORM_CONFIG
 from .services import delete_account, is_memorial_admin, query_account_link_queue_page, unverify_account_link, update_account, verify_account_link
 from .utils import Platform, PRIVATE_PLATFORMS
+from .zhihu.schema import AccountZhihuOut
+from .zhihu.tasks import enqueue_profile_refresh
+from .zhihu.utils import normalize_zhihu_id
 
 router = Router()
 logger = logging.getLogger('accountlink')
@@ -82,6 +87,7 @@ class AccountLinkCompleteOut(Schema):
     w: AccountWoMOut | None = None
     q: AccountQQOut | None = None
     g: GitHubAccountOut | None = None
+    z: AccountZhihuOut | None = None
 
 
 class AccountLinkCreateIn(Schema):
@@ -91,6 +97,8 @@ class AccountLinkCreateIn(Schema):
     @field_validator('identifier')
     @classmethod
     def valid_identifier(cls, value: str, info: ValidationInfo):
+        if info.data.get('platform') == Platform.ZHIHU:
+            return normalize_zhihu_id(value)
         if info.data.get('platform') == Platform.DISCORD and not re.fullmatch(r'[1-9][0-9]{0,19}', value):
             raise ValueError('Expected a Discord numeric User ID of up to 20 digits.')
         return value
@@ -125,7 +133,9 @@ def verify_link(request, data: AccountLinkVerifyIn = Form(...)):  # noqa: B008
     """
     user, created = verify_account_link(data.id, data.platform, data.identifier, request.user.pk)
     retry_empty_msgames = data.platform == Platform.MSGAMES and not user.account_msgames.name.strip()
-    if data.platform != Platform.SAOLEI and (created or retry_empty_msgames):
+    if data.platform == Platform.ZHIHU and created:
+        transaction.on_commit(partial(enqueue_profile_refresh, data.identifier, user.pk), robust=True)
+    elif data.platform not in (Platform.SAOLEI, Platform.ZHIHU) and (created or retry_empty_msgames):
         try:
             update_account(data.platform, user)
         except Exception:
@@ -190,18 +200,7 @@ def get_account_links(request, user_id: int):
     if not can_view_private:
         accountlinks = accountlinks.filter(verified=True).exclude(platform__in=PRIVATE_PLATFORMS)
 
-    data = {
-        'summary': list(accountlinks),
-        Platform.BILIBILI.value: None,
-        Platform.SAOLEI.value: None,
-        Platform.MSGAMES.value: None,
-        Platform.MINERACER.value: None,
-        Platform.CLASSIC.value: None,
-        Platform.DISCORD.value: None,
-        Platform.WOM.value: None,
-        Platform.QQ.value: None,
-        Platform.GITHUB.value: None,
-    }
+    data = {'summary': list(accountlinks), **dict.fromkeys(PLATFORM_CONFIG)}
 
     for accountlink in accountlinks:
         if accountlink.verified:

@@ -143,6 +143,7 @@ export default {
     new: '新',
     old: '旧',
     platform: {
+        z: '知乎',
         g: 'GitHub',
         a: '@:website.msgames',
         B: '@:website.bilibili',
@@ -295,6 +296,16 @@ export default {
         bbbvInTotal: '共{0}个@:{\'prop.bv\'}',
     },
     errorMsg: {
+        zhihu: {
+            title: '知乎资料更新失败',
+            invalid_id: '请输入 32 位十六进制知乎用户 ID。',
+            not_found: '未能取得该知乎账号的公开资料，已验证关联仍然保留。',
+            rate_limit: '知乎或 Reader 暂时限流，请稍后重试。',
+            timeout: '获取知乎资料超时，请稍后重试。',
+            upstream: '知乎或 Reader 暂不可用，请稍后重试。',
+            response: '知乎资料响应无效，已保留上次资料。',
+            update_not_supported: '请在知乎关联面板中更新资料。',
+        },
         file: {
             title: '文件解析失败！',
             collision: '文件已存在',
