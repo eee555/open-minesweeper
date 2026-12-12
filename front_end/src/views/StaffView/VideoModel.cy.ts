@@ -11,8 +11,8 @@ afterEach(() => {
     csrfInterceptor = undefined;
 });
 
-function loadVideo(reason = '') {
-    cy.intercept('GET', '/api/video/admin/detail/12', { id: 12, state: reason ? 'b' : 'c', video__freeze_reason: reason }).as('detail');
+function loadVideo(reason = '', state = reason ? 'b' : 'c') {
+    cy.intercept('GET', '/api/video/admin/detail/12', { id: 12, state, video__freeze_reason: reason }).as('detail');
     cy.mount(VideoModel, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
     cy.get('[data-cy=video-id] input').clear();
     cy.get('[data-cy=video-id] input').type('12');
@@ -20,7 +20,13 @@ function loadVideo(reason = '') {
     cy.wait('@detail');
 }
 
-describe('staff video freezing', () => {
+function installApprovalCsrf() {
+    cy.clearCookie('csrftoken');
+    csrfInterceptor = installAdminCsrfInterceptor($axios, () => true);
+    cy.intercept('GET', '/api/userprofile/admin/csrf', { csrf_token: 'approve-token' }).as('approveAccess');
+}
+
+describe('staff video review actions', () => {
     it('keeps the field unselected until staff chooses the value to save', () => {
         cy.intercept('POST', '**/video/set/', { body: {} }).as('saveField');
         loadVideo();
@@ -96,40 +102,42 @@ describe('staff video freezing', () => {
         cy.get('[data-cy=freeze-video]').should('not.be.disabled');
     });
 
-    it('requires a frozen video before unfreezing', () => {
+    it('requires a loaded pending or frozen video before approval', () => {
         loadVideo();
-        cy.get('[data-cy=unfreeze-video]').should('be.disabled');
+        cy.get('[data-cy=approve-video]').should('be.disabled');
     });
 
-    it('unfreezes with CSRF and clears the reason', () => {
-        cy.intercept('GET', '/api/video/admin/unfreeze', { csrf_token: 'unfreeze-token' }).as('unfreezeAccess');
-        cy.intercept('POST', '/api/video/admin/unfreeze', (request) => {
-            expect(request.headers['x-csrftoken']).to.equal('unfreeze-token');
-            expect(request.headers['content-type']).to.contain('application/json');
-            expect(request.body).to.deep.equal({ id: 12 });
-            request.reply({ id: 12, state: 'd', freeze_reason: '' });
-        }).as('unfreeze');
-        loadVideo('Original reason');
-        cy.get('[data-cy=unfreeze-video]').should('not.be.disabled');
-        cy.get('[data-cy=unfreeze-video]').click();
-        cy.wait('@unfreezeAccess');
-        cy.wait('@unfreeze');
-        cy.closeElNotifications();
-        cy.get('[data-cy=video-detail]').should('contain.text', 'd');
-        cy.get('[data-cy=video-detail]').should('not.contain.text', 'Original reason');
-        cy.get('[data-cy=freeze-reason]').should('have.value', '');
-        cy.get('[data-cy=unfreeze-video]').should('be.disabled');
-    });
+    for (const state of ['a', 'b']) {
+        it(`approves state ${state} with CSRF and preserves the saved freeze reason`, () => {
+            installApprovalCsrf();
+            cy.intercept('POST', '/api/video/admin/approve', (request) => {
+                expect(request.headers['x-csrftoken']).to.equal('approve-token');
+                expect(request.headers['content-type']).to.contain('application/json');
+                expect(request.body).to.deep.equal({ id: 12 });
+                request.reply({ id: 12, state: 'd', freeze_reason: 'Original reason' });
+            }).as('approve');
+            loadVideo('Original reason', state);
+            cy.get('[data-cy=approve-video]').should('not.be.disabled');
+            cy.get('[data-cy=approve-video]').click();
+            cy.wait('@approveAccess');
+            cy.wait('@approve');
+            cy.closeElNotifications();
+            cy.get('[data-cy=video-detail]').should('contain.text', 'd');
+            cy.get('[data-cy=video-detail]').should('contain.text', 'Original reason');
+            cy.get('[data-cy=freeze-reason]').should('have.value', 'Original reason');
+            cy.get('[data-cy=approve-video]').should('be.disabled');
+        });
+    }
 
-    it('keeps frozen details when unfreezing fails', () => {
-        cy.intercept('GET', '/api/video/admin/unfreeze', { csrf_token: 'unfreeze-token' });
-        cy.intercept('POST', '/api/video/admin/unfreeze', { statusCode: 409, body: { detail: 'Conflict' } }).as('unfreeze');
+    it('keeps frozen details when approval fails', () => {
+        installApprovalCsrf();
+        cy.intercept('POST', '/api/video/admin/approve', { statusCode: 409, body: { detail: 'Conflict' } }).as('approve');
         loadVideo('Original reason');
-        cy.get('[data-cy=unfreeze-video]').click();
-        cy.wait('@unfreeze');
+        cy.get('[data-cy=approve-video]').click();
+        cy.wait('@approve');
         cy.closeElNotifications();
         cy.get('[data-cy=video-detail]').should('contain.text', 'Original reason');
         cy.get('[data-cy=freeze-reason]').should('have.value', 'Original reason');
-        cy.get('[data-cy=unfreeze-video]').should('not.be.disabled');
+        cy.get('[data-cy=approve-video]').should('not.be.disabled');
     });
 });

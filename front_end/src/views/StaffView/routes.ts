@@ -22,6 +22,11 @@ export const staffRoutes: RouteRecordRaw[] = [
         component: () => import('./VideoModel.vue'),
     },
     {
+        path: 'video-review',
+        name: 'staff-video-review',
+        component: () => import('./VideoReview.vue'),
+    },
+    {
         path: 'accountlink',
         name: 'staff-accountlink',
         component: () => import('./AccountLink.vue'),
