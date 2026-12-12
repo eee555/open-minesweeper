@@ -17,9 +17,9 @@ describe('<AccountLinks page />', () => {
         cy.intercept('GET', '**/api/accountlink/1', { body: emptyLinks }).as('links');
         mountAccountLink(App, { userId: 1 });
         cy.wait('@links');
-        cy.get('.account-platform-grid button').should('have.length', 9);
+        cy.get('.account-platform-grid button').should('have.length', 10);
         cy.get('.account-platform-grid button').should(($buttons) => {
-            expect(Array.from($buttons, (button) => button.dataset.platform)).to.deep.equal(['c', 'a', 'w', 'B', 'm', 'x', 'g', 'q', 'd']);
+            expect(Array.from($buttons, (button) => button.dataset.platform)).to.deep.equal(['c', 'a', 'w', 'B', 'z', 'm', 'x', 'g', 'q', 'd']);
         });
         cy.get('.account-platform-icon').should('have.css', 'opacity', '0.5');
         cy.get('[data-platform=c]').should('have.attr', 'aria-pressed', 'true');
@@ -53,8 +53,8 @@ describe('<AccountLinks page />', () => {
         cy.intercept('GET', '**/api/accountlink/1', { body: emptyLinks }).as('links');
         mountAccountLink(App, { userId: 1 });
         cy.wait('@links');
-        for (const [index, platform] of ['c', 'a', 'w', 'B', 'q', 'd'].entries()) {
-            const identifier = platform === 'd' ? '18446744073709551615' : '123';
+        for (const [index, platform] of ['c', 'a', 'w', 'B', 'q', 'd', 'z'].entries()) {
+            const identifier = platform === 'z' ? '000000000000000000000000000000ab' : platform === 'd' ? '18446744073709551615' : '123';
             cy.intercept('POST', '**/api/accountlink/create/', { body: { id: index + 1, platform, identifier, userprofile: 1, verified: false } }).as(`add${platform}`);
             cy.get(`[data-platform=${platform}]`).click();
             cy.get(`[data-platform=${platform}] .account-platform-icon`).should('have.css', 'opacity', '0.5');
@@ -85,7 +85,7 @@ describe('<AccountLinks page />', () => {
         cy.get('[data-platform=d] .account-platform-icon, [data-platform=q] .account-platform-icon').each(($icon) => {
             cy.wrap($icon).should('have.css', 'opacity', '1');
         });
-        cy.get('.account-platform-grid button').should('have.length', 9);
+        cy.get('.account-platform-grid button').should('have.length', 10);
     });
 
     it('stops Classic polling when switching away and restores it on return', () => {

@@ -143,6 +143,7 @@ export default {
     new: 'Nuevo',
     old: 'Antiguo',
     platform: {
+        z: 'Zhihu',
         g: 'GitHub',
         a: '@:website.msgames',
         B: '@:website.bilibili',
@@ -298,6 +299,16 @@ export default {
         bbbvInTotal: '{0} @:prop.bv en total',
     },
     errorMsg: {
+        zhihu: {
+            title: 'No se pudo actualizar el perfil de Zhihu',
+            invalid_id: 'Introduce un ID de usuario de Zhihu de 32 caracteres hexadecimales.',
+            not_found: 'No se pudo obtener el perfil público de Zhihu. Se conserva el vínculo verificado.',
+            rate_limit: 'Zhihu o Reader limita temporalmente las solicitudes. Inténtalo más tarde.',
+            timeout: 'La solicitud del perfil de Zhihu agotó el tiempo de espera. Inténtalo más tarde.',
+            upstream: 'Zhihu o Reader no está disponible temporalmente. Inténtalo más tarde.',
+            response: 'La respuesta del perfil de Zhihu no es válida. Se conserva el perfil anterior.',
+            update_not_supported: 'Actualiza el perfil desde el panel de la cuenta de Zhihu.',
+        },
         file: {
             title: 'Error al analizar el archivo',
             collision: 'El archivo ya existe',

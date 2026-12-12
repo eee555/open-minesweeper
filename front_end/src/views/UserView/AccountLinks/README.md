@@ -19,6 +19,10 @@ QQ 区域在本人页面额外提供 `QQLoginManager`，管理独立的 `userpro
 
 GitHub 使用 `linking/GitHubLink.vue` 发起 OAuth，回到本人的关联页后由 `AccountPage.vue` 显示受控结果并选中 GitHub 平台。`panels/GitHubPanel.vue` 默认仅展示公开数字 ID，用户点击后通过原生 fetch 直接匿名获取公开用户名，不使用本站 axios、Cookie 或持久缓存；网络失败保留已验证 ID。本人可解除关联，管理员沿用后台解除关联接口。
 
+知乎使用 `linking/ZhihuLink.vue`，只接受 32 位十六进制 ID，提交前去除首尾空白并转小写。获取 ID 的折叠说明使用 `IdGuideZhihu1.png`、`IdGuideZhihu2.png`，用户自行访问 `https://www.zhihu.com/api/v4/members/{url_token}` 并复制顶层 `id`；本站不发起第三方查询或自动填值。三种语言共用截图，分别提供步骤与替代文本。
+
+`panels/ZhihuPanel.vue` 公开显示已验证 ID、昵称及可用主页链接，资料尚未取得时仍保留已验证状态。本人及纪念账号管理员可通过 `zhihuService.ts` 入队刷新，复用两秒任务轮询与 `AccountLinkTaskError` 的本地化展示。切换平台、目标账号或关闭页面时中止浏览器等待，不取消服务器任务。后台维护与部署见[后端 README](../../../../../back_end/saolei/accountlink/README.md#知乎)。
+
 `store.isMemorialProfileAdmin` 是「管理员访问纪念账号主页」的唯一判断：已关联账号的同步、导入、资料刷新与自动同步控件据此与本人一致，WoM／Bilibili 刷新还会把 `store.player.id` 作为 `user_id` 提交到 `POST /api/accountlink/update/`。新建关联表单、确认会话、OAuth 回跳和 GitHub 解绑仍使用 `ownPage`，只限本人。各面板另外校验关联账号的 `parent` 属于当前主页用户。
 
 ## 图标来源
@@ -31,24 +35,26 @@ GitHub 使用 `linking/GitHubLink.vue` 发起 OAuth，回到本人的关联页�
 | 国际网 | [官网 favicon](https://minesweepergame.com/favicon.ico) |
 | WoM | [官方 SVG](https://minesweeper.online/img/minesweeper-online.svg) |
 | Bilibili | [官方 favicon](https://www.bilibili.com/favicon.ico) |
+| 知乎 | [Font Awesome Free Brands 6.7.2，经 jsDelivr 加载](https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/brands/zhihu.svg) |
 | Mineracer | [官网 SVG favicon](https://mineracer.com/favicon.svg) |
 | 95 经典扫雷 | 已有本地 `Classic95Icon` |
 | QQ | [QQ 互联标识](https://wiki.connect.qq.com/wp-content/uploads/2013/10/03_qq_symbol-1-250x300.png) |
 | Discord | [Font Awesome Free Brands 6.7.2，经 jsDelivr 加载](https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/brands/discord.svg) |
 | GitHub | [Font Awesome Free Brands 6.7.2，经 jsDelivr 加载](https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/brands/github.svg) |
 
-外链图标不下载到项目素材目录。GitHub / Discord 使用 CSS mask 随主题着色，必须由 CDN 返回 `Access-Control-Allow-Origin`，否则浏览器会拦截跨域遮罩；npmmirror 未设置该响应头，因此改用 jsDelivr。图标按 [CC BY 4.0](https://fontawesome.com/license/free) 授权，品牌商标归各自所有者。中国大陆真实网络下的加载及显示效果仍需人工确认。
+外链图标不下载到项目素材目录。GitHub / Discord / 知乎使用 CSS mask 随主题着色，必须由 CDN 返回 `Access-Control-Allow-Origin`，否则浏览器会拦截跨域遮罩；npmmirror 未设置该响应头，因此改用 jsDelivr。图标按 [CC BY 4.0](https://fontawesome.com/license/free) 授权，品牌商标归各自所有者。中国大陆真实网络下的加载及显示效果仍需人工确认。
 
 ## 组件测试
 
 | 文件 | 行为范围 |
 | --- | --- |
-| `App.cy.ts` | 固定导航顺序、键盘选择、草稿、六个平台的提交参数、待验证状态与图标反馈、刷新和 KeepAlive |
+| `App.cy.ts` | 固定导航顺序、键盘选择、草稿、各手填平台的提交参数、待验证状态与图标反馈、刷新和 KeepAlive |
 | `App.states.cy.ts` | 加载重试、无 summary 的已有绑定、跨平台/用户异步隔离、私密查看权限、管理员在纪念账号主页的同步控件 |
-| `linking/Forms.cy.ts` | 六个独立表单的校验、字符串保留、回车提交、发送中禁用与失败后编辑 |
+| `linking/Forms.cy.ts` | 各平台表单的校验、输入规范化、字符串保留、回车提交、发送中禁用与失败后编辑 |
 | `linking/ConfirmationFlows.cy.ts` | Classic / Mineracer 的确认、冲突/过期重试、跨平台保留会话及完成后只刷新一次 |
 | `panels/Profiles.cy.ts` | 资料、空值格式、国际网资料暂缺、同步错误、未验证状态与纪念账号代管权限 |
 | `panels/SaoleiPanel.cy.ts` | 资料、统一录像列表入口、本人/纪念账号管理员导入与访客只读、自动同步受控保存和失败回退 |
+| `Zhihu.cy.ts` | 两张 ID 指引截图、公开只读资料、错误本地化及离开面板后的异步隔离 |
 
 在 `front_end` 下运行；代理不自动执行 Cypress：
 

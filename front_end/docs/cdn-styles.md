@@ -44,6 +44,24 @@
 
 缓存与响应头继承依据：[Nginx map](https://nginx.org/en/docs/http/ngx_http_map_module.html)、[Nginx add_header](https://nginx.org/en/docs/http/ngx_http_headers_module.html)、[Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control)。
 
+## HTTP/2 分发
+
+`back_end/saolei/default.conf` 的 HTTPS 监听使用 `listen 443 ssl http2;`，兼容生产 Nginx 1.24。浏览器通过 TLS ALPN 协商 HTTP/2，不支持的客户端继续使用 HTTP/1.1。现有 gzip、缓存和 API 转发规则保持原配置。
+
+HTTP/2 允许同一连接并发传输多个资源，适合当前较多的小型 JS/CSS 分块；首次访问、新版本更新和首次打开其他页面时可能受益。服务器带宽限制仍然存在，本地缓存已命中的文件不需要网络传输，因此不依靠 HTTP/2 提速。
+
+部署前先运行 `nginx -V 2>&1`，确认包含 `--with-http_v2_module`。将修改后的 `default.conf` 部署到 `/etc/nginx/conf.d/default.conf`，再执行：
+
+```bash
+sudo nginx -t && sudo nginx -s reload
+```
+
+部署后在浏览器 Network 面板显示 Protocol 列，确认本站实际联网的 JS/CSS 请求显示 `h2`；缓存命中的行可能显示此前存储的协议信息，应以新网络请求为准。对比冷加载时暂时禁用缓存，并保持相同网络和页面条件；检查正常缓存体验时重新启用缓存。
+
+服务器的 curl 若支持 HTTP/2，也可以运行 `curl --http2 -I https://openms.top/`，确认返回 `HTTP/2 200`。`--http2` 仍允许协议回退，仅命令退出成功不能证明已协商 HTTP/2。该修改无需重新打包前端；若需回退，将监听恢复为 `listen 443 ssl;` 并检查、重载 Nginx。
+
+配置依据：[Nginx listen](https://nginx.org/en/docs/http/ngx_http_core_module.html#listen)、[HTTP/2 模块及 ALPN](https://nginx.org/en/docs/http/ngx_http_v2_module.html)。升级 Nginx 到 1.25.1+ 后可改用 `listen 443 ssl;` 配合 `http2 on;`，当前 1.24 不使用该新指令。
+
 ## 方案依据
 
 调查了项目现有导入和 [vite-plugin-cdn-import](https://github.com/mmf-fe/vite-plugin-cdn-import)。该插件面向 JS 全局变量替换；其文档没有覆盖此次需要的样式超时、字体检测和本站副本处理，因此本项目使用 Vite 官方插件接口与浏览器原生资源事件，不新增运行时依赖。

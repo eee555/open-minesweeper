@@ -20,6 +20,7 @@ export const AccountLinkPlatform = {
     QQ: 'q',
     Saolei: 'c',
     WoM: 'w',
+    Zhihu: 'z',
 } as const;
 export type AccountLinkPlatform = typeof AccountLinkPlatform[keyof typeof AccountLinkPlatform];
 
@@ -30,6 +31,7 @@ export const manualAccountLinkPlatforms = [
     AccountLinkPlatform.QQ,
     AccountLinkPlatform.Saolei,
     AccountLinkPlatform.WoM,
+    AccountLinkPlatform.Zhihu,
 ] as const;
 
 export const privateAccountLinkPlatforms = [AccountLinkPlatform.QQ, AccountLinkPlatform.Discord] as const;
@@ -75,6 +77,13 @@ export const platformlist = {
         isPrivate: false,
         url: 'https://www.bilibili.com/',
         profile: bilibiliProfile,
+    },
+    [AccountLinkPlatform.Zhihu]: {
+        id: AccountLinkPlatform.Zhihu,
+        src: 'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/brands/zhihu.svg',
+        mask: true,
+        isPrivate: false,
+        url: 'https://www.zhihu.com/',
     },
     [AccountLinkPlatform.Mineracer]: {
         id: AccountLinkPlatform.Mineracer,
