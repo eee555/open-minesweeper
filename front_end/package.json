@@ -82,7 +82,7 @@
     "@types/validator": "13.15.11",
     "@vitejs/plugin-vue": "6.1.1",
     "@vue/test-utils": "2.6.0",
-    "cypress": "16.4.0",
+    "cypress": "16.5.1",
     "cypress-if": "1.17.1",
     "cypress-intercept-formdata": "1.0.0",
     "cypress-real-events": "1.15.1",
