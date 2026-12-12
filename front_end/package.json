@@ -110,7 +110,7 @@
     "vite-plugin-singlefile": "2.3.4",
     "vite-plugin-wasm": "3.6.0",
     "vitest": "5.1.2",
-    "vue-component-type-helpers": "3.3.14",
+    "vue-component-type-helpers": "3.4.1",
     "vue-tsc": "3.3.14"
   }
 }
