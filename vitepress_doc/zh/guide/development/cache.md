@@ -9,7 +9,7 @@ description: 开源扫雷网Redis/Django缓存结构详解，包括录像队列�
 
 知乎关联不新增 Redis 或浏览器缓存。`accountlink.AccountZhihu` 保存 32 位字符串 ID、本站归属、昵称、`url_token` 和上次成功更新日期；未取得资料时日期为空，不保存头像、统计或原始响应。SDK 客户端仅在 worker 进程内复用以保留 Reader 请求间隔，不缓存资料。
 
-资料任务保存在既有 `DBTaskResult` 中，参数为知乎 ID、本站用户 ID 和申请行 ID；三者相同的 READY/RUNNING 任务复用。成功任务（含受控业务失败结果）保留七天，FAILED 保留排查；不使用 Redis 进度键。业务规则与部署见 [accountlink README](../../../../back_end/saolei/accountlink/README.md#知乎)。
+资料任务保存在既有 `DBTaskResult` 中，参数为知乎 ID、本站用户 ID 和申请行 ID；三者相同的 READY/RUNNING 任务复用。成功任务（含受控业务失败结果）保留七天，FAILED 保留排查；不使用 Redis 进度键。业务规则与部署见 [accountlink README](https://github.com/eee555/open-minesweeper/blob/dev/back_end/saolei/accountlink/README.md#知乎)。
 
 ## 录像分享预览
 

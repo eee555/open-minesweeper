@@ -628,7 +628,7 @@ python manage.py db_worker_robust --queue-name default --interval 2
 
 扫雷网手动目录刷新使用 `accountlink.saolei.tasks.task_sync_saolei_catalogue`，需要 worker 正常运行；API 只入队及查询，前端每两秒轮询。关闭页面不取消任务；成功任务由既有清理流程保留七天，失败任务保留排查。定时目录同步仍由 APScheduler 直接执行，文件导入另走每小时任务。详见[录像与账号数据](./cache.md#录像与账号数据)。
 
-知乎资料更新使用 `accountlink.zhihu.tasks.task_refresh_zhihu_profile`，审核后或手动刷新时入队，需 worker 正常运行，没有周期更新任务。去重与清理规则见[知乎关联资料](./cache.md#知乎关联资料)，SDK 配置及部署见 [accountlink README](../../../../back_end/saolei/accountlink/README.md#知乎)。
+知乎资料更新使用 `accountlink.zhihu.tasks.task_refresh_zhihu_profile`，审核后或手动刷新时入队，需 worker 正常运行，没有周期更新任务。去重与清理规则见[知乎关联资料](./cache.md#知乎关联资料)，SDK 配置及部署见 [accountlink README](https://github.com/eee555/open-minesweeper/blob/dev/back_end/saolei/accountlink/README.md#知乎)。
 
 ### `refresh_monitor_snapshot` {#refresh-monitor-snapshot}
 
