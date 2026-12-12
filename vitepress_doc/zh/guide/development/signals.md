@@ -58,6 +58,8 @@ worker 跳过已删除或状态不再匹配的对象，以及已退订或无可�
 
 top 原始十八项统一参与用户集合，并以变换后的均值作为降序索引。共同写入后先按已发布锚点局部更新该用户的软实力；实时锚点数值变化时发送 `speedranking.top.events.soft_refresh_requested`，由 `top.signals` 创建 `task_refresh_soft_ranks`。任务执行时有其他同路径 READY 任务就正常跳过，否则取得单机独占准入，九次加权合并后统一发布。相关 HTTP 写入口在事务前取得共享准入并覆盖 on_commit 回调；刷新期间新 HTTP 写请求返回有业务原因的 503，后台业务等待而不拒绝。接口、锁路径和运维限制见 `back_end/saolei/speedranking/README.md`。
 
+top1 不新增接收器，沿用同一单录像与批量更新链路，从共享明细的首项生成二十四个索引。变更判断独立于 top5 均值，首项变化时即更新对应单项及 sum；成员加入或退出时同步全部 top1 索引。top1 自身不计算锚点或发布新闻，也不改变 LSF。
+
 NF 是独立维度，由 `VideoModel.flag == 0` 判断，不再使用模式 `12`；`flag` 为空不视为 NF。`UserMS` 不维护 NF 或原模式的子计数。`videomanager` 捕获 `flag` 变化并更新队列；`customranking` 不需要 NF 信息，不监听此字段。批量转换旧模式后需显式刷新统计及缓存，步骤见 `back_end/saolei/msuser/refactor.md`。
 
 效率榜由独立 `effranking.signals` 监听录像保存和删除，复用 `_old_values` 及 `update_fields` 分别判断四榜影响范围：Thrp 监控有效点击、BV 和上传时间；NF IOE、TPE 系列监控实际 `left/right/double`、BV 和用时，仅 NF IOE 另用 `flag=0` 判断 NF 资格；Path 监控 `path/cpath/epath`，不依赖 BV、用时或 NF。提交后只读取一次持久化录像，四榜共用 Redis 读取/写入 pipeline，各自处理选优和必要补位。Thrp 的高级 NF 项重建满分录像 ID 列表或最佳一局；NF IOE 满分单项比较用时，满分 sum 只比较高级用时；TPE 系列按各自公式独立选优，合计要求对应中高级均有纪录；Path 三指标各自选优，合计要求对应三级别齐备，NULL 独立排除、0 有效。回滚不更新 Redis。绑定/解绑标识和比赛公开显式调用批量 service。异常记录上下文和堆栈后继续抛出，见 `back_end/saolei/effranking/README.md`。Thrp、NF IOE、Path 在单录像与批量加入路径发布成绩变优的 `eff` 分区新闻，TPE 系列不发布；补位变差、批量移除、管理员单项修复和全量重建不发送该信号。

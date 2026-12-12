@@ -11,6 +11,7 @@ export const rankingRoutes: RouteRecordRaw[] = [
         children: [
             { path: 'lsf', name: 'ranking_speed_lsf', component: () => import('./LSFRanking.vue') },
             { path: 'top', name: 'ranking_speed_top', component: () => import('./TopRanking.vue') },
+            { path: 'top1', name: 'ranking_speed_top1', component: () => import('./Top1Ranking.vue') },
             { path: 'saolei', name: 'ranking_speed_saolei', component: () => import('./SaoleiRanking.vue') },
             { path: 'strict_ng', name: 'ranking_speed_strict_ng', component: () => import('./StrictNgRanking.vue') },
             { path: 'pb', name: 'ranking_speed_pb', component: () => import('./PBRanking.vue') },
@@ -57,7 +58,7 @@ export const rankingRoutes: RouteRecordRaw[] = [
             { path: 'gsc', name: 'ranking_tournament_gsc', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'gsc' } },
             { path: 'minigsc', name: 'ranking_tournament_minigsc', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'minigsc' } },
             { path: 'weekly', name: 'ranking_tournament_weekly', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'weekly' } },
-            { path: 'weekly-eff', name: 'ranking_tournament_weekly_eff', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'weekly_eff' } },
+            { path: 'weekly-eff', name: 'ranking_tournament_weekly_eff', component: () => import('./TournamentRankingTable.vue'), props: { kind: 'weeklyEff' } },
         ],
     },
     {

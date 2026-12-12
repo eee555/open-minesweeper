@@ -20,7 +20,7 @@ _write_paths = re.compile(
     r'api/video/admin/(?:delete|freeze|unfreeze)/?|'
     r'api/common/admin/memorial/users/\d+/videos/?|'
     r'api/tournament/gsc/history/prepare/?|api/tournament/gsc/history/participants/\d+/(?:identifier|videos)/?|'
-    r'api/speedranking/top/admin/rebuild_record/?|'
+    r'api/speedranking/top/(?:top1/)?admin/rebuild_record/?|'
     r'dangerzone/(?:create_video|bind_identifier|unbind_identifier|delete_identifier|flush_database)/?)$',
 )
 

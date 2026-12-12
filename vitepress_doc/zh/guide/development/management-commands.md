@@ -334,7 +334,7 @@ python manage.py rebuild_pb_derived_ranks
 
 位置：`speedranking/management/commands/rebuild_top_ranks.py`
 
-从录像数据库重建 top 原始榜、锚点及软实力/LSF 派生榜。`--batch-size` 默认 100，必须为正数。
+从录像数据库重建 top 前五明细、十八个均值索引、二十四个 top1 索引、锚点及软实力/LSF 派生榜。`--batch-size` 默认 100，必须为正数。
 
 ```bash
 python manage.py rebuild_top_ranks
@@ -343,6 +343,18 @@ python manage.py rebuild_top_ranks
 首次建榜或缓存丢失后执行，查询不自动回源。命令构建临时榜后原子发布，失败保留旧榜；强制终止可能遗留临时数据。重建期间等待在途写入完成，相关新 HTTP 写请求返回 503，后台写入等待，旧榜仍可读取。
 
 所有进程必须共享可写的 `TOP_RANKING_LOCK_PATH`（默认 `BASE_DIR/runtime/top-lock.sqlite3`）；不要删除活动锁文件，自定义写入脚本也须遵守准入。缓存及锁的约定见 `back_end/saolei/speedranking/README.md`。
+
+### `rebuild_top1_ranks`
+
+位置：`speedranking/management/commands/rebuild_top1_ranks.py`
+
+仅扫描现有 top 明细 hash，用各项首条成绩重建二十四个 top1 索引，不读取录像数据库，也不改动共享明细、top5 均值索引、锚点或 LSF。首次部署 top1 且已有完整 top 缓存时执行此命令即可；共享明细丢失或损坏时应改用 `rebuild_top_ranks`。
+
+```bash
+python manage.py rebuild_top1_ranks --batch-size 100
+```
+
+`--batch-size` 必须为正数。命令使用与 top 全量重建相同的独占准入，分批生成临时索引后统一发布；失败保留旧索引并记录日志。共享 hash 为空时会清空旧 top1 索引。
 
 ### `rebuild_top_soft_ranks`
 

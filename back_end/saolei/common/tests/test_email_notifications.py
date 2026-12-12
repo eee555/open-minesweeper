@@ -37,12 +37,12 @@ EXPECTED_EMAIL_TEXT = {
         'more': '仅展示前 {count} 项，其余请到网站查看。',
     },
     'en': {
-        'subjects': ['Media awaiting review', 'Video frozen', 'Video awaiting review', 'Account link awaiting review', 'New identifier failed automatic review'],
+        'subjects': ['Creation awaiting review', 'Video frozen', 'Video awaiting review', 'Account link awaiting review', 'New identifier failed automatic review'],
         'level': 'Beginner', 'mode': 'Standard', 'format': 'Bilibili video', 'language': 'Spanish', 'objects': 'Pending objects',
         'more': 'Showing the first {count} items. Review the remaining items on the website.',
     },
     'es': {
-        'subjects': ['Obra pendiente de revisión', 'Vídeo congelado', 'Vídeo pendiente de revisión', 'Vinculación de cuenta pendiente de revisión', 'Nuevo identificador rechazado en la revisión automática'],
+        'subjects': ['Creación pendiente de revisión', 'Vídeo congelado', 'Vídeo pendiente de revisión', 'Vinculación de cuenta pendiente de revisión', 'Nuevo identificador rechazado en la revisión automática'],
         'level': 'Principiante', 'mode': 'Estándar', 'format': 'Vídeo de Bilibili', 'language': 'Español', 'objects': 'Objetos pendientes',
         'more': 'Se muestran los primeros {count} elementos. Revisa los restantes en el sitio web.',
     },
@@ -200,7 +200,7 @@ class StaffEmailNotificationTests(TestCase):
         self.assertEqual(self.client.patch('/api/userprofile/email-notifications', {'language': 'zh-cn'}, content_type='application/json').status_code, 200)
         self.assertEqual(task_send_staff_notification.call('staff_media_review', [media.pk]), 3)
         self.assertEqual([message.to for message in mail.outbox], [[self.staff.email], [second.email], [third.email]])
-        self.assertEqual([message.subject for message in mail.outbox], ['作品待审核', 'Obra pendiente de revisión', 'Media awaiting review'])
+        self.assertEqual([message.subject for message in mail.outbox], ['作品待审核', 'Creación pendiente de revisión', 'Creation awaiting review'])
         self.assertEqual(EmailSentQuota.objects.get().count, 3)
 
     def test_worker_sends_all_five_types_with_localized_details_and_mime(self):
@@ -314,7 +314,7 @@ class StaffEmailNotificationTests(TestCase):
         VideoModel.objects.filter(pk=video.pk).update(bv=None)
         self.assertEqual(task_send_staff_notification.call('staff_media_review', [media.pk]), 1)
         self.assertEqual(task_send_staff_notification.call('staff_video_plain', [video.pk]), 1)
-        self.assertIn('Work title: No title yet', mail.outbox[0].body)
+        self.assertIn('Creation title: No title yet', mail.outbox[0].body)
         self.assertIn('Content language: Unknown', mail.outbox[0].body)
         self.assertIn('3BV: Unknown', mail.outbox[1].body)
 

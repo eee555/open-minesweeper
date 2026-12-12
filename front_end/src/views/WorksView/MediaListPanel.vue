@@ -368,10 +368,10 @@ const i18nMessages = {
         otherLanguage: 'Other',
         apply: 'Filter',
         clear: 'Clear',
-        loadFailed: 'Could not load works. Loaded items are kept.',
+        loadFailed: 'Could not load creations. Loaded items are kept.',
         retry: 'Retry',
         loadMore: 'Load more',
-        end: 'All works loaded',
+        end: 'All creations loaded',
     } },
     es: { local: {
         loading: 'Cargando',
@@ -387,10 +387,10 @@ const i18nMessages = {
         otherLanguage: 'Otros',
         apply: 'Filtrar',
         clear: 'Limpiar',
-        loadFailed: 'No se pudieron cargar las obras. Se conservan las ya cargadas.',
+        loadFailed: 'No se pudieron cargar las creaciones. Se conservan las ya cargadas.',
         retry: 'Reintentar',
         loadMore: 'Cargar más',
-        end: 'Todas las obras cargadas',
+        end: 'Todas las creaciones cargadas',
     } },
 };
 const { t, locale } = useI18n({ messages: i18nMessages });

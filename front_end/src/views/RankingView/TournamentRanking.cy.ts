@@ -87,7 +87,7 @@ describe('<TournamentRanking />', () => {
         cy.get('.ranking-table thead .caret-wrapper, .ranking-table thead i, .ranking-table thead svg').should('not.exist');
         cy.contains('User#101').should('be.visible');
         cy.get('.ranking-table table').extractTableData().should('deep.equal', [
-            ['', 'Real Name', 'Current', 'History Total', 'GSC Total', 'MiniGSC Total', 'Speed Weekly Total', 'Efficiency Weekly Total'],
+            ['', 'Real Name', 'Current', 'History Total', 'GSC Total', 'Mini GSC Total', 'Speed Weekly Total', 'Efficiency Weekly Total'],
             ['1', 'User#101', '12.50', '100', '60', '30', '40', '50'],
         ]);
     });

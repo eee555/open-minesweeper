@@ -46,6 +46,12 @@ Las clasificaciones ordinarias incluyen repeticiones de NF. Las clasificaciones 
 
 Si hay menos de cinco resultados, cada resultado de tiempo faltante se cuenta como **999.999 segundos**, y cada resultado de Bvs o Stnb faltante se cuenta como 0. El promedio sigue dividiéndose entre cinco. Un jugador con al menos una repetición válida en top participa en cada categoría, usando estos valores por defecto en los casos en que los resultados faltan.
 
+## top1: tu mejor resultado individual
+
+top1 utiliza los mismos requisitos de admisión que top, pero toma solo el mejor resultado de cada categoría, no el promedio de cinco. La página agrupa Tiempo, Bvs y Stnb por Principiante, Intermedio, Experto y Suma, con un selector de NF.
+
+Cada suma añade los mejores resultados independientes de los tres niveles, que pueden provenir de distintas repeticiones. Un resultado ausente cuenta como **999.999 segundos** para Tiempo y **0** para Bvs/Stnb. top1 no participa en el cálculo de los anclajes ni del LSF.
+
 ## Anclajes y fuerza relativa
 
 Los indicadores brutos no pueden sumarse simplemente: menor tiempo es mejor, mayores valores de Bvs y Stnb son mejores, y los tres niveles de dificultad tienen rangos numéricos diferentes. Cada clasificación tiene entonces un referente de alto nivel llamado **anclaje**.

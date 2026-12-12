@@ -36,17 +36,17 @@ Manage the seven subscriptions in your profile’s Settings tab; all are off by 
 
 ### English
 
-Subject: Your work was approved
+Subject: Your creation was approved
 
 ```text
-Your work was approved
-Your submitted work passed review and is now displayed on the website.
+Your creation was approved
+Your submitted creation passed review and is now displayed on the website.
 
 
 User: Alex (#42) (https://example.com/#/player/42)
 Public name: 示例玩家 / Alex Example
-Work title: 高级无猜教程 / Expert no-guess tutorial
-Work type: Bilibili video
+Creation title: 高级无猜教程 / Expert no-guess tutorial
+Creation type: Bilibili video
 Source ID: BV1Example
 Content language: English
 Published at: 2026-12-01 10:00:00 UTC
@@ -85,17 +85,17 @@ Email notification settings: https://example.com/#/player/42/settings
 
 ### English
 
-Subject: Your work was rejected
+Subject: Your creation was rejected
 
 ```text
-Your work was rejected
-Your submitted work did not pass review. See the reason below.
+Your creation was rejected
+Your submitted creation did not pass review. See the reason below.
 
 
 User: Alex (#42) (https://example.com/#/player/42)
 Public name: 示例玩家 / Alex Example
-Work title: 高级无猜教程 / Expert no-guess tutorial
-Work type: Bilibili video
+Creation title: 高级无猜教程 / Expert no-guess tutorial
+Creation type: Bilibili video
 Source ID: BV2Example
 Content language: English
 Published at: 2026-12-01 10:00:00 UTC

@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `/ranking/speed/lsf` | `sort`：`lsf`、`std:b/i/e/sum`、`nf:b/i/e/sum` | `lsf` |
 | `/ranking/speed/top` | `sort`、`detail`：等级 `b/i/e` + 指标 `t/b/s`；`nf` | 排序 `et`，明细随排序，普通榜 |
+| `/ranking/speed/top1` | `sort`：等级 `b/i/e/sum` + 指标 `t/b/s`；`nf`；`start` 从 1 开始 | `sumt`、普通榜、`start=1` |
 | `/ranking/speed/saolei` | `sort`：`bt/bb/it/ib/et/eb/sumt/sumb`；`nf` | `sumt`，普通榜 |
 | `/ranking/speed/strict_ng` | `sort`：`bt/bb/it/ib/et/eb/sumt/sumb`；`nf` | `sumt`，普通榜 |
 | `/ranking/speed/pb` | `level`：`b/i/e`；`bv`；`nf` | `b`、`1`，普通榜 |
@@ -27,7 +28,7 @@
 | `/ranking/tournament/weekly` | `sort`：`weekly_total` 或 `weekly_{classic,nf,qwc,qwc_nf}_{total,best}`，共 9 种 | `weekly_total` |
 | `/ranking/tournament/weekly-eff` | `sort`：`weekly_eff_total/weekly_eff_best` | `weekly_eff_total` |
 
-除 Path 使用 BasePagination 的 `start` 起始索引外，其他页面支持 `page`（从 1 开始，默认 1）；均支持 `page_size`（20、50、100，默认 20）。Path 将 `start-1` 转为 API 的零基偏移，支持任意起始位置。`nf=1` 或 `nf=true` 选择 NF，控件写回使用 `1/0`。无效、重复或越界参数回退到相应默认值；PB 的 BV 范围沿用选择器限制。
+Top1 和 Path 使用 BasePagination 的 `start` 起始索引，其他页面支持 `page`（从 1 开始，默认 1）；均支持 `page_size`（20、50、100，默认 20）。Top1 和 Path 将 `start-1` 转为 API 的零基偏移，支持任意起始位置。`nf=1` 或 `nf=true` 选择 NF，控件写回使用 `1/0`。无效、重复或越界参数回退到相应默认值；PB 的 BV 范围沿用选择器限制。
 
 示例：
 
@@ -36,6 +37,7 @@
 /#/ranking/speed/collection?sort=collection:sum:probability&nf=1
 /#/ranking/speed/skill_tt?view=tt_e&sort=typical_time:e:s3&nf=1
 /#/ranking/speed/top?sort=eb&detail=es&nf=1
+/#/ranking/speed/top1?sort=sums&nf=1&start=21
 /#/ranking/speed/lsf?sort=nf:sum
 /#/ranking/density?level=c24_30_200
 /#/ranking/tournament/weekly?sort=weekly_qwc_nf_best
@@ -44,6 +46,8 @@
 `useRankingQuery.ts` 统一解析和同步 query，不改变后端 API。控件操作使用 `router.push`，支持复制链接、重载和浏览器前进/后退。筛选、排序或每页条数变化时重置到第一页；恢复历史 URL 时保留其页码。top 单独切换 `detail` 不重置页码、不请求榜单，切换排序时同步明细。`collection` 与 `skill_tt` 的排序键在解析期用静态 field 列表校验；`skill_tt` 的排序键还必须属于当前子页，否则回退到该子页默认排序，不把非法字符串交给后端。
 
 缓存但未激活的页面不响应其他大榜的 query。配色仍是全局 localStorage 设置，不放进 URL。
+
+top1 使用双行表头，按初级、中级、高级、总计分四组，每组 Time、Bvs、Stnb。各项显示最佳一局，总计为三级别相应最佳成绩之和；单项提供录像预览，缺项及总计不生成链接。单级别成绩复用通用配色，总计不上色。刷新与配色使用竞速分类的公共按钮，不改变 LSF 默认入口。
 
 比赛排行榜通过 select 切换总榜、GSC、小金羊杯、竞速打卡赛和效率打卡赛。旧 `/ranking/tournament` 入口跳转总榜并保留 query，再按该页可用列校验。各 total 降序、best 升序；GSC、小金羊杯和效率榜的 best 与对应届号分列，不单独按届号排序。GSC、小金羊杯和竞速 best 沿用前端整数解码，效率 best 直接显示原始浮点成绩及独立年/周字段，三位小数只用于展示。当前积分仍按 `globalNow` 衰减，Redis 顺序使用年度统一锚点。默认值不入对应榜，切换排序可能改变总人数。
 

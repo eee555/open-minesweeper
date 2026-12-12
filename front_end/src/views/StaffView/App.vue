@@ -87,7 +87,7 @@ const i18nMessages = {
         batchpluck: 'Batch refresh pLuck records',
         'ranking-repair': 'Rebuild ranking records',
         minigame: 'Minigame records',
-        media: 'Media review',
+        media: 'Creation review',
     } },
     es: { local: {
         medals: 'Gestión de medallas',
@@ -104,7 +104,7 @@ const i18nMessages = {
         batchpluck: 'Actualización en lote de registros de pLuck',
         'ranking-repair': 'Reconstruir registros de clasificación',
         minigame: 'Registros de minijuegos',
-        media: 'Revisión de medios',
+        media: 'Revisión de creaciones',
     } },
 };
 
