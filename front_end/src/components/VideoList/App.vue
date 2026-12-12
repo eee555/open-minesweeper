@@ -77,6 +77,7 @@ import '@/styles/cards.css';
 import 'primeicons/primeicons.css';
 
 import { computed, watch } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Tippy } from 'vue-tippy';
 
@@ -112,16 +113,16 @@ const props = defineProps({
     progressValue: { type: Number, default: 0 },
     progressTotal: { type: Number, default: 0 },
 });
-const first = defineModel<number>('first', { default: 0 });
-const rows = defineModel<number>('rows');
-const sortField = defineModel<string>('sortField');
+const first = defineModel('first', { type: Number, default: 0 });
+const rows = defineModel('rows', { type: Number });
+const sortField = defineModel('sortField', { type: String });
 sortField.value ??= defaultVideoSortField(props.columns);
-const sortOrder = defineModel<number | undefined>('sortOrder', { default: -1 });
+const sortOrder = defineModel('sortOrder', { type: Number as PropType<number | undefined>, default: -1 });
 const slots = defineSlots<{
     rowActions?: (props: { video: VideoAbstract; close: () => void }) => unknown;
 }>();
 
-const filters = defineModel<VideoListFilters>('filters', { default: () => createVideoListFilters() });
+const filters = defineModel('filters', { type: Object as PropType<VideoListFilters>, default: () => createVideoListFilters() });
 const appendToBody = () => document.body;
 const effectiveRows = computed<number>({
     get: () => rows.value ?? props.paginatorRows,

@@ -28,7 +28,7 @@ const props = defineProps({
     error: { type: String, default: '' },
 });
 const emit = defineEmits<{ submit: [] }>();
-const identifier = defineModel<string>({ required: true });
+const identifier = defineModel({ type: String, required: true });
 const valid = computed(() => {
     const number = parseInt(identifier.value, 10);
     return number > 0 && number.toString() === identifier.value;

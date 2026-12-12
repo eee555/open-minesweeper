@@ -106,7 +106,7 @@ const props = defineProps({
     scope: { type: String as PropType<VideoColumnScope>, default: undefined },
     storageError: { type: String, default: '' },
 });
-const columns = defineModel<VideoColumn[]>({ required: true });
+const columns = defineModel({ type: Array as PropType<VideoColumn[]>, required: true });
 const presetOptions = computed(() => (props.description ? videoDescriptionPresets : videoColumnPresets));
 const columnTypeOptions = [...fixedColumnTypes, 'data', ...Array.from({ length: 5 }, (_, digits) => `data.${digits}f`), 'date', 'bool', 'bytes'];
 interface DraftColumn { id: string; type: string; key: string; expr: string; width: number }

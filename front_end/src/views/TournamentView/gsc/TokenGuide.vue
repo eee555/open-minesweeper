@@ -43,6 +43,7 @@
 import '@/styles/link.css';
 import { ElInput } from 'element-plus';
 import { ref } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import BaseButton from '@/components/common/BaseButton.vue';
@@ -62,7 +63,7 @@ const emit = defineEmits<{
 }>();
 
 const identifier = defineModel('identifier', { type: String, default: '' });
-const participant = defineModel<TournamentParticipant | null>('participant', { default: null });
+const participant = defineModel('participant', { type: Object as PropType<TournamentParticipant | null>, default: null });
 
 const { proxy } = useCurrentInstance();
 

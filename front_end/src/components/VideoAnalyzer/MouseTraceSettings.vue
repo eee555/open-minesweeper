@@ -51,6 +51,7 @@
 
 <script setup lang="ts">
 import { mouseTraceMarkerActions, mouseTraceMarkerShapes, mouseTraceStates } from '@putianyi888/vue3-minesweeper-board';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { MouseTraceAppearance } from './mouseTrace';
@@ -58,7 +59,7 @@ import type { MouseTraceAppearance } from './mouseTrace';
 import BaseColorPicker from '@/components/common/BaseColorPicker.vue';
 import InputNumber from '@/components/common/InputNumber.vue';
 
-const appearance = defineModel<MouseTraceAppearance>({ required: true });
+const appearance = defineModel({ type: Object as PropType<MouseTraceAppearance>, required: true });
 
 const i18nMessages = {
     'zh-cn': { local: {

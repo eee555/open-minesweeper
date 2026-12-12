@@ -26,7 +26,7 @@ const props = defineProps({
     },
 });
 
-const selected = defineModel<string[]>({
+const selected = defineModel({
     type: Array as PropType<string[]>,
     default: () => [],
 });
