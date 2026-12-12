@@ -2,7 +2,8 @@ from django.db import transaction
 
 from userprofile.models import UserProfile
 from .cache import invalidate_flow
-from ..models import AccountGitHub, AccountLinkQueue, Platform
+from ..models import AccountGitHub, AccountLinkQueue
+from ..utils import Platform
 
 
 @transaction.atomic

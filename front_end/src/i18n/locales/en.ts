@@ -50,7 +50,7 @@ export default {
         reaction: 'Reaction training',
     },
     media: {
-        title: 'Works',
+        title: 'Creations',
         status: 'Status',
         pendingStatus: 'Pending review',
         verifiedStatus: 'Verified',
@@ -70,7 +70,7 @@ export default {
         openExternal: 'Open original',
         rejectReason: 'Reject reason',
         rejectedBy: 'Rejected by',
-        empty: 'No works yet',
+        empty: 'No creations yet',
         sortHot: 'Current heat',
         sortLikes: 'Total likes',
         sortCreatedAt: 'Published at',
@@ -490,11 +490,6 @@ export default {
         loadFailed: 'Unable to load ranking',
         refreshBusy: 'Ranking anchors are being refreshed. This operation is temporarily unavailable. Please wait a moment and retry.',
     },
-    server: {
-        videoSummary: {
-            title: 'Video Summary',
-        },
-    },
     software: {
         software_download: 'Software Downloads',
         arbiter: 'Minesweeper Arbiter',
@@ -557,16 +552,14 @@ export default {
         endsBy: 'Ends By',
         host: 'Host',
         index: 'Index',
-        listTabs: {
-            normal: 'Normal',
-            awarded: 'Awarded',
-            other: '@:other',
-            all: '@:all',
-        },
+        gsc: 'GSC',
+        minigsc: 'Mini GSC',
+        weekly: 'Speed Weekly',
+        weeklyEff: 'Efficiency Weekly',
         startsFrom: 'Starts From',
         state: {
             p: 'Pending',
-            n: 'Normal',
+            n: 'Active',
             r: 'Preparing',
             o: 'Ongoing',
             f: 'Finished',

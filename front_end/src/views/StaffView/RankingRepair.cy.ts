@@ -95,6 +95,29 @@ describe('<RankingRepair /> efficiency rankings', () => {
         cy.closeElNotifications();
     });
 
+    it('repairs top1 sums and NF singles through the shared top endpoint', () => {
+        const records = { 'nf:bs': { videos: [{ value: 2, video_id: 8001 }] } };
+        cy.intercept('POST', '/api/speedranking/top/top1/admin/rebuild_record', { player_id: 42, records }).as('top1Repair');
+        cy.mount(RankingRepair, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
+        cy.get('select[aria-label="Ranking"]').select('top1');
+        cy.get('.ranking-repair .el-input-number input').type('42');
+        cy.get('select[aria-label="Statistic"] option').should('have.length', 12);
+        cy.get('.ranking-repair button[type=submit]').click();
+        cy.wait('@top1Repair').its('request.body').should((body: string) => {
+            expect(Object.fromEntries(new URLSearchParams(body))).to.deep.equal({ player_id: '42', level: 'sum', stat: 't', nf: 'false' });
+        });
+        cy.get('output').should('contain.text', '2999.997').and('not.contain.text', 'video ID');
+        cy.closeElNotifications();
+        cy.get('select[aria-label="Ranking"]').select('top1_nf');
+        cy.get('select[aria-label="Statistic"]').select('bs');
+        cy.get('.ranking-repair button[type=submit]').click();
+        cy.wait('@top1Repair').its('request.body').should((body: string) => {
+            expect(Object.fromEntries(new URLSearchParams(body))).to.deep.equal({ player_id: '42', level: 'b', stat: 's', nf: 'true' });
+        });
+        cy.get('output').should('contain.text', '72.000').and('contain.text', 'video ID 8001');
+        cy.closeElNotifications();
+    });
+
     it('repairs a strict NG ranking through its own endpoint', () => {
         const record = {
             player_id: 42,

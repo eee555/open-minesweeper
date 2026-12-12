@@ -3,7 +3,7 @@ import uuid
 
 from django.utils import timezone
 
-from .utils import ANCHOR_SIZE, LEVEL_WEIGHTS, MINIMUM_BV, original_value, parse_field, RANK_FIELDS, soft_coefficients, SOFT_FIELDS
+from .utils import ANCHOR_SIZE, LEVEL_WEIGHTS, MINIMUM_BV, original_value, parse_field, RANK_FIELDS, soft_coefficients, SOFT_FIELDS, TOP1_FIELDS
 from ..cache import cache, pipeline
 
 
@@ -19,6 +19,13 @@ class TopRankingCache:
 
     def soft_key(self, field: str) -> str:
         return f'{self.prefix}:soft:{field}'
+
+    def top1_key(self, field: str) -> str:
+        return f'{self.prefix}:top1:{field}'
+
+    @property
+    def top1_keys(self):
+        return [self.top1_key(field) for field in TOP1_FIELDS]
 
     def lsf_snapshot(self, player_ids):
         """读取一批玩家当前已发布的 LSF 值与名次（0 起），缺失返回 None。"""
@@ -37,7 +44,7 @@ class TopRankingCache:
 
     @property
     def keys(self):
-        return [self.detail_key, self.anchors_key, self.publication_key, *[self.rank_key(field) for field in RANK_FIELDS], *[self.soft_key(field) for field in SOFT_FIELDS]]
+        return [self.detail_key, self.anchors_key, self.publication_key, *[self.rank_key(field) for field in RANK_FIELDS], *[self.soft_key(field) for field in SOFT_FIELDS], *self.top1_keys]
 
     def read_records(self, pipe, player_ids):
         """将用户明细批量读取加入共享 pipeline。"""
@@ -58,16 +65,20 @@ class TopRankingCache:
         else:
             pipe.hdel(self.detail_key, player_id)
 
-    def write_score(self, pipe, player_id: int, field: str, value: float | None):
+    def write_score(self, pipe, player_id: int, field: str, value: float | None, *, top1=False):
+        key = self.top1_key(field) if top1 else self.rank_key(field)
         if value is None:
-            pipe.zrem(self.rank_key(field), player_id)
+            pipe.zrem(key, player_id)
         else:
-            pipe.zadd(self.rank_key(field), {str(player_id): value})
+            pipe.zadd(key, {str(player_id): value})
 
-    def get_range(self, field: str, start: int, end: int, *, soft=False):
+    def get_range(self, field: str, start: int, end: int, *, soft=False, top1=False):
         """按小榜索引取用户，返回该页各用户的完整 hash 纪录，不回源。"""
         with pipeline() as pipe:
-            key = self.soft_key(field) if soft else self.rank_key(field)
+            if top1:
+                key = self.top1_key(field)
+            else:
+                key = self.soft_key(field) if soft else self.rank_key(field)
             pipe.zcard(key)
             if end > start:
                 pipe.zrevrange(key, start, end - 1)
@@ -145,10 +156,23 @@ class TopRankingCache:
         cache.delete(*self.keys)
 
     def publish_to(self, target):
-        """将临时明细、十八个索引及锚点一并原子发布。"""
+        """将临时明细、top/top1/软实力索引及锚点一并原子发布。"""
         with pipeline() as pipe:
             for source, destination in zip(self.keys, target.keys):
                 if cache.exists(source):
+                    pipe.rename(source, destination)
+                else:
+                    pipe.delete(destination)
+            pipe.execute()
+
+    def publish_top1_to(self, target):
+        """仅原子替换 top1 索引，不修改共享明细、top5 或锚点。"""
+        existing = cache.exists(*self.top1_keys)
+        if existing not in (0, len(TOP1_FIELDS)):
+            raise RuntimeError('Incomplete temporary top1 rankings')
+        with pipeline() as pipe:
+            for source, destination in zip(self.top1_keys, target.top1_keys):
+                if existing:
                     pipe.rename(source, destination)
                 else:
                     pipe.delete(destination)

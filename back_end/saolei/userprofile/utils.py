@@ -22,6 +22,13 @@ class EmailNotificationType(StrEnum):
     STAFF_VIDEO_PLAIN = 'staff_video_plain'
     STAFF_ACCOUNT_LINK_REVIEW = 'staff_account_link_review'
     STAFF_IDENTIFIER_UNSAFE = 'staff_identifier_unsafe'
+    USER_MEDIA_VERIFIED = 'user_media_verified'
+    USER_MEDIA_REJECTED = 'user_media_rejected'
+    USER_VIDEO_FROZEN = 'user_video_frozen'
+    USER_VIDEO_UNFROZEN = 'user_video_unfrozen'
+    USER_TOURNAMENT_AWARDED = 'user_tournament_awarded'
+    USER_PLAYER_VERIFIED = 'user_player_verified'
+    USER_ACCOUNT_LINKED = 'user_account_linked'
 
 
 EMAIL_NOTIFICATION_FLAGS = {
@@ -30,7 +37,16 @@ EMAIL_NOTIFICATION_FLAGS = {
     EmailNotificationType.STAFF_VIDEO_PLAIN: 4,
     EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: 8,
     EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: 16,
+    EmailNotificationType.USER_MEDIA_VERIFIED: 32,
+    EmailNotificationType.USER_MEDIA_REJECTED: 64,
+    EmailNotificationType.USER_VIDEO_FROZEN: 128,
+    EmailNotificationType.USER_VIDEO_UNFROZEN: 256,
+    EmailNotificationType.USER_TOURNAMENT_AWARDED: 512,
+    EmailNotificationType.USER_PLAYER_VERIFIED: 1024,
+    EmailNotificationType.USER_ACCOUNT_LINKED: 2048,
 }
+
+STAFF_NOTIFICATION_TYPES = frozenset(kind for kind in EmailNotificationType if kind.value.startswith('staff_'))
 
 
 def has_identity_access(user) -> bool:

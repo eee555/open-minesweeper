@@ -4,6 +4,7 @@ from django.db import transaction
 from django.tasks import task
 
 from config.text_choices import Tournament_TextChoices
+from tournament.events import tournament_awarded
 from tournament.models import Tournament, WeeklyTournament
 from tournament.services import delete_participants_without_videos, ensure_tournament_users, refresh_tournament_ranks, reveal_videos_for_tournament
 from tournament.tasks import task_award_tournament
@@ -41,6 +42,7 @@ def _task_weekly_finish_impl(tournament_id: int):
             if tournament.state != Tournament_TextChoices.State.AWARDED:
                 tournament.state = Tournament_TextChoices.State.AWARDED
                 tournament.save(update_fields=['state'])
+                tournament_awarded.send_robust(sender=WeeklyTournament, tournament_id=tournament.id)
                 logger.info(f'周赛#{tournament.id} 状态已切换为 AWARDED')
             else:
                 logger.info(f'周赛#{tournament.id} 状态已是 AWARDED，跳过状态切换')

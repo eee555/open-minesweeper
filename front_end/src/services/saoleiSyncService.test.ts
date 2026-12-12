@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { importPendingSaoleiVideos, refreshSaoleiCatalogue } from './saoleiSyncService';
 import type { SaoleiSyncProgress } from './saoleiSyncService';
@@ -26,53 +26,42 @@ const video = (id: number, overrides: Partial<SaoleiVideo> = {}): SaoleiVideo =>
 });
 const root = '/api/accountlink/saolei';
 
-describe('frontend-controlled Saolei catalogue refresh and imports', () => {
+describe('Saolei background catalogue refresh and sequential imports', () => {
     beforeEach(() => {
         vi.resetAllMocks();
     });
+    afterEach(() => vi.useRealTimers());
 
-    it.each([false, true])('refreshes catalogue pages sequentially without importing replays (full=%s)', async (full) => {
-        const cursor = full ? 0 : 10;
-        const firstPage = Promise.withResolvers<{ data: { cursor: number; has_more: boolean } }>();
-        const progress = vi.fn<(value: SaoleiSyncProgress) => void>();
-        post.mockResolvedValueOnce({ data: { cursor, upper_bound: 30 } }).
-            mockReturnValueOnce(firstPage.promise).
-            mockResolvedValueOnce({ data: { cursor: 30, has_more: false } });
-        const result = refreshSaoleiCatalogue(101, full, () => false, progress);
-        await vi.waitFor(() => {
-            expect(post).toHaveBeenCalledTimes(2);
-        });
-        expect(post).toHaveBeenNthCalledWith(1, `${root}/101/sync/start`, { full }, expect.anything());
-        expect(post).toHaveBeenNthCalledWith(2, `${root}/101/sync/page`, { cursor, upper_bound: 30 }, expect.anything());
-        firstPage.resolve({ data: { cursor: 20, has_more: true } });
+    it.each([false, true])('submits one catalogue task and polls it without downloading (full=%s)', async (full) => {
+        vi.useFakeTimers();
+        post.mockResolvedValueOnce({ data: { id: 'catalogue-task', status: 'READY', return_value: null } });
+        get.mockResolvedValueOnce({ data: { id: 'catalogue-task', status: 'RUNNING', return_value: null } }).
+            mockResolvedValueOnce({ data: { id: 'catalogue-task', status: 'SUCCESSFUL', return_value: { status: 'SYNCED', video_update_time: '2026-12-10T00:00:00Z' } } });
+        const result = refreshSaoleiCatalogue(101, full);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(post).toHaveBeenCalledExactlyOnceWith(`${root}/101/sync/start`, { full }, expect.objectContaining({ signal: undefined }));
+        expect(get).toHaveBeenCalledExactlyOnceWith(`${root}/tasks/catalogue-task`, { signal: undefined });
+        await vi.advanceTimersByTimeAsync(2000);
         await result;
-        expect(post.mock.calls.map(([url]) => url)).toEqual([`${root}/101/sync/start`, `${root}/101/sync/page`, `${root}/101/sync/page`]);
-        expect(post).toHaveBeenLastCalledWith(`${root}/101/sync/page`, { cursor: 20, upper_bound: 30 }, expect.objectContaining({ headers: { 'Content-Type': 'application/json' } }));
-        expect(get).not.toHaveBeenCalled();
-        expect(progress).toHaveBeenLastCalledWith({ stage: 'catalogue', pages: 2, completed: 0, failed: 0 });
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(get).toHaveBeenCalledTimes(2);
     });
 
-    it('records completion for an empty catalogue with one page call', async () => {
-        post.mockResolvedValueOnce({ data: { cursor: 0, upper_bound: 0 } }).
-            mockResolvedValueOnce({ data: { cursor: 0, has_more: false } });
-        await refreshSaoleiCatalogue(101, false, () => false, vi.fn<() => void>());
-        expect(post).toHaveBeenCalledTimes(2);
-        expect(get).not.toHaveBeenCalled();
+    it('preserves task business error fields for localized notifications', async () => {
+        post.mockResolvedValueOnce({ data: { id: 'catalogue-task', status: 'SUCCESSFUL', return_value: { type: 'error', object: 'saolei', category: 'upstream' } } });
+        await expect(refreshSaoleiCatalogue(101, false)).rejects.toMatchObject({ object: 'saolei', category: 'upstream' });
     });
 
-    it('stops refreshing after an in-flight page completes when cancelled', async () => {
-        let cancelled = false;
-        const page = Promise.withResolvers<{ data: { cursor: number; has_more: boolean } }>();
-        post.mockResolvedValueOnce({ data: { cursor: 0, upper_bound: 10 } }).mockReturnValueOnce(page.promise);
-        const result = refreshSaoleiCatalogue(101, true, () => cancelled, vi.fn<() => void>());
-        await vi.waitFor(() => {
-            expect(post).toHaveBeenCalledTimes(2);
-        });
-        cancelled = true;
-        page.resolve({ data: { cursor: 1, has_more: true } });
+    it('stops polling when cancelled without sending a server cancellation', async () => {
+        vi.useFakeTimers();
+        post.mockResolvedValueOnce({ data: { id: 'catalogue-task', status: 'READY', return_value: null } });
+        const controller = new AbortController();
+        const result = expect(refreshSaoleiCatalogue(101, true, controller.signal)).rejects.toThrow();
+        controller.abort();
+        await vi.advanceTimersByTimeAsync(2000);
         await result;
         expect(get).not.toHaveBeenCalled();
-        expect(post).toHaveBeenCalledTimes(2);
+        expect(post).toHaveBeenCalledTimes(1);
     });
 
     it('imports only eligible pending files sequentially without refreshing the catalogue', async () => {
@@ -87,13 +76,13 @@ describe('frontend-controlled Saolei catalogue refresh and imports', () => {
         await vi.waitFor(() => {
             expect(post).toHaveBeenCalledTimes(1);
         });
-        expect(post).toHaveBeenLastCalledWith(`${root}/videos/1/import`, undefined, expect.anything());
+        expect(post).toHaveBeenLastCalledWith(`${root}/videos/1/import`);
         firstImport.resolve({ data: { status: 'imported', import_video: 41 } });
         await result;
         expect(post.mock.calls.map(([url]) => url)).toEqual([`${root}/videos/1/import`, `${root}/videos/2/import`, `${root}/videos/3/import`]);
         expect(get).toHaveBeenCalledWith(`${root}/101/videos`, { params: { after: 0, pending: true } });
         expect(failure).toHaveBeenCalledOnce();
-        expect(progress).toHaveBeenLastCalledWith({ stage: 'videos', pages: 0, completed: 3, failed: 1 });
+        expect(progress).toHaveBeenLastCalledWith({ stage: 'videos', completed: 3, failed: 1 });
     });
 
     it('stops importing after the current request completes when cancelled', async () => {

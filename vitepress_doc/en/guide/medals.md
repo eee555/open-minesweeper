@@ -5,12 +5,12 @@ description: How to earn, view and pin medals, understand ability titles, and re
 
 # Medals
 
-Medals record goals you have reached on this site. A title is the name attached to a medal. **Eligible medals are awarded automatically. You can then choose up to six to pin on your profile.**
+Medals record goals you have reached on this site. A title is the name attached to a medal. **Novice medals and medals with stages are evaluated automatically. Administrators grant the 2026 Speed Weekly annual awards. You can pin up to six earned medals on your profile.**
 
 ## Getting Started
 
 1. Open a player profile and select **Medals**.
-2. Switch between **All medals** and **Earned medals**. Each row shows the current tier, next target and all thresholds. Browse the tier track horizontally and select a tier or **Details** to read its requirements.
+2. Switch between **All medals** and **Earned medals**. Medals with stages show the current tier, next target and all thresholds. Browse the tier track horizontally and select a tier or **Details** to read its requirements.
 3. Sign in, open your own Medals tab and choose **Manage pins**. Add medals and click **Save pins**.
 
 All medals includes public unearned goals; Earned medals includes only current valid awards. Locked hidden medals are excluded. To get started, fill in your real name, upload your own replays and check that they pass review.
@@ -53,7 +53,7 @@ Precision keeps the two styles separate: NF replays count toward NF Precision, w
 
 ### Other Titles
 
-Both 2026 Speed Weekly awards are listed in **All medals** under **Competition**. After the annual results are finalized, winners will also see their awards in **Earned medals**. **Highest Total Points** shows a left-facing horse on a trophy cup. In **Best Single Event Time**, the horse faces right and its mane forms part of a checkered finish flag.
+Both 2026 Speed Weekly awards are listed in **All medals** under **Competition**. Administrators grant these awards after the annual results are finalized. Winners can then find them in **Earned medals**. **Highest Total Points** shows a left-facing horse on a trophy cup. In **Best Single Event Time**, the horse faces right and its mane forms part of a checkered finish flag.
 
 **Original Shareholder** checks whether the lowest replay ID still belonging to you on this site is below a threshold. It recognizes early replay records. It does not use account registration date, game recording date or donations, and the replay does not need to have passed review.
 
@@ -104,7 +104,7 @@ Administrator decisions take precedence for manually granted or blocked medals. 
 
 Check the replay's ownership, approval status, mode, level and relevant metric in your profile's Videos tab. Upload success and review approval are separate. No-guess results and still-hidden tournament replays do not qualify for ability titles.
 
-Awards update through background tasks, so uploads, approvals and identifier changes may take time to appear. Wait and reload the page; do not upload the same replay again just to obtain a medal. If the problem persists, give an administrator your site user ID, replay ID or link, and the expected title.
+Automatically evaluated medals update through background tasks, so uploads, approvals and identifier changes may take time to appear. Wait and reload the page; do not upload the same replay again just to obtain a medal. If the problem persists, give an administrator your site user ID, replay ID or link, and the expected title.
 
 ### Historical Medals Are Being Awarded. What Should I Do?
 

@@ -81,14 +81,13 @@ import PrivatePanel from './panels/PrivatePanel.vue';
 import SaoleiPanel from './panels/SaoleiPanel.vue';
 import WoMPanel from './panels/WoMPanel.vue';
 import PlatformGrid from './PlatformGrid.vue';
-import { platforms } from './platforms';
 import { useActivePanel } from './useActivePanel';
 
 import BaseButton from '@/components/common/BaseButton.vue';
 import { httpErrorNotification } from '@/components/Notifications';
 import { addAccountLink, fetchAccountLinks } from '@/services/accountLinkService';
 import { store } from '@/store';
-import { AccountLinks } from '@/utils/accountlinks';
+import { AccountLinks, platforms } from '@/utils/accountlinks';
 import type { AccountLinkPlatform } from '@/utils/accountlinks';
 
 const props = defineProps({ userId: { type: Number, required: true } });
@@ -107,7 +106,7 @@ const sending = reactive(Object.fromEntries(platforms.map(({ id }) => [id, false
 const ownPage = computed(() => store.user.id > 0 && store.user.id === props.userId);
 // 已关联账号的操作视同本人；新建关联、解绑与 OAuth 回跳仍只属于本人。
 const managesLinkedAccounts = computed(() => ownPage.value || (store.isMemorialProfileAdmin && store.player.id === props.userId));
-const unlinkedPlatforms = computed(() => (loaded.value ? platforms.filter(({ id, private: hidden }) => (!hidden || ownPage.value || store.user.is_staff) && !hasLink(id)).map(({ id }) => id) : []));
+const unlinkedPlatforms = computed(() => (loaded.value ? platforms.filter(({ id, isPrivate }) => (!isPrivate || ownPage.value || store.user.is_staff) && !hasLink(id)).map(({ id }) => id) : []));
 const privateHidden = computed(() => (selected.value === 'd' || selected.value === 'q') && !ownPage.value && !store.user.is_staff);
 const linked = computed(() => hasLink(selected.value));
 const identifier = computed(() => {
@@ -145,7 +144,7 @@ async function refresh() {
         if (!isActive() || current !== revision) return;
         links.value = result;
         if (!loaded.value && !manuallySelected) {
-            selected.value = platforms.find(({ id, private: hidden }) => (!hidden || ownPage.value || store.user.is_staff) && hasLink(id))?.id ?? 'c';
+            selected.value = platforms.find(({ id, isPrivate }) => (!isPrivate || ownPage.value || store.user.is_staff) && hasLink(id))?.id ?? 'c';
         }
         loaded.value = true;
     } catch (error) {

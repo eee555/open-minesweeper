@@ -22,8 +22,9 @@ from videomanager.models import VideoModel
 from videomanager.services import find_identical_video, set_import_upload_time
 from videomanager.utils import calculate_original_hash
 from .client import request_classic_bind, required_callback_secret, verify_classic_callback
-from ..models import AccountClassicMinesweeper, AccountLinkQueue, CLASSIC_USERID_MAX, CLASSIC_USERID_MIN, ClassicBindRequest, ClassicReplay, Platform
+from ..models import AccountClassicMinesweeper, AccountLinkQueue, ClassicBindRequest, ClassicReplay
 from ..services import save_verified_account_link
+from ..utils import CLASSIC_USERID_MAX, CLASSIC_USERID_MIN, Platform
 
 logger = logging.getLogger('accountlink')
 

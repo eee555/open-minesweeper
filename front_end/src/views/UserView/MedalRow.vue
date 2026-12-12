@@ -1,17 +1,17 @@
 <template>
     <article class="medal-row">
         <div class="row-summary">
-            <MedalArt :series="item.series" :code="item.code" :stage="displayStage" :size="80" :locked="annual && !earned" corner-plate />
+            <MedalArt :series="item.series" :code="item.code" :stage="displayStage" :size="80" :locked="singleAward && !earned" corner-plate />
             <div class="summary-copy">
                 <h3>{{ medalDisplayName(item.series, item.code, displayStage, locale) }}</h3>
                 <p>{{ caption.meaning }}</p>
-                <p v-if="annual">
-                    {{ earned ? t('local.earned') : t('local.locked') }}
+                <p v-if="singleAward">
+                    {{ earned ? t('local.earned') : item.manual_only === true ? t('local.manualAward') : t('local.locked') }}
                 </p>
                 <p v-else>
                     {{ t('local.current') }}: {{ earned ? stageLabel(item.stage) : t('local.locked') }}
                 </p>
-                <p v-if="!annual">
+                <p v-if="!singleAward">
                     {{ nextStage !== undefined ? `${t('local.next')}: ${stageLabel(nextStage)}` : t('local.maximum') }}
                 </p>
                 <div class="summary-actions">
@@ -30,7 +30,7 @@
                 </p>
             </div>
         </div>
-        <div v-if="!annual" class="track-area">
+        <div v-if="!singleAward" class="track-area">
             <div ref="track" class="stage-track" tabindex="0" :aria-label="caption.title" @keydown.left.prevent="scroll(-1)" @keydown.right.prevent="scroll(1)">
                 <button v-for="(stage, index) in item.thresholds" :key="stage" type="button" class="stage-node" :class="{ current: index === currentIndex, pending: index > currentIndex }" :aria-current="index === currentIndex ? 'step' : undefined" @click="preview(stage)">
                     <MedalArt :series="item.series" :code="item.code" :stage="stage" :size="56" corner-plate />
@@ -43,7 +43,7 @@
             <div>
                 <strong>{{ t('local.preview') }}: {{ previewCaption.title }}</strong>
                 <p>{{ previewCaption.meaning }}</p>
-                <p v-if="!annual">
+                <p v-if="!singleAward">
                     {{ t('local.current') }}: {{ earned ? stageLabel(item.stage) : t('local.locked') }}
                 </p>
                 <template v-if="earned && previewStage === item.stage">
@@ -73,9 +73,8 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import MedalArt from './MedalArt.vue';
-
 import BaseButton from '@/components/common/BaseButton.vue';
+import MedalArt from '@/components/MedalArt.vue';
 import type { MedalItem } from '@/services/medalService';
 import { medalArtPlate, medalCaption, medalDisplayName, medalStageLabel } from '@/services/medalService';
 import { isWeeklyAnnualSeries } from '@/utils/medal_const';
@@ -90,7 +89,7 @@ defineEmits<{ pick: [] }>();
 const track = useTemplateRef<HTMLDivElement>('track');
 const previewStage = ref<number | null>(null);
 const earned = computed(() => props.item.grant_id !== null && props.item.stage !== null);
-const annual = computed(() => isWeeklyAnnualSeries(props.item.series));
+const singleAward = computed(() => props.item.manual_only === true || isWeeklyAnnualSeries(props.item.series));
 const currentIndex = computed(() => (earned.value ? props.item.thresholds.indexOf(props.item.stage ?? -1) : -1));
 const nextStage = computed(() => props.item.next_threshold ?? props.item.thresholds[currentIndex.value + 1]);
 const displayStage = computed(() => props.item.stage ?? props.item.thresholds[0] ?? 1);
@@ -130,6 +129,7 @@ const i18nMessages = {
     'zh-cn': { local: {
         current: '当前已达',
         earned: '已获得',
+        manualAward: '由管理员发放',
         locked: '未获得',
         next: '下一目标',
         maximum: '已达最高档',
@@ -150,6 +150,7 @@ const i18nMessages = {
     en: { local: {
         current: 'Currently reached',
         earned: 'Earned',
+        manualAward: 'Awarded by administrators',
         locked: 'Not earned',
         next: 'Next target',
         maximum: 'Highest tier reached',
@@ -170,6 +171,7 @@ const i18nMessages = {
     es: { local: {
         current: 'Actualmente alcanzado',
         earned: 'Conseguido',
+        manualAward: 'Concedida por el equipo de administración',
         locked: 'No conseguido',
         next: 'Objetivo siguiente',
         maximum: 'Nivel más alto alcanzado',

@@ -10,6 +10,7 @@ from typing import Iterator
 from django.db import transaction
 from django.utils import timezone
 
+from userprofile.events import players_verified
 from userprofile.models import UserProfile, UserVerifyEdge
 from .cache import (end_maintenance, graph_write_lock, maintenance_is_active, read_maintenance,
                     release_maintenance, require_owned_maintenance, start_maintenance)
@@ -51,6 +52,8 @@ def verify_player(actor_id: int, target_id: int) -> dict:
                 raise verification_error('not_found', status_code=404)
             _, created = UserVerifyEdge.objects.get_or_create(from_user_id=actor_id, to_user_id=target_id)
             updated = UserProfile.objects.filter(pk=target_id).exclude(verified=True).update(verified=True, date_updated=timezone.now())
+            if created:
+                players_verified.send_robust(sender=UserVerifyEdge, user_ids=[target_id], verifier_id=actor_id)
     logger.info('User #%s verified #%s: edge_created=%s', actor_id, target_id, created)
     return {'target_id': target_id, 'verified': True, 'edge_created': created, 'nodes_updated': updated}
 
@@ -183,6 +186,11 @@ def submit_graph_update(owner_id: int, payload: dict) -> dict:
             for value in (True, False):
                 for user_ids in _chunked([user_id for user_id, target in nodes.items() if target == value]):
                     updated += UserProfile.objects.filter(pk__in=user_ids).exclude(verified=value).update(verified=value, date_updated=now)
+            new_targets = {}
+            for edge in to_create:
+                new_targets.setdefault(edge.from_user_id, []).append(edge.to_user_id)
+            for verifier_id, user_ids in new_targets.items():
+                players_verified.send_robust(sender=UserVerifyEdge, user_ids=user_ids, verifier_id=verifier_id)
         release_maintenance()
     result = {'added_edges': len(to_create), 'removed_edges': len(remove_pks), 'updated_nodes': updated}
     logger.info('Verification graph batch by #%s committed: %s', owner_id, result)

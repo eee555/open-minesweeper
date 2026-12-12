@@ -1,13 +1,42 @@
 import { AxiosHeaders } from 'axios';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createWeeklyParticipant } from './tournamentService';
+import { createWeeklyParticipant, fetchTournamentList } from './tournamentService';
 import type { TournamentParticipantResponse } from './tournamentService';
 
 import $axios from '@/http';
-import { MS_Mode, MS_State } from '@/utils/ms_const';
+import { MS_Mode, MS_State, TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { VideoAbstract } from '@/utils/videoabstract';
 import { WeeklyParticipant, WeeklyTournamentFormat } from '@/utils/weekly';
+
+describe('tournament list filters', () => {
+    const originalAdapter = $axios.defaults.adapter;
+    afterEach(() => {
+        $axios.defaults.adapter = originalAdapter;
+    });
+
+    it('sends repeated subclass and state query parameters', async () => {
+        $axios.defaults.adapter = (config) => {
+            const url = new URL($axios.getUri(config), 'https://example.test');
+            expect(url.pathname).toBe('/api/tournament/get_list');
+            expect(url.searchParams.get('category')).toBe('all');
+            expect(url.searchParams.getAll('subclass')).toEqual(['g', 'm']);
+            expect(url.searchParams.getAll('state')).toEqual(['n', 'a']);
+            return Promise.resolve({ data: [], status: 200, statusText: 'OK', headers: new AxiosHeaders(), config });
+        };
+
+        expect(await fetchTournamentList('all', { subclass: [TournamentSubclass.GSC, TournamentSubclass.MiniGSC], state: [TournamentState.Normal, TournamentState.Awarded] })).toEqual([]);
+    });
+
+    it('preserves the unfiltered normal list request', async () => {
+        $axios.defaults.adapter = (config) => {
+            expect($axios.getUri(config)).toBe('/api/tournament/get_list?category=normal');
+            return Promise.resolve({ data: [], status: 200, statusText: 'OK', headers: new AxiosHeaders(), config });
+        };
+
+        expect(await fetchTournamentList('normal')).toEqual([]);
+    });
+});
 
 describe('weekly participant registration', () => {
     const originalAdapter = $axios.defaults.adapter;

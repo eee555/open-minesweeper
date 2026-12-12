@@ -2,27 +2,7 @@ from unittest.mock import patch
 
 from tournament.weekly.services import calculate_weekly_best
 from tournament.weekly.utils import WEEKLY_BEST_FIELDS, WEEKLY_SCORE_CATEGORIES, WEEKLY_TOTAL_FIELDS
-from .base import (
-    _task_award_tournament_impl,
-    _task_weekly_finish_impl,
-    _task_weekly_refresh_best_impl,
-    cache,
-    call_command,
-    MAX_TOURNAMENT_BEST,
-    MS_TextChoices,
-    refresh_weekly_scores,
-    StringIO,
-    timedelta,
-    timezone,
-    Tournament_TextChoices,
-    TOURNAMENT_USER_CACHE_KEYS,
-    TournamentTestCaseBase,
-    TournamentUser,
-    VideoModel,
-    weekly_encode_best,
-    WeeklyParticipant,
-    WeeklyTournament,
-)
+from .base import _task_award_tournament_impl, _task_weekly_finish_impl, _task_weekly_refresh_best_impl, cache, call_command, MAX_TOURNAMENT_BEST, MS_TextChoices, refresh_weekly_scores, StringIO, timedelta, timezone, Tournament_TextChoices, TOURNAMENT_USER_CACHE_KEYS, TournamentTestCaseBase, TournamentUser, VideoModel, weekly_encode_best, WeeklyParticipant, WeeklyTournament
 
 
 class TestWeeklyModes(TournamentTestCaseBase):

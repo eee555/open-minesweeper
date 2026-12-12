@@ -1,5 +1,7 @@
 import logging
 
+from bilibili_api import sync
+from bilibili_api.user import User
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -15,17 +17,76 @@ from utils.ranking_lock import ranking_access
 from videomanager.models import VideoModel
 from videomanager.services import find_identical_video, set_import_upload_time
 from videomanager.utils import calculate_original_hash
+from .events import account_linked
 from .github.services import unlink_github_account
-from .models import AccountLinkQueue, AccountMinesweeperGames, AccountWorldOfMinesweeper, Platform, PLATFORM_CONFIG, VideoMSGames
+from .models import AccountBilibili, AccountLinkQueue, AccountMinesweeperGames, AccountWorldOfMinesweeper, PLATFORM_CONFIG, VideoMSGames
 from .msgames.client import download_replay as download_msgames_replay, fetch_profile as fetch_msgames_profile, fetch_replays as fetch_msgames_replays
 from .msgames.utils import upload_date_upper_bound
-from .utils import delete_account, link_account, update_bilibili_account
+from .utils import Platform
 from .wom.client import fetch_wom_profile
 
 logger = logging.getLogger('accountlink')
 
 SAOLEI_VIDEO_IMPORT_TASK_PATH = 'accountlink.tasks.task_saolei_video_import'
 SAOLEI_VIDEO_IMPORT_BULK_TASK_PATH = 'accountlink.tasks.task_saolei_video_import_bulk'
+
+
+def is_memorial_admin(user, target) -> bool:
+    """纪念账号无法登录，管理员或站长可代操作其已关联的账号。"""
+    return user.is_authenticated and user.pk != target.pk and (user.is_staff or user.is_superuser) and target.is_memorial
+
+
+def link_account(platform: Platform, linkid, user: UserProfile):
+    model = PLATFORM_CONFIG[platform]['model']
+    linkid = model._meta.pk.to_python(linkid)
+    account = model.objects.select_for_update().filter(id=linkid).first()
+    if not account:
+        account = model.objects.create(id=linkid, parent=user)
+    else:
+        if account.parent_id != user.pk:
+            raise ExceptionToResponse('accountlink', 'collision', status_code=409)
+        account.parent = user
+        account.save(update_fields=['parent'])
+    return account
+
+
+def delete_account(user: UserProfile, platform: Platform):
+    if platform == Platform.MINERACER:
+        raise ExceptionToResponse('mineracer', 'unlink_not_supported', status_code=409)
+    if platform == Platform.CLASSIC:
+        raise ExceptionToResponse('classic', 'unlink_not_supported', status_code=409)
+    if platform in PLATFORM_CONFIG:
+        PLATFORM_CONFIG[platform]['model'].objects.filter(parent=user).delete()
+
+
+def update_bilibili_account(account: AccountBilibili):
+    bili_user = User(uid=account.id)
+    try:
+        info = sync(bili_user.get_user_info())
+        relation = sync(bili_user.get_relation_info())
+        overview = sync(bili_user.get_overview_stat())
+    except TimeoutError:
+        raise ExceptionToResponse(obj='import', category='timeout')
+    except Exception:
+        raise ExceptionToResponse(obj='import', category='requestexception')
+
+    official = info.get('official', {})
+    account.name = info.get('name', '') or ''
+    account.face = info.get('face', '') or ''
+    account.sign = info.get('sign', '') or ''
+    account.level = info.get('level', 0) or 0
+    account.following = relation.get('following', 0) or 0
+    account.follower = relation.get('follower', 0) or 0
+    account.video_count = overview.get('video', 0) or 0
+    account.article_count = overview.get('article', 0) or 0
+    account.opus_count = overview.get('opus', 0) or 0
+    account.official_title = official.get('title', '') or ''
+    account.save(update_fields=[
+        'name', 'face', 'sign', 'level',
+        'following', 'follower',
+        'video_count', 'article_count', 'opus_count',
+        'official_title',
+    ])
 
 
 def save_verified_account_link(user: UserProfile, platform: Platform, identifier: str):
@@ -45,10 +106,17 @@ def save_verified_account_link(user: UserProfile, platform: Platform, identifier
             if collision or account_collision or existing_user_account or existing_user_link:
                 raise ExceptionToResponse('accountlink', 'collision', status_code=409)
             account = link_account(platform, identifier, user)
-            AccountLinkQueue.objects.update_or_create(
+            link, created = AccountLinkQueue.objects.select_for_update().get_or_create(
                 platform=platform, userprofile=user,
                 defaults={'identifier': identifier, 'verified': True},
             )
+            changed = created or not link.verified or link.identifier != identifier
+            if not created and changed:
+                link.identifier = identifier
+                link.verified = True
+                link.save(update_fields=['identifier', 'verified'])
+            if changed:
+                account_linked.send_robust(sender=AccountLinkQueue, instance=link)
             return account
     except IntegrityError:
         raise ExceptionToResponse('accountlink', 'collision', status_code=409) from None
@@ -79,6 +147,7 @@ def verify_account_link(user_id: int, platform: str, identifier: str, actor_id: 
     link_account(platform, identifier, user)
     link.verified = True
     link.save(update_fields=['verified'])
+    account_linked.send_robust(sender=AccountLinkQueue, instance=link)
     return user, True
 
 

@@ -10,23 +10,20 @@
         </BaseButton>
     </div>
     <ArbiterCsvImport v-if="isOwnProfile && showCsvImport" :id="csvPanelId" :enabled="valid && !loading" :reading="csvReading" :has-csv="hasCsv" :filename="csvFilename" :count="localVideos.length" :issues="csvIssues" :failure="csvFailure" @import="importFile" @clear="clearCsv" />
-    <p v-if="loading" role="status">
-        {{ t('local.loading') }}
-    </p>
-    <p v-else-if="failed" role="alert">
+    <p v-if="failed" role="alert">
         {{ t('local.failed') }}
     </p>
-    <template v-else-if="valid">
+    <template v-if="valid || loading || videos.length > 0">
         <div class="video-controls">
             <label>{{ t('local.overview') }}
-                <select v-model="overview" data-cy="video-overview">
+                <select v-model="overview" :disabled="!valid" data-cy="video-overview">
                     <option value="none">{{ t('local.none') }}</option>
                     <option value="calendar">{{ t('local.calendar') }}</option>
                     <option value="bv">{{ t('local.bv') }}</option>
                 </select>
             </label>
             <label>{{ t('local.presentation') }}
-                <select v-model="presentation" data-cy="video-presentation">
+                <select v-model="presentation" :disabled="!valid" data-cy="video-presentation">
                     <option value="table">{{ t('local.table') }}</option>
                     <option value="scatter">{{ t('local.scatter') }}</option>
                 </select>
@@ -63,6 +60,7 @@
             v-if="presentation === 'table'"
             v-model:filters="filters" v-model:first="first" v-model:rows="rows" v-model:sort-field="sortField" v-model:sort-order="sortOrder"
             :videos="filteredVideos" :columns="columns" :include-local="localVideos.length > 0" sortable paginator external-filtering
+            :loading="loading" :progress-value="progress.completed" :progress-total="progress.total"
         >
             <template v-if="isOwnProfile" #rowActions="{ video, close }">
                 <BaseButton text :disabled="!video.ongoing_tournament || revealing" data-cy="reveal-video" @click="requestReveal(video.id); close()">
@@ -128,7 +126,7 @@ const ActivityCalendarAbstract = defineAsyncComponent(() => import('@/components
 const BBBvSummary = defineAsyncComponent(() => import('@/components/visualization/BBBvSummary/App.vue'));
 const BBBvSummaryHeader = defineAsyncComponent(() => import('@/components/visualization/BBBvSummary/Header.vue'));
 const VideoScatter = defineAsyncComponent(() => import('@/components/visualization/VideoScatter/App.vue'));
-const { videos, valid, loading, failed, viewerKey, refresh } = useProfileVideos(user);
+const { videos, valid, loading, failed, progress, viewerKey, refresh } = useProfileVideos(user);
 const isOwnProfile = computed(() => store.login_status === LoginStatus.IsLogin && store.user.id === user.value.id);
 const showCsvImport = ref(false);
 const csvPanelId = useId();
@@ -221,7 +219,6 @@ watch([() => user.value.id, viewerKey], () => {
 const i18nMessages = {
     'zh-cn': { local: {
         importCsv: '导入CSV',
-        loading: '正在加载录像…',
         failed: '录像加载失败，请点击刷新重试。',
         overview: '概览',
         none: '不显示',
@@ -241,7 +238,6 @@ const i18nMessages = {
     } },
     en: { local: {
         importCsv: 'Import CSV',
-        loading: 'Loading videos…',
         failed: 'Could not load videos. Refresh to retry.',
         overview: 'Overview',
         none: 'None',
@@ -261,7 +257,6 @@ const i18nMessages = {
     } },
     es: { local: {
         importCsv: 'Importar CSV',
-        loading: 'Cargando videos…',
         failed: 'No se pudieron cargar los videos. Refresca para intentarlo de nuevo.',
         overview: 'Resumen',
         none: 'Ninguno',

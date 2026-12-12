@@ -2,14 +2,18 @@ from contextlib import contextmanager
 from datetime import datetime
 import logging
 from typing import Literal
+from uuid import UUID
 
+from django.db import transaction
 from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404
+from django.tasks import TaskResultStatus
 from django_ratelimit.decorators import ratelimit
+from django_tasks_db.models import DBTaskResult
 from ninja import Router, Schema
 from ninja.decorators import decorate_view
 from ninja.errors import HttpError
 from ninja.orm import create_schema
-from pydantic import Field
 from saolei_api import RateLimitError, SaoleiError
 
 from userprofile.decorators import admin_csrf_required, login_required_error
@@ -17,9 +21,11 @@ from utils.exceptions import ExceptionToResponse
 from videomanager.models import VideoModel
 from .bind import router as bind_router
 from .client import saolei_client
-from .services import check_binding, import_saolei_video, pending_saolei_videos, sync_saolei_page, update_saolei_account_info
+from .services import check_binding, import_saolei_video, pending_saolei_videos, update_saolei_account_info
+from .tasks import task_sync_saolei_catalogue
 from ..models import AccountSaolei, SaoleiApiVideo
-from ..utils import is_memorial_admin
+from ..schema import AccountLinkTaskErrorOut
+from ..services import is_memorial_admin
 
 router = Router()
 router.add_router('/bind', bind_router)
@@ -50,19 +56,15 @@ class SyncStartIn(Schema):
     full: bool = False
 
 
-class SyncStartOut(Schema):
-    cursor: int
-    upper_bound: int
+class CatalogueSyncOut(Schema):
+    status: Literal['SYNCED']
+    video_update_time: datetime
 
 
-class SyncPageIn(Schema):
-    cursor: int = Field(ge=0)
-    upper_bound: int = Field(ge=0)
-
-
-class SyncPageOut(Schema):
-    cursor: int
-    has_more: bool
+CatalogueTaskOut = create_schema(
+    DBTaskResult, fields=['id', 'status', 'return_value'],
+    custom_fields=[('return_value', CatalogueSyncOut | AccountLinkTaskErrorOut | None, None)],
+)
 
 
 class SyncSettingsIn(Schema):
@@ -170,7 +172,7 @@ def profile(request, account_id: int):
     return account
 
 
-@router.post('/{account_id}/sync/start', response=SyncStartOut)
+@router.post('/{account_id}/sync/start', response={202: CatalogueTaskOut})
 @decorate_view(login_required_error, admin_csrf_required, ratelimit(key='user', rate='6/h', block=True))
 def start_sync(request, account_id: int, data: SyncStartIn):
     """- login_required_error
@@ -178,22 +180,30 @@ def start_sync(request, account_id: int, data: SyncStartIn):
     - ratelimit(key='user', rate='6/h', block=True)
     """
     account = account_for_request(request, account_id, owner=True)
-    with upstream_client() as client:
-        upper_bound = client.stats().max_video_id
-    return {'cursor': 0 if data.full else account.video_sync_cursor, 'upper_bound': upper_bound}
+    with transaction.atomic():
+        account = get_object_or_404(AccountSaolei.objects.select_for_update(), pk=account.pk, parent_id=account.parent_id)
+        check_binding(account, account.parent_id)
+        args = [account.pk, account.parent_id, data.full]
+        existing = DBTaskResult.objects.filter(
+            task_path=task_sync_saolei_catalogue.module_path, args_kwargs={'args': args, 'kwargs': {}},
+            status__in=[TaskResultStatus.READY, TaskResultStatus.RUNNING],
+        ).first()
+        result = existing if existing is not None else task_sync_saolei_catalogue.enqueue(*args).db_result
+    return 202, result
 
 
-@router.post('/{account_id}/sync/page', response=SyncPageOut)
-@decorate_view(login_required_error, admin_csrf_required, ratelimit(key='user', rate='30/m', block=True))
-def sync_page(request, account_id: int, data: SyncPageIn):
+@router.get('/tasks/{task_id}', response=CatalogueTaskOut)
+@decorate_view(login_required_error, ratelimit(key='user', rate='60/m', block=True))
+def catalogue_task(request, task_id: UUID):
     """- login_required_error
-    - admin_csrf_required
-    - ratelimit(key='user', rate='30/m', block=True)
+    - ratelimit(key='user', rate='60/m', block=True)
     """
+    result = get_object_or_404(DBTaskResult, pk=task_id, task_path=task_sync_saolei_catalogue.module_path)
+    account_id, parent_id, _ = result.args_kwargs['args']
     account = account_for_request(request, account_id, owner=True)
-    with upstream_client() as client:
-        cursor, has_more = sync_saolei_page(account, client, cursor=data.cursor, upper_bound=data.upper_bound)
-    return {'cursor': cursor, 'has_more': has_more}
+    if account.parent_id != parent_id:
+        raise HttpError(404, 'Saolei task not found.')
+    return result
 
 
 @router.post('/videos/{source_id}/import', response=ImportOut)

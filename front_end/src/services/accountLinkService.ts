@@ -74,13 +74,19 @@ export async function fetchMSGamesImportSummary(msgamesId: number): Promise<MSGa
     return data;
 }
 
-interface MSGamesTask {
-    id: string;
-    status: DjangoTaskResultStatus;
-    return_value: MSGamesSyncResult | { type: 'error'; object: string; category: string } | null;
+interface AccountLinkTaskErrorResponse {
+    type: 'error';
+    object: string;
+    category: string;
 }
 
-export class MSGamesTaskError extends Error {
+export interface AccountLinkTask<T> {
+    id: string;
+    status: DjangoTaskResultStatus;
+    return_value: T | AccountLinkTaskErrorResponse | null;
+}
+
+export class AccountLinkTaskError extends Error {
     public readonly object: string;
     public readonly category: string;
 
@@ -91,22 +97,26 @@ export class MSGamesTaskError extends Error {
     }
 }
 
-async function waitMSGamesTask(task: MSGamesTask, signal?: AbortSignal): Promise<MSGamesSyncResult> {
+function isTaskError(value: object): value is AccountLinkTaskErrorResponse {
+    return 'type' in value && value.type === 'error' && 'object' in value && typeof value.object === 'string' && 'category' in value && typeof value.category === 'string';
+}
+
+export async function waitAccountLinkTask<T extends object>(task: AccountLinkTask<T>, path: string, signal?: AbortSignal): Promise<T> {
     while (task.status === 'READY' || task.status === 'RUNNING') {
         await promiseTimeout(2000);
         signal?.throwIfAborted();
-        const { data } = await $axios.get<MSGamesTask>(`/api/accountlink/msgames/tasks/${task.id}`, { signal });
+        const { data } = await $axios.get<AccountLinkTask<T>>(`${path}/${task.id}`, { signal });
         task = data;
     }
-    if (task.status === 'FAILED') throw new MSGamesTaskError('import', 'task_failed');
-    if (task.status !== 'SUCCESSFUL' || task.return_value === null) throw new MSGamesTaskError('import', 'response');
-    if ('type' in task.return_value) throw new MSGamesTaskError(task.return_value.object, task.return_value.category);
+    if (task.status === 'FAILED') throw new AccountLinkTaskError('import', 'task_failed');
+    if (task.status !== 'SUCCESSFUL' || task.return_value === null) throw new AccountLinkTaskError('import', 'response');
+    if (isTaskError(task.return_value)) throw new AccountLinkTaskError(task.return_value.object, task.return_value.category);
     return task.return_value;
 }
 
 export async function syncMSGamesVideos(msgamesId: number, signal?: AbortSignal): Promise<MSGamesSyncResult> {
-    const { data } = await $axios.post<MSGamesTask>(`/api/accountlink/msgames/${msgamesId}/sync`, undefined, { signal });
-    return waitMSGamesTask(data, signal);
+    const { data } = await $axios.post<AccountLinkTask<MSGamesSyncResult>>(`/api/accountlink/msgames/${msgamesId}/sync`, undefined, { signal });
+    return waitAccountLinkTask(data, '/api/accountlink/msgames/tasks', signal);
 }
 
 export async function importMSGamesVideo(videoId: number, signal?: AbortSignal): Promise<MSGamesImportResult> {

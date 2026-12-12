@@ -114,8 +114,8 @@ describe('player medal subscriptions', () => {
         store.player.id = playerId;
         store.user.id = playerId;
         const data = summary(false);
-        const total: MedalItem = { ...data.series[0].items[0], code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, current_value: null, grant_id: 2 };
-        const best: MedalItem = { ...total, code: 'weekly.2026.best', series: MedalSeries.WEEKLY_ANNUAL_BEST, stage: null, grant_id: null, granted_at: null, next_threshold: 1 };
+        const total: MedalItem = { ...data.series[0].items[0], code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, manual_only: true, current_value: null, grant_id: 2 };
+        const best: MedalItem = { ...total, code: 'weekly.2026.best', series: MedalSeries.WEEKLY_ANNUAL_BEST, stage: null, grant_id: null, granted_at: null, next_threshold: null };
         data.series.push({ series: total.series, items: [total] }, { series: best.series, items: [best] });
         const pinIds = [1, 2];
         const get = cy.stub($axios, 'get').withArgs(`/api/medal/players/${playerId}`);
@@ -134,7 +134,7 @@ describe('player medal subscriptions', () => {
                 cy.get('.medal-graphic').should('have.class', 'is-locked');
                 cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/weekly-speed-2026-best.webp?v=2');
                 cy.get('.annual-year').should('have.text', '2026');
-                cy.contains('Not earned').should('be.visible');
+                cy.contains('Awarded by administrators').should('be.visible');
             });
         });
         cy.contains('button', 'Manage pins').click();

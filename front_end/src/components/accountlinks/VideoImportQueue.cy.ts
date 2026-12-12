@@ -62,11 +62,10 @@ describe('<VideoImportQueue />', () => {
             const gate = new Promise<void>((resolve) => {
                 release = resolve;
             });
-            const cursor = full ? 0 : 1000;
-            cy.intercept('POST', '**/api/accountlink/saolei/101/sync/start', { body: { cursor, upper_bound: 1007 } }).as('start');
-            cy.intercept('POST', '**/api/accountlink/saolei/101/sync/page', (req) => gate.then(() => {
-                req.reply({ body: { cursor: 1007, has_more: false } });
-            })).as('page');
+            cy.intercept('POST', '**/api/accountlink/saolei/101/sync/start', { statusCode: 202, body: { id: 'catalogue-task', status: 'READY', return_value: null } }).as('start');
+            cy.intercept('GET', '**/api/accountlink/saolei/tasks/catalogue-task', (req) => gate.then(() => {
+                req.reply({ body: { id: 'catalogue-task', status: 'SUCCESSFUL', return_value: { status: 'SYNCED', video_update_time: '2026-12-10T00:00:00Z' } } });
+            })).as('task');
             cy.intercept('POST', '**/api/accountlink/saolei/videos/*/import', { body: {} }).as('import');
             mountQueue();
             cy.get(`[data-cy=saolei-refresh-${full ? 'full' : 'incremental'}]`).should('have.attr', 'title').and('include', full ? 'from the beginning' : 'saved cursor');
@@ -78,12 +77,12 @@ describe('<VideoImportQueue />', () => {
             cy.then(() => {
                 release();
             });
-            cy.wait('@page').its('request.body').should('deep.equal', { cursor, upper_bound: 1007 });
+            cy.wait('@task');
             cy.wait('@videos');
             cy.wait('@importSummary');
             cy.get('[data-cy=saolei-import-all]').should('be.enabled');
             cy.get('@import.all').should('have.length', 0);
-            cy.contains('Refreshed 1 list pages').should('be.visible');
+            cy.contains('Refreshing the list in the background…').should('not.exist');
         });
     }
 

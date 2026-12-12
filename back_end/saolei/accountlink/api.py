@@ -20,9 +20,9 @@ from utils.response import HttpResponseConflict
 from .classic.services import classic_bind_status, handle_classic_callback, handle_classic_replay_push, start_classic_bind
 from .github.schema import GitHubAccountOut
 from .mineracer.sessions import poll_mineracer_account_link_session, start_mineracer_account_link
-from .models import AccountBilibili, AccountClassicMinesweeper, AccountDiscord, AccountLinkQueue, AccountMineracer, AccountMinesweeperGames, AccountQQ, AccountSaolei, AccountWorldOfMinesweeper, Platform, PLATFORM_CONFIG
-from .services import query_account_link_queue_page, unverify_account_link, update_account, verify_account_link
-from .utils import delete_account, is_memorial_admin, private_platforms
+from .models import AccountBilibili, AccountClassicMinesweeper, AccountDiscord, AccountLinkQueue, AccountMineracer, AccountMinesweeperGames, AccountQQ, AccountSaolei, AccountWorldOfMinesweeper, PLATFORM_CONFIG
+from .services import delete_account, is_memorial_admin, query_account_link_queue_page, unverify_account_link, update_account, verify_account_link
+from .utils import Platform, PRIVATE_PLATFORMS
 
 router = Router()
 logger = logging.getLogger('accountlink')
@@ -188,7 +188,7 @@ def get_account_links(request, user_id: int):
 
     accountlinks = AccountLinkQueue.objects.filter(userprofile=user).order_by('platform')
     if not can_view_private:
-        accountlinks = accountlinks.filter(verified=True).exclude(platform__in=private_platforms)
+        accountlinks = accountlinks.filter(verified=True).exclude(platform__in=PRIVATE_PLATFORMS)
 
     data = {
         'summary': list(accountlinks),

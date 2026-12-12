@@ -1,17 +1,16 @@
 import axios from 'axios';
 // import { AXIOS_BASE_URL } from './config';
 
+import { httpErrorNotification, isRankingRefreshError } from '@/services/notification';
+
 axios.defaults.headers['Content-Type'] = 'application/x-www-form-urlencoded';
 axios.defaults.baseURL = import.meta.env.VITE_BASE_API;
 const $axios = axios.create({
     timeout: 20000,
     withCredentials: true, // 必须指定这个参数，否则axios才能携带参数
 });
-$axios.interceptors.response.use(undefined, async (error: Error) => {
-    if (axios.isAxiosError(error) && error.response?.status === 503) {
-        const { httpErrorNotification, isRankingRefreshError } = await import('@/components/Notifications');
-        if (isRankingRefreshError(error)) httpErrorNotification(error);
-    }
+$axios.interceptors.response.use(undefined, (error: Error) => {
+    if (isRankingRefreshError(error)) httpErrorNotification(error);
     throw error;
 });
 

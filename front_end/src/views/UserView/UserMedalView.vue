@@ -82,10 +82,10 @@
 import { computed, onActivated, onDeactivated, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import MedalArt from './MedalArt.vue';
 import MedalRow from './MedalRow.vue';
 
 import BaseButton from '@/components/common/BaseButton.vue';
+import MedalArt from '@/components/MedalArt.vue';
 import MedalPaletteSettings from '@/components/MedalPaletteSettings.vue';
 import type { MedalItem, PlayerMedals } from '@/services/medalService';
 import { medalDisplayName, medalLevel, refreshPlayerMedals, saveMedalPins, subscribePlayerMedals } from '@/services/medalService';

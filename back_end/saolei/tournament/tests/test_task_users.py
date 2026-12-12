@@ -1,15 +1,5 @@
 from tournament.services import ensure_tournament_users
-from .base import (
-    _task_award_tournament_impl,
-    _task_gsc_refresh_best_impl,
-    _task_weekly_refresh_best_impl,
-    GSCParticipant,
-    MAX_TOURNAMENT_BEST,
-    Tournament_TextChoices,
-    TournamentTestCaseBase,
-    TournamentUser,
-    WeeklyParticipant,
-)
+from .base import _task_award_tournament_impl, _task_gsc_refresh_best_impl, _task_weekly_refresh_best_impl, GSCParticipant, MAX_TOURNAMENT_BEST, Tournament_TextChoices, TournamentTestCaseBase, TournamentUser, WeeklyParticipant
 
 
 class TestTaskUsers(TournamentTestCaseBase):

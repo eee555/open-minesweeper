@@ -4,13 +4,37 @@ import logging
 from django.db.models import Q
 from django.tasks import task, TaskResultStatus
 from django_tasks_db.models import DBTaskResult
+from saolei_api import RateLimitError, SaoleiError
 
 from utils.exceptions import ExceptionToResponse
 from videomanager.models import VideoModel
 from .client import saolei_client
-from .services import import_pending_saolei_videos, pending_saolei_videos, report_saolei_sync_failure
+from .services import import_pending_saolei_videos, pending_saolei_videos, report_saolei_sync_failure, sync_saolei_catalogue
+from ..models import AccountSaolei
 
 logger = logging.getLogger('accountlink')
+
+
+@task
+def task_sync_saolei_catalogue(account_id: int, parent_id: int, full: bool):
+    """手动刷新完整目录；文件下载仍由前端逐条调用导入接口。"""
+    account = AccountSaolei.objects.filter(pk=account_id, parent_id=parent_id).first()
+    if account is None:
+        return ExceptionToResponse('accountlink', 'not_found').body
+    try:
+        with saolei_client() as client:
+            sync_saolei_catalogue(account, client, upper_bound=client.stats().max_video_id, full=full)
+        account.refresh_from_db(fields=['video_update_time'])
+        return {'status': 'SYNCED', 'video_update_time': account.video_update_time.isoformat()}
+    except ExceptionToResponse as exc:
+        return exc.body
+    except RateLimitError:
+        return ExceptionToResponse('saolei', 'rate_limit').body
+    except SaoleiError as exc:
+        logger.warning('扫雷网手动目录同步失败 account_id=%s exception_type=%s', account_id, type(exc).__name__)
+        return ExceptionToResponse('saolei', 'upstream').body
+    except (FileNotFoundError, KeyError, ValueError):
+        return ExceptionToResponse('saolei', 'configuration').body
 
 
 @task(priority=-1)

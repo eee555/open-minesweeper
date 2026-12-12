@@ -27,6 +27,7 @@ export interface MedalItem {
     tournament_id: number | null;
     rank: number | null;
     hidden: boolean;
+    manual_only?: boolean;
     annotation: string;
     grant_id: number | null;
     scope_key: string;

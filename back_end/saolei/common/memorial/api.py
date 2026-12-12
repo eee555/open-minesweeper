@@ -10,7 +10,8 @@ from ninja.decorators import decorate_view
 from ninja.security import django_auth_superuser
 from pydantic import Json
 
-from accountlink.models import AccountLinkQueue, Platform, PLATFORM_CONFIG
+from accountlink.models import AccountLinkQueue, PLATFORM_CONFIG
+from accountlink.utils import Platform
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
 from .schema import AccountLinkIn, AccountLinkOut, AccountUnlinkOut, IdentifierText, MemorialAccountLinkOut, MemorialLinksOut, UploadAccessOut, UploadResultOut

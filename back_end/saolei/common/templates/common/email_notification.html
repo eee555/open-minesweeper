@@ -2,9 +2,10 @@
 <html lang="{{ language }}">
 <body style="font-family: sans-serif; line-height: 1.5;">
     <h1>{{ title }}</h1>
-    <p>{% translate "Pending objects" %}: {{ count }}</p>
+    {% if introduction %}<p>{{ introduction }}</p>{% endif %}
+    {% if staff_notification or count > 1 %}<p>{% if staff_notification %}{% translate "Pending objects" %}{% else %}{% translate "Items" %}{% endif %}: {{ count }}</p>{% endif %}
     {% for item in items %}
-    <h2>#{{ item.id }}</h2>
+    {% if staff_notification %}<h2>#{{ item.id }}</h2>{% endif %}
     <table style="border-collapse: collapse;">
         {% for field in item.fields %}
         <tr>
@@ -15,7 +16,7 @@
     </table>
     {% endfor %}
     {% if more %}<p>{{ more }}</p>{% endif %}
-    <p><a href="{{ review_url }}">{% translate "Review pending items" %}</a></p>
+    <p><a href="{{ review_url }}">{% if staff_notification %}{% translate "Review pending items" %}{% else %}{% translate "View details" %}{% endif %}</a></p>
     <p><a href="{{ settings_url }}">{% translate "Email notification settings" %}</a></p>
 </body>
 </html>

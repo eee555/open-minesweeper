@@ -17,12 +17,13 @@ from utils.exceptions import ExceptionToResponse
 from utils.parser import MSVideoParser
 from utils.ranking_lock import ranking_access
 from videomanager.models import VideoModel
-from videomanager.services import find_identical_video, set_import_upload_time
+from videomanager.services import set_import_upload_time
 from videomanager.utils import calculate_original_hash
 from .client import saolei_client
-from .utils import SUPPORTED_SOFTWARE, video_defaults
-from ..models import AccountLinkQueue, AccountSaolei, Platform, SaoleiApiVideo
+from .utils import normalize_hash2, SUPPORTED_SOFTWARE, video_defaults
+from ..models import AccountLinkQueue, AccountSaolei, SaoleiApiVideo
 from ..services import save_verified_account_link
+from ..utils import Platform
 
 logger = logging.getLogger('accountlink')
 
@@ -64,6 +65,7 @@ def update_saolei_account_info(account: AccountSaolei, client: Client):
         current.save(update_fields=['name', 'banned', 'update_time'])
 
 
+@ranking_access(operation='accountlink.saolei_catalogue')
 def save_catalogue_page(account: AccountSaolei, page: VideoListResponse, *, cursor: int, upper_bound: int) -> int:
     ids = [item.id for item in page.items]
     if page.cursor != cursor or ids != sorted(set(ids)) or any(value <= cursor for value in ids):
@@ -78,10 +80,10 @@ def save_catalogue_page(account: AccountSaolei, page: VideoListResponse, *, curs
             raise ResponseError('video_list next_cursor precedes its records or does not advance')
         # cursor 是已处理的 ID，下一页返回 ID > cursor；跨过本轮上界时不能跳过 upper_bound + 1。
         following = min(page.next_cursor, upper_bound)
-    records = [(item.id, video_defaults(item, account.pk)) for item in page.items if item.id <= upper_bound]
+    records = [(item.id, video_defaults(item, account.pk), normalize_hash2(item.hash2)) for item in page.items if item.id <= upper_bound]
     with transaction.atomic():
         current = lock_account(account)
-        for remote_id, defaults in records:
+        for remote_id, defaults, original_hash in records:
             source, created = SaoleiApiVideo.objects.select_for_update().get_or_create(remote_id=remote_id, defaults={'user': current, **defaults})
             if source.user_id != current.pk:
                 raise ExceptionToResponse('saolei', 'source_collision', status_code=409)
@@ -89,6 +91,11 @@ def save_catalogue_page(account: AccountSaolei, page: VideoListResponse, *, curs
                 for field, value in defaults.items():
                     setattr(source, field, value)
                 source.save(update_fields=list(defaults))
+            if original_hash and not source.import_video_id and not source.import_rejected and source.software in SUPPORTED_SOFTWARE:
+                # 在同一个加锁查询中匹配同主、尚未关联的录像；不把上游哈希保存到来源表。
+                existing = VideoModel.objects.select_for_update().filter(original_hash=original_hash, player_id=current.parent_id, saoleiapivideo__isnull=True).first()
+                if existing is not None:
+                    _bind_saolei_video(source, existing)
         current.video_sync_cursor = max(current.video_sync_cursor, following)
         current.save(update_fields=['video_sync_cursor'])
     return following
@@ -286,6 +293,15 @@ def sync_saolei_metadata_daily():
     return dict(counts)
 
 
+def _bind_saolei_video(source: SaoleiApiVideo, video: VideoModel) -> VideoModel:
+    """调用方已锁定账号、来源和同主录像。"""
+    set_import_upload_time(video, source.upload_time)
+    if not source.import_video_id:
+        source.import_video = video
+        source.save(update_fields=['import_video'])
+    return video
+
+
 @ranking_access(operation='accountlink.saolei_import')
 def saolei_video_import_one(source: SaoleiApiVideo, file: File) -> VideoModel:
     """只处理已取得的文件，网络请求在排行锁和数据库事务之外。"""
@@ -296,21 +312,15 @@ def saolei_video_import_one(source: SaoleiApiVideo, file: File) -> VideoModel:
         if source.software not in SUPPORTED_SOFTWARE:
             raise ExceptionToResponse('saolei', 'unsupported_software', status_code=400)
         user = UserProfile.objects.select_for_update().get(pk=account.parent_id)
+        videos = VideoModel.objects.select_for_update()
         if source.import_video_id:
-            existing = VideoModel.objects.select_for_update().get(pk=source.import_video_id)
+            existing = videos.get(pk=source.import_video_id)
+        else:
+            existing = videos.filter(original_hash=original_hash).first()
+        if existing is not None:
             if existing.player_id != user.pk:
                 raise ExceptionToResponse('file', 'collision', status_code=409)
-            set_import_upload_time(existing, source.upload_time)
-            return existing
-        collision = find_identical_video(original_hash)
-        if collision is not None:
-            collision = VideoModel.objects.select_for_update().get(pk=collision.pk)
-            if collision.player_id != user.pk:
-                raise ExceptionToResponse('file', 'collision', status_code=409)
-            set_import_upload_time(collision, source.upload_time)
-            source.import_video = collision
-            source.save(update_fields=['import_video'])
-            return collision
+            return _bind_saolei_video(source, existing)
         logger.info('解析扫雷网来源录像#%s account_id=%s', source.remote_id, account.pk)
         parser = MSVideoParser(file, isolate=True)
         if not user.userms_id:

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getAccountLinkUpdateErrorMessageKey, importMSGamesVideo, MSGamesTaskError, syncMSGamesVideos } from './accountLinkService';
+import { AccountLinkTaskError, getAccountLinkUpdateErrorMessageKey, importMSGamesVideo, syncMSGamesVideos } from './accountLinkService';
 
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('@/http', () => ({ default: { get, post } }));
@@ -51,7 +51,7 @@ describe('MSGames catalogue tasks and synchronous imports', () => {
         const pending = expect(task).rejects.toMatchObject({ object, category });
         await vi.advanceTimersByTimeAsync(2000);
         await pending;
-        await expect(task).rejects.toBeInstanceOf(MSGamesTaskError);
+        await expect(task).rejects.toBeInstanceOf(AccountLinkTaskError);
     });
 
     it('stops polling after the component cancels without cancelling the server task', async () => {

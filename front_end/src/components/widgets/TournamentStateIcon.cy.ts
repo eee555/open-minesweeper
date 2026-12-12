@@ -29,7 +29,7 @@ describe('<TournamentStateIcon />', () => {
         cy.contains('Preparing');
     });
 
-    it('Normal', () => {
+    it('Active', () => {
         cy.mount(TournamentStateIcon, {
             props: {
                 state: TournamentState.Normal,
@@ -38,7 +38,7 @@ describe('<TournamentStateIcon />', () => {
                 plugins: [i18n],
             },
         });
-        cy.contains('Normal');
+        cy.contains('Active');
     });
 
     it('Ongoing', () => {

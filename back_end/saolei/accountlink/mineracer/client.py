@@ -8,7 +8,7 @@ import requests
 from utils.exceptions import ExceptionToResponse
 from utils.secrets_json import read_secret
 from .dtos import MINERACER_ERROR_ACCOUNT_NOT_FOUND, MINERACER_ERROR_INVALID_DEVICE_CODE, MINERACER_ERROR_LINK_SUPERSEDED, MINERACER_STATUS_CONFIRMED, MINERACER_STATUS_EXPIRED, MINERACER_STATUS_FAILED, MINERACER_STATUS_PENDING, MineracerAccountLinkPollResponse, MineracerAccountLinkStartResponse
-from ..models import MINERACER_USERID_MAX_LENGTH
+from ..utils import MINERACER_USERID_MAX_LENGTH
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 MineracerUserIdString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MINERACER_USERID_MAX_LENGTH)]

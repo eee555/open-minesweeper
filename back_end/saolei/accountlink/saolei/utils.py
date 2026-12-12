@@ -1,9 +1,14 @@
 from datetime import datetime, timezone
+import re
 
 from saolei_api import ResponseError, Video
 
 SUPPORTED_SOFTWARE = frozenset({'Clone', 'Vienna', 'Arbiter', '元扫雷'})
 LEVELS = {'beg': 'b', 'int': 'i', 'exp': 'e'}
+
+
+def normalize_hash2(value: str | None) -> str | None:
+    return value.lower() if isinstance(value, str) and re.fullmatch(r'[0-9a-fA-F]{24}', value) else None
 
 
 def video_defaults(video: Video, account_id: int) -> dict:

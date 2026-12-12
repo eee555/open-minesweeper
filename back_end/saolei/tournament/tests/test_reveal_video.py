@@ -7,7 +7,6 @@ from videomanager.cache import cache, video_updates_cache
 from .base import GSCParticipant, MS_TextChoices, refresh_gsc_scores, Tournament_TextChoices, TournamentTestCaseBase, VideoModel
 
 
-# These tests make consecutive requests to verify visibility, not rate limits.
 @override_settings(RATELIMIT_ENABLE=False)
 class TestRevealVideo(TournamentTestCaseBase):
     def setUp(self):

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from math import floor
 
@@ -7,11 +7,9 @@ from speedranking.saolei.utils import BVS_SCALE
 
 SHAREHOLDER_CODE = 'shareholder.origin'
 SHAREHOLDER_THRESHOLDS = [100000, 10000, 1000]
-WEEKLY_ANNUAL_YEAR = 2026
 WEEKLY_ANNUAL_TOTAL = 'weekly.2026.total'
 WEEKLY_ANNUAL_BEST = 'weekly.2026.best'
 WEEKLY_ANNUAL_CODES = (WEEKLY_ANNUAL_TOTAL, WEEKLY_ANNUAL_BEST)
-WEEKLY_ANNUAL_CLOSE = datetime.fromisocalendar(WEEKLY_ANNUAL_YEAR + 1, 1, 1).replace(tzinfo=timezone.utc)
 MAX_PINS = 6
 STATE_CACHE_KEY = 'medal:display:v4:{user_id}'
 STATE_CACHE_SECONDS = 300

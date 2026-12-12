@@ -63,13 +63,14 @@ import '@/styles/text.css';
 import { computed, ref, useId, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import MedalArt from './MedalArt.vue';
+
 import BaseButton from '@/components/common/BaseButton.vue';
 import { MEDAL_APPEARANCES } from '@/services/medalAppearance';
 import type { MedalAppearance } from '@/services/medalAppearance';
 import { DEFAULT_MEDAL_COLORS, MAX_MEDAL_PALETTE_JSON_LENGTH, medalPaletteColor, normalizeMedalColor, parseMedalPalette } from '@/services/medalPalette';
 import { medalPalette, medalPaletteStorageStatus, resetMedalPalette, updateMedalPalette } from '@/services/medalPaletteStore';
 import { medalSeriesLabel, medalStageLabel } from '@/services/medalService';
-import MedalArt from '@/views/UserView/MedalArt.vue';
 
 const id = useId();
 const error = ref('');

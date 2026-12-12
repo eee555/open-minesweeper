@@ -52,6 +52,6 @@ defineProps({
 
 const { t } = useI18n();
 
-const MetasweeperHelper = defineAsyncComponent(() => import('@/views/ResourcesView/MetasweeperHelper.vue'));
-const ArbiterHelper = defineAsyncComponent(() => import('@/views/ResourcesView/ArbiterHelper.vue'));
+const MetasweeperHelper = defineAsyncComponent(() => import('@/components/resources/MetasweeperHelper.vue'));
+const ArbiterHelper = defineAsyncComponent(() => import('@/components/resources/ArbiterHelper.vue'));
 </script>

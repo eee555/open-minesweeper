@@ -35,18 +35,11 @@ from .forms import UploadVideoForm
 from .memorial.api import router as memorial_router
 from .schema import AnalyzerWebsiteInfoOut, AutoLoginOut, TaskQuery
 from .services import cleanup_expired_tasks, get_video_rankings, new_video_by_file, query_tasks_page
+from .utils import DEFAULT_TAIL_BYTES, LOG_DIR, MAX_TAIL_BYTES, RUNNING_TASK_STALE_AFTER_SECONDS, WORKER_STARTED_TOLERANCE_SECONDS, WORKER_STATE_ALIVE, WORKER_STATE_DEAD, WORKER_STATE_UNKNOWN
 
 router = Router()
 router.add_router('/admin/memorial', memorial_router)
 
-LOG_DIR = Path('logs')
-DEFAULT_TAIL_BYTES = 64 * 1024
-MAX_TAIL_BYTES = 1024 * 1024
-RUNNING_TASK_STALE_AFTER_SECONDS = 60 * 60
-WORKER_STARTED_TOLERANCE_SECONDS = 120
-WORKER_STATE_ALIVE = 'alive'
-WORKER_STATE_DEAD = 'dead'
-WORKER_STATE_UNKNOWN = 'unknown'
 TASK_RESTART_SERVICES = [
     restart_accountlink_task,
     restart_gsc_task,

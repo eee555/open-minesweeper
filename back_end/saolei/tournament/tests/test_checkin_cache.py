@@ -1,22 +1,4 @@
-from .base import (
-    cache,
-    CachedNormalParticipant,
-    call_command,
-    GSCParticipant,
-    GSCTournament,
-    Identifier,
-    json,
-    MS_TextChoices,
-    NORMAL_PARTICIPANT_CACHE_KEY,
-    NORMAL_TOURNAMENT_CACHE_KEY,
-    StringIO,
-    timedelta,
-    timezone,
-    Tournament,
-    Tournament_TextChoices,
-    TournamentParticipant,
-    TournamentTestCaseBase,
-)
+from .base import cache, CachedNormalParticipant, call_command, GSCParticipant, GSCTournament, Identifier, json, MS_TextChoices, NORMAL_PARTICIPANT_CACHE_KEY, NORMAL_TOURNAMENT_CACHE_KEY, StringIO, timedelta, timezone, Tournament, Tournament_TextChoices, TournamentParticipant, TournamentTestCaseBase
 
 
 class TestCheckinCache(TournamentTestCaseBase):

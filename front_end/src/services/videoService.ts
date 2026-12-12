@@ -1,5 +1,5 @@
 import { fetchVideoInfos, videoDisplayFields } from './videoInfoService';
-import type { ParsedVideoInfo, VideoMetadata } from './videoInfoService';
+import type { ParsedVideoInfo, VideoInfoProgress, VideoMetadata } from './videoInfoService';
 
 import $axios from '@/http';
 import { VideoAbstract } from '@/utils/videoabstract';
@@ -29,15 +29,22 @@ export interface VideoUpdatesResponse {
     since_index: number;
 }
 
+export interface VideoListCallbacks {
+    onBatch?: (videos: VideoAbstract[]) => void;
+    onProgress?: (progress: VideoInfoProgress) => void;
+}
+
 function toVideoAbstract(row: ParsedVideoInfo & VideoMetadata): VideoAbstract {
     return new VideoAbstract({ ...videoDisplayFields(row), ...row, bv: row.bv ?? NaN });
 }
 
-export async function fetchVideoList(url: string, params: Record<string, unknown> = {}, onBatch?: (rows: VideoAbstract[]) => void): Promise<VideoAbstract[]> {
+export async function fetchVideoList(url: string, params: Record<string, unknown> = {}, callbacks: VideoListCallbacks = {}): Promise<VideoAbstract[]> {
     const { data } = await $axios.get<VideoMetadata[]>(url, { params });
-    return (await fetchVideoInfos(data, (batch) => {
-        if (onBatch !== undefined) onBatch(batch.map(toVideoAbstract));
-    })).map(toVideoAbstract);
+    // The profile table defaults to newest upload first; prepare those visible rows before the rest.
+    const newest = data.toSorted((a, b) => Date.parse(b.upload_time ?? '1970-01-01') - Date.parse(a.upload_time ?? '1970-01-01'));
+    return (await fetchVideoInfos(newest, (batch) => {
+        callbacks.onBatch?.(batch.map(toVideoAbstract));
+    }, { firstBatchSize: 25, onProgress: callbacks.onProgress })).map(toVideoAbstract);
 }
 
 export async function fetchVideoQuery(filters: VideoQueryFilter[], sorts: VideoQuerySort[], signal?: AbortSignal, onBatch?: (rows: VideoAbstract[]) => void): Promise<VideoAbstract[]> {
@@ -91,29 +98,42 @@ export class LatestVideoList {
         this.nextSince = loadLatestVideoSince();
     }
 
-    public async refresh(): Promise<VideoAbstract[]> {
+    public async refresh(callbacks: VideoListCallbacks = {}): Promise<VideoAbstract[]> {
         const { data } = await $axios.get<VideoUpdatesResponse>('/api/video/updates/latest', {
             params: { since: this.nextSince ?? 0 },
         });
         const sinceIndex = Math.max(0, Math.min(data.since_index, data.items.length));
         const changed = data.items.slice(0, sinceIndex);
         const unchanged = data.items.slice(sinceIndex);
-        const staticById = new Map<number, ParsedVideoInfo>();
+        const byId = new Map<number, VideoAbstract>();
+        const snapshot = (): VideoAbstract[] => data.items.flatMap((video) => {
+            const parsed = byId.get(video.id);
+            if (video.ongoing_tournament !== false || parsed === undefined) return [];
+            return [parsed];
+        });
+        const merge = (batch: (ParsedVideoInfo & VideoMetadata)[]): void => {
+            for (const video of batch) byId.set(video.id, toVideoAbstract(video));
+            callbacks.onBatch?.(snapshot());
+        };
+        callbacks.onProgress?.({ completed: 0, total: data.items.length });
         if (changed.length > 0) {
-            const rebuilt = await fetchVideoInfos(changed.map((video) => ({ ...video, ongoing_tournament: false })), undefined, { refresh: true, skipMissing: true });
-            for (const video of rebuilt) staticById.set(video.id, video);
+            const rebuilt = await fetchVideoInfos(changed.map((video) => ({ ...video, ongoing_tournament: false })), merge, {
+                refresh: true,
+                skipMissing: true,
+                firstBatchSize: 25,
+                onProgress: (progress) => callbacks.onProgress?.({ ...progress, total: data.items.length }),
+            });
+            for (const video of rebuilt) byId.set(video.id, toVideoAbstract(video));
         }
         if (unchanged.length > 0) {
-            const cached = await fetchVideoInfos(unchanged.map((video) => ({ ...video, ongoing_tournament: false })), undefined, { skipMissing: true });
-            for (const video of cached) staticById.set(video.id, video);
+            const cached = await fetchVideoInfos(unchanged.map((video) => ({ ...video, ongoing_tournament: false })), merge, {
+                skipMissing: true,
+                firstBatchSize: 25,
+                onProgress: (progress) => callbacks.onProgress?.({ completed: changed.length + progress.completed, total: data.items.length }),
+            });
+            for (const video of cached) byId.set(video.id, toVideoAbstract(video));
         }
-        const videos: VideoAbstract[] = [];
-        for (const video of data.items) {
-            if (video.ongoing_tournament !== false) continue;
-            const parsed = staticById.get(video.id);
-            if (parsed === undefined) continue;
-            videos.push(toVideoAbstract({ ...parsed, ...video, ongoing_tournament: false }));
-        }
+        const videos = snapshot();
         // Commit the cursor together with the list only after details load successfully.
         this.nextSince = data.next_since;
         saveLatestVideoSince(this.nextSince);

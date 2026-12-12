@@ -2,6 +2,11 @@
     min-width: 0;
 }
 
+.video-list__table-wrap {
+    min-width: 0;
+    position: relative;
+}
+
 .video-list__table {
     min-width: 50em;
 }

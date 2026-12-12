@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from . import cache
 from .cursors import decode_cursor, encode_cursor, SORT_FIELDS
+from .events import media_reviewed
 from .models import Media, MediaLikes, UserMedia
 from .utils import decay, MEDIA_DAILY_LIKE_LIMIT, MEDIA_LANGUAGE_PRESETS, MediaFormat, MediaStatus, normalize_language
 
@@ -193,6 +194,7 @@ def verify_media(media_id, actor_id, *, title=None, created_at=None):
                 media.created_at = created_at
                 fields.append('created_at')
         media.save(update_fields=fields)
+        media_reviewed.send_robust(sender=Media, instance=media)
         hot, likes, author_id = media.hot_value, media.likes, media.user_id
     logger.info('Staff #%s verified media #%s: likes=%s hot_value=%s', actor_id, media_id, likes, hot)
     sync_user_scores(author_id)
@@ -228,6 +230,7 @@ def reject_media(media_id, actor_id, reason=''):
         media.likes = 0
         media.hot_value = 0
         media.save(update_fields=['status', 'rejected_at', 'rejected_by', 'reject_reason', 'refunded_likes', 'likes', 'hot_value'])
+        media_reviewed.send_robust(sender=Media, instance=media)
         logger.info(
             'Staff #%s rejected media #%s: reason=%s refunded_likes=%s',
             actor_id, media_id, media.reject_reason, refunded,

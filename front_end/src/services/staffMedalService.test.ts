@@ -66,7 +66,7 @@ describe('staff medal management', () => {
     });
 
     it('allows unscoped annual awards and cleanup of existing scoped records', () => {
-        const annual = { ...definition, code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, thresholds: [1] };
+        const annual = { ...definition, code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, manual_only: true, thresholds: [1] };
         const award = { ...input, code: annual.code, stage: 1 };
         const legacy = { ...award, scope_key: '2026' };
         const revoke = { ...legacy, mode: 'revoke' } as const;
@@ -76,7 +76,7 @@ describe('staff medal management', () => {
         expect(validMedalOverride(revoke, annual, false)).toBe(false);
         expect(validMedalOverride(revoke, annual, true)).toBe(true);
         expect(validMedalOverride(revoke, annual, false, true)).toBe(true);
-        expect(validMedalOverride({ ...legacy, mode: 'auto' }, annual, true)).toBe(true);
+        expect(validMedalOverride({ ...legacy, mode: 'auto' }, annual, true)).toBe(false);
     });
 
     it('requires an override to restore automatic awards, including removed definitions', () => {

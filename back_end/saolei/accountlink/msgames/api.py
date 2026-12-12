@@ -13,10 +13,11 @@ from ninja.decorators import decorate_view
 from ninja.errors import HttpError
 from ninja.orm import create_schema
 
-from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, Platform, VideoMSGames
+from accountlink.models import AccountLinkQueue, AccountMinesweeperGames, VideoMSGames
 from accountlink.msgames.tasks import task_sync_msgames
-from accountlink.services import msgames_video_import_one
-from accountlink.utils import is_memorial_admin
+from accountlink.schema import AccountLinkTaskErrorOut
+from accountlink.services import is_memorial_admin, msgames_video_import_one
+from accountlink.utils import Platform
 from userprofile.decorators import admin_csrf_required, login_required_error
 from utils.exceptions import ExceptionToResponse
 
@@ -44,15 +45,9 @@ class MSGamesSyncOut(Schema):
     video_update_time: datetime
 
 
-class MSGamesTaskErrorOut(Schema):
-    type: Literal['error']
-    object: str
-    category: str
-
-
 MSGamesTaskOut = create_schema(
     DBTaskResult, fields=['id', 'status', 'return_value'],
-    custom_fields=[('return_value', MSGamesSyncOut | MSGamesTaskErrorOut | None, None)],
+    custom_fields=[('return_value', MSGamesSyncOut | AccountLinkTaskErrorOut | None, None)],
 )
 
 

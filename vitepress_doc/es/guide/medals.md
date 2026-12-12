@@ -5,12 +5,12 @@ description: "Cómo obtener, ver y fijar medallas, entender los títulos de habi
 
 # Medallas
 
-Las medallas registran los objetivos que has alcanzado en este sitio. Un título es el nombre asociado a una medalla. **Las medallas elegibles se otorgan automáticamente. Luego puedes elegir hasta seis para fijarlas en tu perfil.**
+Las medallas registran los objetivos que has alcanzado en este sitio. Un título es el nombre asociado a una medalla. **Las medallas de principiante y las medallas con niveles se evalúan automáticamente. El equipo de administración otorga los premios anuales de Velocidad Semanal 2026. Puedes fijar hasta seis medallas obtenidas en tu perfil.**
 
 ## Inicio
 
 1. Abre un perfil de jugador y selecciona **Medallas**.
-2. Alternar entre **Todas las medallas** y **Medallas obtenidas**. Cada fila muestra el nivel actual, el objetivo siguiente y todos los umbrales. Navega horizontalmente por la pista de niveles y elige un nivel o **Detalles** para leer sus requisitos.
+2. Alternar entre **Todas las medallas** y **Medallas obtenidas**. Las medallas con niveles muestran el nivel actual, el objetivo siguiente y todos los umbrales. Navega horizontalmente por la pista de niveles y elige un nivel o **Detalles** para leer sus requisitos.
 3. Inicia sesión, abre tu pestaña de Medallas y elige **Gestionar fijaciones**. Añade medallas y haz clic en **Guardar fijaciones**.
 
 Todas las medallas incluyen objetivos no obtenidos públicos; las medallas obtenidas incluyen solo premios válidos actuales. Las medallas ocultas bloqueadas se excluyen. Para comenzar, completa tu nombre real, sube tus propias repeticiones y verifica que pasen la revisión.
@@ -53,7 +53,7 @@ Precisión mantiene los dos estilos separados: las repeticiones NF cuentan para 
 
 ### Otros títulos
 
-Las dos medallas anuales de Velocidad Semanal 2026 aparecen en **Todas las medallas**, en la sección **Competencia**. Cuando se cierren los resultados anuales, los ganadores también verán sus premios en **Medallas ganadas**. En **Mayor puntuación total**, el caballo mira hacia la izquierda sobre una copa con asas. En **Mejor tiempo en una edición**, mira hacia la derecha y la crin se funde con la bandera a cuadros de la meta.
+Las dos medallas anuales de Velocidad Semanal 2026 aparecen en **Todas las medallas**, en la sección **Competencia**. El equipo de administración entrega los premios una vez cerrados los resultados anuales. Los ganadores pueden encontrarlos en **Medallas ganadas**. En **Mayor puntuación total**, el caballo mira hacia la izquierda sobre una copa con asas. En **Mejor tiempo en una edición**, mira hacia la derecha y la crin se funde con la bandera a cuadros de la meta.
 
 **Socio Original** verifica si el ID de repetición más bajo que aún pertenece a ti en este sitio está por debajo de un umbral. Reconoce registros de repeticiones tempranas. No utiliza la fecha de registro de cuenta, la fecha de grabación del juego ni donaciones, y la repetición no necesita haber pasado por revisión.
 
@@ -104,7 +104,7 @@ Las decisiones del administrador prevalecen sobre las medallas otorgadas o bloqu
 
 Revisa la propiedad, estado de aprobación, modo, nivel y métrica relevante en la pestaña de Repeticiones de tu perfil. El éxito de la subida y la aprobación son procesos separados. Los resultados sin adivinanzas y las repeticiones aún ocultas de torneos no cumplen con los requisitos para títulos de habilidad.
 
-Los premios se actualizan mediante tareas en segundo plano, por lo que las subidas, aprobaciones o cambios de identificador pueden tardar en aparecer. Espera y recarga la página; no subas nuevamente la misma repetición solo para obtener una medalla. Si el problema persiste, informa a un administrador con tu ID de usuario, ID de repetición o enlace y el título esperado.
+Las medallas automáticas se actualizan mediante tareas en segundo plano, por lo que las subidas, aprobaciones o cambios de identificador pueden tardar en aparecer. Espera y recarga la página; no subas nuevamente la misma repetición solo para obtener una medalla. Si el problema persiste, informa a un administrador con tu ID de usuario, ID de repetición o enlace y el título esperado.
 
 ### Se están otorgando medallas históricas. ¿Qué debo hacer?
 

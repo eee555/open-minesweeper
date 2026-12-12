@@ -82,14 +82,31 @@ describe('<EmailNotificationSettings />', () => {
             request.reply({ email_notification_mask: mask, language: 'zh-cn' });
         }).as('language');
         mountSettings(mask, false);
-        cy.contains('No email notification types are available yet.').should('be.visible');
-        cy.get('input[type=checkbox]').should('not.exist');
+        cy.get('input[type=checkbox]').should('have.length', 7);
+        cy.get('input[name^=staff_]').should('not.exist');
         cy.get('select[name=language]').should('have.value', 'en').select('zh-cn');
         cy.contains('button', 'Save').click();
         cy.wait('@language');
         cy.then(() => {
             expect(store.user.email_notification_mask).to.equal(mask);
             expect(store.user.language).to.equal('zh-cn');
+        });
+        cy.contains('button', 'Save').should('be.disabled');
+    });
+
+    it('saves ordinary subscriptions without changing hidden staff or high bits', () => {
+        const mask = 2 ** 31 + 16 + 32;
+        cy.intercept('PATCH', '/api/userprofile/email-notifications', (request) => {
+            expect(request.body).to.deep.equal({ changes: [{ type: 'user_player_verified', enabled: true }] });
+            request.reply({ email_notification_mask: mask + 1024, language: 'en' });
+        }).as('personal');
+        mountSettings(mask, false);
+        cy.get('input[name=user_media_verified]').should('be.checked');
+        cy.get('input[name=user_player_verified]').check();
+        cy.contains('button', 'Save').click();
+        cy.wait('@personal');
+        cy.then(() => {
+            expect(store.user.email_notification_mask).to.equal(mask + 1024);
         });
         cy.contains('button', 'Save').should('be.disabled');
     });

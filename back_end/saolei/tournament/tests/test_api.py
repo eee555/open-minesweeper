@@ -1,23 +1,4 @@
-from .base import (
-    cache,
-    call_command,
-    DBTaskResult,
-    GSC_Defaults,
-    gsc_encode_best,
-    GSCTournament,
-    MAX_TOURNAMENT_BEST,
-    NORMAL_TOURNAMENT_CACHE_KEY,
-    StringIO,
-    timedelta,
-    timezone,
-    Tournament_TextChoices,
-    TournamentTestCaseBase,
-    TournamentUser,
-    UserMS,
-    UserProfile,
-    weekly_encode_best,
-    WeeklyTournament,
-)
+from .base import cache, call_command, DBTaskResult, GSC_Defaults, gsc_encode_best, GSCTournament, MAX_TOURNAMENT_BEST, NORMAL_TOURNAMENT_CACHE_KEY, StringIO, timedelta, timezone, Tournament_TextChoices, TournamentTestCaseBase, TournamentUser, UserMS, UserProfile, weekly_encode_best, WeeklyTournament
 
 
 class TestApi(TournamentTestCaseBase):

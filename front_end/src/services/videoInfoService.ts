@@ -54,9 +54,16 @@ interface VideoInfoReference {
     ongoing_tournament?: boolean;
 }
 
+export interface VideoInfoProgress {
+    completed: number;
+    total: number;
+}
+
 interface VideoInfoOptions {
     refresh?: boolean;
     skipMissing?: boolean;
+    firstBatchSize?: number;
+    onProgress?: (progress: VideoInfoProgress) => void;
 }
 
 class UnavailableVideoError extends Error {
@@ -273,9 +280,16 @@ export async function fetchVideoInfos<Row extends VideoInfoReference>(rows: Row[
     const value = viewer();
     const unique = [...new Map(rows.map((row) => [row.id, row])).values()];
     if (unique.some((row) => !Number.isSafeInteger(row.id) || row.id < 1)) throw new Error('Invalid server video ID.');
+    const found = new Map<number, ParsedVideoInfo>();
+    const completed = new Set<number>();
     let taskId: symbol | undefined;
+    const report = (updated: VideoInfoReference[] = []): void => {
+        options.onProgress?.({ completed: completed.size, total: unique.length });
+        if (taskId !== undefined) {
+            for (const row of updated) downloads.get(taskId)?.items.set(`${scope(row, value)}:${row.id}`, completed.has(row.id));
+        }
+    };
     try {
-        const found = refresh ? new Map<number, ParsedVideoInfo>() : await readCached(unique, value);
         const emit = (ids: Set<number>): void => {
             if (onBatch === undefined || ids.size === 0) return;
             const batch: (Row & ParsedVideoInfo)[] = [];
@@ -285,25 +299,40 @@ export async function fetchVideoInfos<Row extends VideoInfoReference>(rows: Row[
             }
             if (batch.length > 0) onBatch(batch);
         };
-        emit(new Set(found.keys()));
-        const missing = unique.filter((row) => !found.has(row.id));
-        if (missing.length > 0) {
-            taskId = Symbol('video-download');
-            const { hash, pathname, search } = window.location;
-            const page = hash?.startsWith('#/') ? hash.slice(1).split('#')[0] : pathname + search;
-            downloads.set(taskId, { page, items: new Map(missing.map((row) => [`${scope(row, value)}:${row.id}`, false])) });
-        }
+        report();
         const batchSize = videoInfoBatchSize();
-        for (let offset = 0; offset < missing.length; offset += batchSize) {
-            const slice = missing.slice(offset, offset + batchSize);
-            const settled = await Promise.allSettled(slice.map(async (row) => {
+        const firstSize = options.firstBatchSize ?? batchSize;
+        const firstBatchSize = Number.isFinite(firstSize) ? Math.max(1, Math.min(batchSize, Math.trunc(firstSize))) : batchSize;
+        for (let offset = 0; offset < unique.length;) {
+            const slice = unique.slice(offset, offset + (offset === 0 ? firstBatchSize : batchSize));
+            offset += slice.length;
+            const cached = refresh ? new Map<number, ParsedVideoInfo>() : await readCached(slice, value);
+            for (const [id, data] of cached) {
+                found.set(id, data);
+                completed.add(id);
+            }
+            emit(new Set(cached.keys()));
+            report(slice);
+            const missing = slice.filter((row) => !found.has(row.id));
+            if (missing.length > 0 && taskId === undefined) {
+                taskId = Symbol('video-download');
+                const { hash, pathname, search } = window.location;
+                const page = hash?.startsWith('#/') ? hash.slice(1).split('#')[0] : pathname + search;
+                downloads.set(taskId, { page, items: new Map(unique.map((row) => [`${scope(row, value)}:${row.id}`, completed.has(row.id)])) });
+            }
+            const settled = await Promise.allSettled(missing.map(async (row) => {
                 const data = await enqueue(row, value, refresh);
                 found.set(row.id, data);
-                if (taskId !== undefined) downloads.get(taskId)?.items.set(`${scope(row, value)}:${row.id}`, true);
+                completed.add(row.id);
             }));
+            settled.forEach((result, index) => {
+                if (skipMissing && result.status === 'rejected' && result.reason instanceof UnavailableVideoError) completed.add(missing[index].id);
+            });
+            if (slice.some((row) => row.ongoing_tournament === true) && !sameViewer(value)) throw new Error('Login session changed.');
+            emit(new Set(missing.filter((row) => found.has(row.id)).map((row) => row.id)));
+            report(slice);
             const failure = settled.find((result) => result.status === 'rejected' && !(skipMissing && result.reason instanceof UnavailableVideoError));
             if (failure?.status === 'rejected') throw failure.reason instanceof Error ? failure.reason : new Error(String(failure.reason));
-            emit(new Set(slice.filter((row) => found.has(row.id)).map((row) => row.id)));
         }
         if (unique.some((row) => row.ongoing_tournament === true) && !sameViewer(value)) throw new Error('Login session changed.');
         return rows.flatMap((row) => {

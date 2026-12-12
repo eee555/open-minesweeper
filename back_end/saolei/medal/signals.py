@@ -1,35 +1,18 @@
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
-from django.utils import timezone
 
-from accountlink.models import AccountLinkQueue, Platform
-from config.text_choices import MS_TextChoices, Tournament_TextChoices
-from tournament.events import tournament_results_changed
-from tournament.models import Tournament, TournamentParticipant, WeeklyTournament
+from accountlink.models import AccountLinkQueue
+from accountlink.utils import Platform
+from config.text_choices import MS_TextChoices
+from tournament.models import TournamentParticipant
 from userprofile.models import UserProfile
 from videomanager.events import videos_bulk_changed
 from videomanager.models import VideoModel
 from .cache import delete_player_states
 from .models import MedalGrant, PlayerMedalSummary
-from .tasks import enqueue_player_refresh, task_refresh_weekly_annual_medals
-from .utils import REFRESH_VIDEO_ID_LIMIT, WEEKLY_ANNUAL_CLOSE
-from .weekly_annual import annual_tournaments
-
-
-@receiver(tournament_results_changed, dispatch_uid='medal.refresh_weekly_annual_medals')
-def enqueue_weekly_annual_medal_refresh(sender, tournament, **kwargs):
-    if tournament.subclass != Tournament_TextChoices.Subclass.WEEKLY or timezone.now() < WEEKLY_ANNUAL_CLOSE:
-        return
-    if annual_tournaments().filter(pk=tournament.pk).exists():
-        transaction.on_commit(task_refresh_weekly_annual_medals.enqueue, robust=True)
-
-
-@receiver(post_save, sender=Tournament, dispatch_uid='medal.refresh_weekly_annual_medals_on_tournament_cancel')
-@receiver(post_save, sender=WeeklyTournament, dispatch_uid='medal.refresh_weekly_annual_medals_on_weekly_cancel')
-def enqueue_weekly_annual_refresh_on_cancel(sender, instance, update_fields=None, **kwargs):
-    if instance.state == Tournament_TextChoices.State.CANCELLED and (update_fields is None or 'state' in update_fields):
-        enqueue_weekly_annual_medal_refresh(sender, instance)
+from .tasks import enqueue_player_refresh
+from .utils import REFRESH_VIDEO_ID_LIMIT
 
 
 @receiver(pre_delete, sender=VideoModel, dispatch_uid='medal.invalidate_summary_on_video_delete')

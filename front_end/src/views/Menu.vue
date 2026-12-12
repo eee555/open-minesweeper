@@ -22,6 +22,7 @@
                     />
                 </Login>
             </div>
+            <VideoInfoProgress />
         </header>
         <aside v-if="sidebar && !compact" class="site-sidebar" data-cy="navigation-sidebar">
             <NavigationLinks :items="mainItems" :active="activeSection" :label="t('local.mainNavigation')" />
@@ -67,6 +68,7 @@ import NavigationLinks from '@/components/navigation/NavigationLinks.vue';
 import NavigationLogo from '@/components/navigation/NavigationLogo.vue';
 import NavigationMenu from '@/components/navigation/NavigationMenu.vue';
 import type { NavigationItem } from '@/components/navigation/types';
+import VideoInfoProgress from '@/components/VideoInfoProgress.vue';
 import { useLanguage } from '@/components/widgets/useLanguage';
 import { local, store } from '@/store';
 import { LoginStatus } from '@/utils/common/structInterface';
@@ -240,7 +242,7 @@ const i18nMessages = {
         home: 'Home',
         ranking: 'Ranking',
         database: 'Database',
-        works: 'Works',
+        works: 'Creations',
         staff: 'Moderate',
         docs: 'Help',
         server: 'Server',
@@ -263,7 +265,7 @@ const i18nMessages = {
         home: 'Inicio',
         ranking: 'Clasificación',
         database: 'Base de datos',
-        works: 'Obras',
+        works: 'Creaciones',
         staff: 'Administración',
         docs: 'Ayuda',
         server: 'Servidor',

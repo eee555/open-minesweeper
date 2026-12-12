@@ -21,15 +21,22 @@ description: 开源扫雷网后端Django信号触发关系详解，包括录像�
 
 重新解析不新增清理信号：缓存文件名包含 board/level 内容摘要，新内容自动使用新文件名，旧请求的迟到写入不会覆盖新棋盘。旧摘要和旧绘图版本由同一后台任务回收；不在保存信号中扫描目录，也不增加并发锁。
 
-## 管理员邮件通知
+## 邮件通知
 
 `common.apps.CommonConfig.ready()` 注册 `common/email_notifications/signals.py` 的四个 `post_save` 接收器：新作品 `PENDING`；录像创建或实际转入 `FROZEN` / `PLAIN`；新建未验证关联；新建 `safe=False` 标识。录像旧值复用 `videomanager.signals` 的捕获，不为通知新增事务内查询。fixture 的 `raw` 保存跳过；相同状态保存、修改冻结原因或重复遇到旧标识不通知。
+
+同一个录像接收器还通知录像所属用户：创建或实际转入 `FROZEN` 时冻结通知，从 `FROZEN` 实际转出时解冻通知。其他个人通知使用各 APP 的业务事件，由 `send_robust` 发送给 `common` 接收器：
+
+- `media.events.media_reviewed`：`verify_media` / `reject_media` 成功保存结果后发出。
+- `accountlink.events.account_linked`：人工审核或自动认证关联实际成功后发出；重复回调不发出。
+- `userprofile.events.players_verified`：`verify_player` 或站长批量操作实际新增认证关系时发出，传入认证人和被认证用户 ID。每条新关系都通知，不以用户此前是否已认证为条件；重复关系和仅修改认证状态不通知。
+- `tournament.events.tournament_awarded`：金羊杯、小羊杯、竞速打卡赛和效率打卡赛实际转入 `AWARDED` 后发出，传入父表比赛 ID。worker 读取参赛者并逐个发送，未参赛主办方不收信。后续新增结算入口应复用此事件。
 
 接收器只注册 `transaction.on_commit(..., robust=True)`，回调只写入现有 Tasks 队列。回滚不入队，提交后入队失败不改变 API 成功结果，也不回退为同步发信。收件人查询、源对象复查、模板构造、额度锁与 SMTP 均在独立 worker 中执行。
 
 worker 使用收件人当前的 `UserProfile.language`（默认英文，可设简体中文或西班牙语），生成同一语言的主题、纯文本与 HTML 正文。任务参数不保存语言，排队期间修改偏好会在发送时生效；不再使用 `multipart/multilingual`。
 
-worker 跳过已处理或删除的对象，以及已退订、失去管理资格或无可用邮箱的用户。自动完成验证的关联不会发信；如果先创建未验证行后在同一事务验证，任务复查时也会跳过。每位接收人只尝试一次，失败记日志后继续下一位，不自动重试或补发。通知随全站邮件开关 `EMAIL_SKIP` 启用，`E2E_TEST` 为真时同样跳过。
+worker 跳过已删除或状态不再匹配的对象，以及已退订或无可用邮箱的用户；管理通知额外检查当前管理员身份。自动完成验证的关联只发本人成功通知，不发管理员待审核通知；如果先创建未验证行后在同一事务验证，待审核任务复查时也会跳过。个人通知严格按对象归属或比赛参赛关系确定收件人，正文不混入其他用户的详情。每位接收人只尝试一次，失败记日志后继续下一位，不自动重试或补发。通知随全站邮件开关 `EMAIL_SKIP` 启用，`E2E_TEST` 为真时同样跳过。
 
 `QuerySet.update()`、`bulk_create()` 与 `bulk_update()` 不触发保存信号。当前进入 `FROZEN` / `PLAIN` 的写入走实例保存；新增批量入口时需显式发布等价通知，不能假定信号会覆盖。
 
@@ -50,6 +57,8 @@ worker 跳过已处理或删除的对象，以及已退订、失去管理资格�
 个人纪录的增量选优、补位查询和批量重建保持原有逻辑；仅在生成 Redis zset score 时使用四位小数 Bvs 和分钟级上传时间，并检查单项或总值的编码范围。超限仅移除对应 zset 条目，不触发个人纪录补位，hash 仍保存原始最佳成绩；总榜按总值独立判断。
 
 top 原始十八项统一参与用户集合，并以变换后的均值作为降序索引。共同写入后先按已发布锚点局部更新该用户的软实力；实时锚点数值变化时发送 `speedranking.top.events.soft_refresh_requested`，由 `top.signals` 创建 `task_refresh_soft_ranks`。任务执行时有其他同路径 READY 任务就正常跳过，否则取得单机独占准入，九次加权合并后统一发布。相关 HTTP 写入口在事务前取得共享准入并覆盖 on_commit 回调；刷新期间新 HTTP 写请求返回有业务原因的 503，后台业务等待而不拒绝。接口、锁路径和运维限制见 `back_end/saolei/speedranking/README.md`。
+
+top1 不新增接收器，沿用同一单录像与批量更新链路，从共享明细的首项生成二十四个索引。变更判断独立于 top5 均值，首项变化时即更新对应单项及 sum；成员加入或退出时同步全部 top1 索引。top1 自身不计算锚点或发布新闻，也不改变 LSF。
 
 NF 是独立维度，由 `VideoModel.flag == 0` 判断，不再使用模式 `12`；`flag` 为空不视为 NF。`UserMS` 不维护 NF 或原模式的子计数。`videomanager` 捕获 `flag` 变化并更新队列；`customranking` 不需要 NF 信息，不监听此字段。批量转换旧模式后需显式刷新统计及缓存，步骤见 `back_end/saolei/msuser/refactor.md`。
 
@@ -198,7 +207,7 @@ GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许
 
 效率 best 保存信号仅在成绩字段相关且比赛已颁奖时查询用户汇总、定向比赛子类；普通报名只由公共创建信号补齐 `TournamentUser`，不重复做 best 查询。删除效率赛 participant 时，若用户汇总缺失则先补建默认行，再从剩余已颁奖成绩重建 best；补建不恢复已丢失的历史积分。
 
-`tournament_results_changed` 由排名积分结算服务及取消参赛资格服务发送。年度收官后，2026 年经典竞速打卡赛的成绩变动或取消赛事均在事务提交后入队，交由 `task_refresh_weekly_annual_medals` 对账当年的两枚勋章。赛季结束时的首次任务由现有调度器安排。
+赛果结算、更正及取消参赛资格只更新赛事结果和积分。2026 年竞速打卡赛年度勋章由管理员发放，历史队列中的 `task_refresh_weekly_annual_medals` 执行时直接返回。
 
 导入录像在 `create_from_parser` 中提前设置来源 `upload_time` 供 `pre_save` check-in 使用，创建后再次显式保存以覆盖 `auto_now_add`；既有文件仅当本次时间更早时保存。两种保存仍走状态队列和排行信号，不用 `QuerySet.update` 绕过副作用。
 

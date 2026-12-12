@@ -45,11 +45,11 @@
                     <select v-model="mode" class="base-select" :disabled="saving" :aria-label="t('local.action')">
                         <option value="grant" :disabled="!definition?.active">{{ t('local.grant') }}</option>
                         <option value="revoke" :disabled="!definition">{{ t('local.revoke') }}</option>
-                        <option value="auto" :disabled="!currentOverride">{{ t('local.auto') }}</option>
+                        <option v-if="definition?.manual_only !== true" value="auto" :disabled="!currentOverride">{{ t('local.auto') }}</option>
                     </select>
                 </label>
                 <p class="help">
-                    {{ t(`local.${mode}Help`) }}
+                    {{ t(definition?.manual_only === true ? (mode === 'grant' ? 'local.manualGrantHelp' : 'local.manualRevokeHelp') : `local.${mode}Help`) }}
                 </p>
                 <template v-if="mode === 'grant'">
                     <label>
@@ -81,7 +81,7 @@
                 <tr v-for="item in player.overrides" :key="item.id">
                     <td>{{ definitionLabel(item.definition_code) }}</td><td>{{ item.scope_key || '—' }}</td><td>{{ t(`local.${item.mode}`) }}</td><td>{{ stageLabel(item.definition_code, item.stage) }}</td><td>{{ item.reason }}</td>
                     <td>
-                        <BaseButton :disabled="saving" @click="prepareAuto(item)">
+                        <BaseButton v-if="!catalog.some((entry) => entry.code === item.definition_code && entry.manual_only === true)" :disabled="saving" @click="prepareAuto(item)">
                             {{ t('local.auto') }}
                         </BaseButton>
                     </td>
@@ -252,6 +252,7 @@ watch(userId, () => {
 }, { flush: 'sync' });
 watch(code, () => {
     stage.value = undefined;
+    if (definition.value?.manual_only === true && mode.value === 'auto') mode.value = 'grant';
 }, { flush: 'sync' });
 watch(canEditScope, (enabled) => {
     if (!enabled) scope.value = '';
@@ -280,6 +281,8 @@ const i18nMessages = {
         grant: '强制发放',
         revoke: '撤销 / 禁止发放',
         auto: '恢复自动',
+        manualGrantHelp: '发放这枚一次性勋章。已获得的授予日期和佩戴记录会保留。',
+        manualRevokeHelp: '撤销当前授予，并从玩家的佩戴列表中移除这枚勋章。',
         grantHelp: '锁定指定档位，直到恢复自动。不会改写真实进度，也不会连带发放衍生勋章。',
         revokeHelp: '撤销当前授予，并禁止自动发放；尚未获得时也可提前禁发，直到恢复自动。',
         autoHelp: '解除该范围的人工决定，等待后台任务按真实进度重算。',
@@ -313,6 +316,8 @@ const i18nMessages = {
         grant: 'Force grant',
         revoke: 'Revoke / block grants',
         auto: 'Restore automatic',
+        manualGrantHelp: 'Award this one-time medal. Existing award dates and pins are kept.',
+        manualRevokeHelp: 'Revoke the current award and remove it from the player’s pinned medals.',
         grantHelp: 'Locks the selected stage until automatic awards are restored. Actual progress and derived medals are unchanged.',
         revokeHelp: 'Revokes the current award and blocks automatic grants, including before a medal is earned, until automatic awards are restored.',
         autoHelp: 'Removes the manual decision for this scope. A background task will recalculate from actual progress.',
@@ -346,6 +351,8 @@ const i18nMessages = {
         grant: 'Conceder manualmente',
         revoke: 'Revocar o bloquear concesiones',
         auto: 'Restablecer concesión automática',
+        manualGrantHelp: 'Otorga esta medalla de una sola concesión. Se conservan la fecha y la fijación existentes.',
+        manualRevokeHelp: 'Revoca la concesión actual y retira la medalla de las fijaciones del jugador.',
         grantHelp: 'Bloquea la etapa seleccionada hasta que se restablezcan los premios automáticos. El progreso real y las medallas derivadas permanecen sin cambios.',
         revokeHelp: 'Revoca la concesión actual y bloquea los premios automáticos, incluso antes de que se obtenga la medalla, hasta que se restablezcan los premios automáticos.',
         autoHelp: 'Elimina la decisión manual para este alcance. Una tarea en segundo plano recalculará a partir del progreso real.',

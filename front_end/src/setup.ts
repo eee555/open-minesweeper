@@ -8,3 +8,8 @@ import './styles/checkbox-buttons.css';
 import './styles/switch.css';
 import './styles/select.css';
 import './styles/slider.css';
+
+import { renderNotification } from '@/components/notificationRenderer';
+import { setNotificationHandler } from '@/services/notification';
+
+setNotificationHandler(renderNotification);

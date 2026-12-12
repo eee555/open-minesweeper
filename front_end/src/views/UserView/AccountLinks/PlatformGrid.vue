@@ -15,10 +15,9 @@ import './grid.css';
 import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { platforms } from './platforms';
-
 import BaseButton from '@/components/common/BaseButton.vue';
 import type { AccountLinkPlatform } from '@/utils/accountlinks';
+import { platforms } from '@/utils/accountlinks';
 
 defineProps({
     panelId: { type: String, required: true },

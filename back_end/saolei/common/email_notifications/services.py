@@ -1,22 +1,22 @@
 from datetime import UTC
 from functools import partial
 
-from django.utils.translation import gettext as _
+from django.utils.translation import get_language, gettext as _
 
 from userprofile.utils import EmailNotificationType
-from .messages import FORMAT_NAMES, LANGUAGE_NAMES, LEVEL_NAMES, MODE_NAMES, PLATFORM_NAMES
+from .messages import FORMAT_NAMES, LANGUAGE_NAMES, LEVEL_NAMES, MODE_NAMES, PLATFORM_NAMES, STATE_NAMES
 
 DISPLAY_LIMIT = 20
 USER_FIELDS = ('id', 'username', '_realname', '_firstname', '_lastname', 'verified', 'hide_realname')
 
 
-def notification_objects(queryset, notification_type):
+def notification_objects(queryset, notification_type, *, limit=DISPLAY_LIMIT):
     """Fetch bounded details with their users once, without replay boards/files."""
-    if notification_type == EmailNotificationType.STAFF_MEDIA_REVIEW:
+    if notification_type in (EmailNotificationType.STAFF_MEDIA_REVIEW, EmailNotificationType.USER_MEDIA_VERIFIED, EmailNotificationType.USER_MEDIA_REJECTED):
         related = ('user',)
-        fields = ('id', 'title', 'format', 'suffix', 'language', 'created_at', 'submitted_at')
+        fields = ('id', 'title', 'format', 'suffix', 'language', 'created_at', 'submitted_at', 'reject_reason')
         user_path = 'user'
-    elif notification_type == EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW:
+    elif notification_type in (EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW, EmailNotificationType.USER_ACCOUNT_LINKED):
         related = ('userprofile',)
         fields = ('id', 'platform', 'identifier')
         user_path = 'userprofile'
@@ -24,12 +24,17 @@ def notification_objects(queryset, notification_type):
         related = ('userms__parent',)
         fields = ('id', 'identifier', 'userms__id')
         user_path = 'userms__parent'
+    elif notification_type == EmailNotificationType.USER_PLAYER_VERIFIED:
+        related = ('from_user', 'to_user')
+        fields = ('id', *(f'from_user__{field}' for field in USER_FIELDS))
+        user_path = 'to_user'
     else:
         related = ('player', 'video')
-        fields = ('id', 'level', 'mode', 'timems', 'bv', 'software', 'version', 'upload_time', 'video__identifier', 'video__freeze_reason')
+        fields = ('id', 'state', 'level', 'mode', 'timems', 'bv', 'software', 'version', 'upload_time', 'video__identifier', 'video__freeze_reason')
         user_path = 'player'
     user_fields = [f'{user_path}__{field}' for field in USER_FIELDS]
-    return list(queryset.select_related(*related).only(*fields, *user_fields)[:DISPLAY_LIMIT])
+    detailed = queryset.select_related(*related).only(*fields, *user_fields)
+    return list(detailed if limit is None else detailed[:limit])
 
 
 def _append_detail(fields, label, value, url=''):
@@ -43,31 +48,53 @@ def describe_notification_objects(notification_type, objects, website_url):
     for obj in objects:
         fields = []
         add = partial(_append_detail, fields)
-        if notification_type == EmailNotificationType.STAFF_MEDIA_REVIEW:
+        if notification_type in (EmailNotificationType.STAFF_MEDIA_REVIEW, EmailNotificationType.USER_MEDIA_VERIFIED, EmailNotificationType.USER_MEDIA_REJECTED):
             user = obj.user
-            add(_('Work title'), obj.title or _('No title yet'))
-            add(_('Work type'), FORMAT_NAMES.get(obj.format, obj.get_format_display()))
+            add(_('Creation title'), obj.title or _('No title yet'))
+            add(_('Creation type'), FORMAT_NAMES.get(obj.format, obj.get_format_display()))
             add(_('Source ID'), obj.suffix)
             add(_('Content language'), LANGUAGE_NAMES.get(obj.language, obj.language) or _('Unknown'))
             add(_('Published at'), obj.created_at.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
             add(_('Submitted at'), obj.submitted_at.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
-        elif notification_type == EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW:
+            if notification_type == EmailNotificationType.USER_MEDIA_REJECTED:
+                add(_('Rejection reason'), obj.reject_reason or _('No reason provided'))
+        elif notification_type in (EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW, EmailNotificationType.USER_ACCOUNT_LINKED):
             user = obj.userprofile
             add(_('Platform to link'), PLATFORM_NAMES.get(obj.platform, obj.get_platform_display()))
             add(_('Target account'), obj.identifier)
         elif notification_type == EmailNotificationType.STAFF_IDENTIFIER_UNSAFE:
             user = getattr(obj.userms, 'parent', None) if obj.userms_id else None
             add(_('Identifier text'), obj.identifier)
+        elif notification_type == EmailNotificationType.USER_PLAYER_VERIFIED:
+            user = obj.to_user
+            verifier = obj.from_user
+            add(_('Verified by'), f'{verifier.username} (#{verifier.pk})', f'{website_url}/#/player/{verifier.pk}')
+            if not verifier.is_name_hidden:
+                name = ' / '.join(part for part in (verifier.realname if verifier.has_realname() else '', ' '.join(filter(None, (verifier.firstname, verifier.lastname)))) if part)
+                add(_('Verifier public name'), name)
+        elif notification_type == EmailNotificationType.USER_TOURNAMENT_AWARDED:
+            user = obj.user
+            tournament = obj.tournament
+            names = tournament.name
+            language = (get_language() or 'en').split('-')[0]
+            name = names.get(language) or names.get('en') or next(iter(names.values()), f'#{tournament.id}')
+            add(_('Tournament'), name, f'{website_url}/#/tournament/{tournament.id}')
+            if tournament.start_time is not None:
+                add(_('Starts at'), tournament.start_time.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
+            if tournament.end_time is not None:
+                add(_('Ends at'), tournament.end_time.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
+            add(_('Your rank'), obj.rank if obj.rank is not None else _('Not ranked'))
         else:
             user = obj.player
             add(_('Level'), LEVEL_NAMES.get(obj.level, obj.level))
             add(_('Mode'), MODE_NAMES.get(obj.mode, obj.mode))
+            add(_('Replay status'), STATE_NAMES.get(obj.state, obj.state))
             add(_('Time'), f'{obj.timems // 1000}.{obj.timems % 1000:03d} s')
             add(_('3BV'), obj.bv if obj.bv is not None else _('Unknown'))
             add(_('Replay software'), obj.version or obj.get_software_display())
             add(_('Identifier text'), obj.video.identifier)
             add(_('Uploaded at'), obj.upload_time.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
-            if notification_type == EmailNotificationType.STAFF_VIDEO_FROZEN:
+            if notification_type in (EmailNotificationType.STAFF_VIDEO_FROZEN, EmailNotificationType.USER_VIDEO_FROZEN):
                 add(_('Freeze reason'), obj.video.freeze_reason)
             add(_('View replay'), f'#{obj.pk}', f'{website_url}/#/video/{obj.pk}')
         if user is not None:

@@ -1,9 +1,9 @@
-# Staff notification translations.
+# Email notification translations.
 msgid ""
 msgstr ""
 "Project-Id-Version: Open Minesweeper\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 13:06+0100\n"
+"POT-Creation-Date: 2026-12-10 13:55+0100\n"
 "PO-Revision-Date: 2026-12-01 00:00+0000\n"
 "Last-Translator: Open Minesweeper contributors\n"
 "Language-Team: es\n"
@@ -13,7 +13,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: .\email_notifications\mail.py:30
+#: .\email_notifications\mail.py:32
 #, python-format
 msgid "Showing the first %(count)d item. Review the remaining items on the website."
 msgid_plural "Showing the first %(count)d items. Review the remaining items on the website."
@@ -21,8 +21,8 @@ msgstr[0] "Se muestra el primer %(count)d elemento. Revisa los restantes en el s
 msgstr[1] "Se muestran los primeros %(count)d elementos. Revisa los restantes en el sitio web."
 
 #: .\email_notifications\messages.py:8
-msgid "Media awaiting review"
-msgstr "Obra pendiente de revisión"
+msgid "Creation awaiting review"
+msgstr "Creación pendiente de revisión"
 
 #: .\email_notifications\messages.py:9
 msgid "Video frozen"
@@ -40,209 +40,335 @@ msgstr "Vinculación de cuenta pendiente de revisión"
 msgid "New identifier failed automatic review"
 msgstr "Nuevo identificador rechazado en la revisión automática"
 
+#: .\email_notifications\messages.py:13
+msgid "Your creation was approved"
+msgstr "Tu creación ha sido aprobada"
+
 #: .\email_notifications\messages.py:14
+msgid "Your creation was rejected"
+msgstr "Tu creación ha sido rechazada"
+
+#: .\email_notifications\messages.py:15
+msgid "Your replay was frozen"
+msgstr "Tu repetición ha sido congelada"
+
+#: .\email_notifications\messages.py:16
+msgid "Your replay was unfrozen"
+msgstr "Tu repetición ha sido descongelada"
+
+#: .\email_notifications\messages.py:17
+msgid "Your tournament results are available"
+msgstr "Los resultados de tu torneo están disponibles"
+
+#: .\email_notifications\messages.py:18
+msgid "A player verified you"
+msgstr "Un jugador te ha verificado"
+
+#: .\email_notifications\messages.py:19
+msgid "Your account was linked successfully"
+msgstr "Tu cuenta se ha vinculado correctamente"
+
+#: .\email_notifications\messages.py:22
+msgid "Your submitted creation passed review and is now displayed on the website."
+msgstr "Tu creación ha superado la revisión y ya se muestra en el sitio web."
+
+#: .\email_notifications\messages.py:23
+msgid "Your submitted creation did not pass review. See the reason below."
+msgstr "Tu creación no ha superado la revisión. Consulta el motivo a continuación."
+
+#: .\email_notifications\messages.py:24
+msgid "Your replay was frozen. See its details and the freeze reason below."
+msgstr "Tu repetición ha sido congelada. Consulta los detalles y el motivo a continuación."
+
+#: .\email_notifications\messages.py:25
+msgid "Your replay is no longer frozen. Its current review status is shown below."
+msgstr "Tu repetición ya no está congelada. Su estado actual de revisión se muestra a continuación."
+
+#: .\email_notifications\messages.py:26
+msgid "Results for a tournament you participated in are now available. Visit the tournament page for details."
+msgstr "Ya están disponibles los resultados de un torneo en el que participaste. Visita la página del torneo para ver los detalles."
+
+#: .\email_notifications\messages.py:27
+msgid "A player has confirmed your identity. See their details below."
+msgstr "Un jugador ha confirmado tu identidad. Consulta sus datos a continuación."
+
+#: .\email_notifications\messages.py:28
+msgid "The following external account has been linked to your website account."
+msgstr "La siguiente cuenta externa se ha vinculado a tu cuenta del sitio web."
+
+#: .\email_notifications\messages.py:30
 msgid "Simplified Chinese"
 msgstr "Chino simplificado"
 
-#: .\email_notifications\messages.py:14
+#: .\email_notifications\messages.py:30
 msgid "English"
 msgstr "Inglés"
 
-#: .\email_notifications\messages.py:14
+#: .\email_notifications\messages.py:30
 msgid "Spanish"
 msgstr "Español"
 
-#: .\email_notifications\messages.py:16
+#: .\email_notifications\messages.py:32
 msgid "Bilibili video"
 msgstr "Vídeo de Bilibili"
 
-#: .\email_notifications\messages.py:16
+#: .\email_notifications\messages.py:32
 msgid "Bilibili article"
 msgstr "Artículo de Bilibili"
 
-#: .\email_notifications\messages.py:17
+#: .\email_notifications\messages.py:33
 msgid "Saolei post"
 msgstr "Publicación de Saolei"
 
-#: .\email_notifications\messages.py:17
+#: .\email_notifications\messages.py:33
 msgid "GitHub repository"
 msgstr "Repositorio de GitHub"
 
-#: .\email_notifications\messages.py:19
+#: .\email_notifications\messages.py:35
 msgid "QQ"
 msgstr "QQ"
 
-#: .\email_notifications\messages.py:19
+#: .\email_notifications\messages.py:35
 msgid "Saolei.wang"
 msgstr "Saolei.wang"
 
-#: .\email_notifications\messages.py:19
+#: .\email_notifications\messages.py:35
 msgid "95 Classic"
 msgstr "95 Classic"
 
-#: .\email_notifications\messages.py:21
+#: .\email_notifications\messages.py:37
 msgid "Beginner"
 msgstr "Principiante"
 
-#: .\email_notifications\messages.py:21
+#: .\email_notifications\messages.py:37
 msgid "Intermediate"
 msgstr "Intermedio"
 
-#: .\email_notifications\messages.py:21
+#: .\email_notifications\messages.py:37
 msgid "Expert"
 msgstr "Experto"
 
-#: .\email_notifications\messages.py:22
+#: .\email_notifications\messages.py:38
 msgid "8×8 / 40 mines"
 msgstr "8×8 / 40 minas"
 
-#: .\email_notifications\messages.py:22
+#: .\email_notifications\messages.py:38
 msgid "16×16 / 100 mines"
 msgstr "16×16 / 100 minas"
 
-#: .\email_notifications\messages.py:23
+#: .\email_notifications\messages.py:39
 msgid "16×30 / 150 mines"
 msgstr "16×30 / 150 minas"
 
-#: .\email_notifications\messages.py:23
+#: .\email_notifications\messages.py:39
 msgid "24×30 / 200 mines"
 msgstr "24×30 / 200 minas"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Standard"
 msgstr "Estándar"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "UPK"
 msgstr "UPK"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Win7"
 msgstr "Win7"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Speed NG"
 msgstr "Sin azar rápido"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Strict NG"
 msgstr "Sin azar estricto"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Weak NG"
 msgstr "Sin azar débil"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Quasi NG"
 msgstr "Sin azar aproximado"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Strict guessing"
 msgstr "Adivinación estricta"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Lucky"
 msgstr "Suerte"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Recursive Chord"
 msgstr "Apertura simultánea recursiva"
 
-#: .\email_notifications\services.py:48
-msgid "Work title"
-msgstr "Título de la obra"
+#: .\email_notifications\messages.py:46
+msgid "Awaiting review"
+msgstr "Pendiente de revisión"
 
-#: .\email_notifications\services.py:48
+#: .\email_notifications\messages.py:46
+msgid "Frozen"
+msgstr "Congelada"
+
+#: .\email_notifications\messages.py:46
+msgid "Approved"
+msgstr "Aprobada"
+
+#: .\email_notifications\messages.py:46
+msgid "Identifier mismatch"
+msgstr "El identificador no coincide"
+
+#: .\email_notifications\messages.py:46
+msgid "Reviewed by an external website"
+msgstr "Revisada por un sitio web externo"
+
+#: .\email_notifications\services.py:53
+msgid "Creation title"
+msgstr "Título de la creación"
+
+#: .\email_notifications\services.py:53
 msgid "No title yet"
 msgstr "Sin título todavía"
 
-#: .\email_notifications\services.py:49
-msgid "Work type"
-msgstr "Tipo de obra"
+#: .\email_notifications\services.py:54
+msgid "Creation type"
+msgstr "Tipo de creación"
 
-#: .\email_notifications\services.py:50
+#: .\email_notifications\services.py:55
 msgid "Source ID"
 msgstr "ID de origen"
 
-#: .\email_notifications\services.py:51
+#: .\email_notifications\services.py:56
 msgid "Content language"
 msgstr "Idioma del contenido"
 
-#: .\email_notifications\services.py:51 .\email_notifications\services.py:66
+#: .\email_notifications\services.py:56 .\email_notifications\services.py:93
 msgid "Unknown"
 msgstr "Desconocido"
 
-#: .\email_notifications\services.py:52
+#: .\email_notifications\services.py:57
 msgid "Published at"
 msgstr "Fecha de publicación"
 
-#: .\email_notifications\services.py:53
+#: .\email_notifications\services.py:58
 msgid "Submitted at"
 msgstr "Fecha de envío"
 
-#: .\email_notifications\services.py:56
+#: .\email_notifications\services.py:60
+msgid "Rejection reason"
+msgstr "Motivo del rechazo"
+
+#: .\email_notifications\services.py:60
+msgid "No reason provided"
+msgstr "No se ha indicado ningún motivo"
+
+#: .\email_notifications\services.py:63
 msgid "Platform to link"
 msgstr "Plataforma a vincular"
 
-#: .\email_notifications\services.py:57
+#: .\email_notifications\services.py:64
 msgid "Target account"
 msgstr "Cuenta de destino"
 
-#: .\email_notifications\services.py:60 .\email_notifications\services.py:68
+#: .\email_notifications\services.py:67 .\email_notifications\services.py:95
 msgid "Identifier text"
 msgstr "Texto del identificador"
 
-#: .\email_notifications\services.py:63
+#: .\email_notifications\services.py:71
+msgid "Verified by"
+msgstr "Verificado por"
+
+#: .\email_notifications\services.py:74
+msgid "Verifier public name"
+msgstr "Nombre público del verificador"
+
+#: .\email_notifications\services.py:81
+msgid "Tournament"
+msgstr "Torneo"
+
+#: .\email_notifications\services.py:83
+msgid "Starts at"
+msgstr "Fecha de inicio"
+
+#: .\email_notifications\services.py:85
+msgid "Ends at"
+msgstr "Fecha de finalización"
+
+#: .\email_notifications\services.py:86
+msgid "Your rank"
+msgstr "Tu puesto"
+
+#: .\email_notifications\services.py:86
+msgid "Not ranked"
+msgstr "Sin clasificar"
+
+#: .\email_notifications\services.py:89
 msgid "Level"
 msgstr "Nivel"
 
-#: .\email_notifications\services.py:64
+#: .\email_notifications\services.py:90
 msgid "Mode"
 msgstr "Modo"
 
-#: .\email_notifications\services.py:65
+#: .\email_notifications\services.py:91
+msgid "Replay status"
+msgstr "Estado de la repetición"
+
+#: .\email_notifications\services.py:92
 msgid "Time"
 msgstr "Tiempo"
 
-#: .\email_notifications\services.py:66
+#: .\email_notifications\services.py:93
 msgid "3BV"
 msgstr "3BV"
 
-#: .\email_notifications\services.py:67
+#: .\email_notifications\services.py:94
 msgid "Replay software"
 msgstr "Software de la grabación"
 
-#: .\email_notifications\services.py:69
+#: .\email_notifications\services.py:96
 msgid "Uploaded at"
 msgstr "Fecha de subida"
 
-#: .\email_notifications\services.py:71
+#: .\email_notifications\services.py:98
 msgid "Freeze reason"
 msgstr "Motivo de congelación"
 
-#: .\email_notifications\services.py:72
+#: .\email_notifications\services.py:99
 msgid "View replay"
 msgstr "Ver grabación"
 
-#: .\email_notifications\services.py:74
+#: .\email_notifications\services.py:101
 msgid "User"
 msgstr "Usuario"
 
-#: .\email_notifications\services.py:81
+#: .\email_notifications\services.py:108
 msgid "Public name"
 msgstr "Nombre público"
 
-#: .\templates\common\email_notification.html:5
-#: .\templates\common\email_notification.txt:2
+#: .\templates\common\email_notification.html:6
+#: .\templates\common\email_notification.txt:3
 msgid "Pending objects"
 msgstr "Objetos pendientes"
 
-#: .\templates\common\email_notification.html:18
-#: .\templates\common\email_notification.txt:9
+#: .\templates\common\email_notification.html:6
+#: .\templates\common\email_notification.txt:3
+msgid "Items"
+msgstr "Elementos"
+
+#: .\templates\common\email_notification.html:19
+#: .\templates\common\email_notification.txt:11
 msgid "Review pending items"
 msgstr "Revisar elementos pendientes"
 
 #: .\templates\common\email_notification.html:19
-#: .\templates\common\email_notification.txt:10
+#: .\templates\common\email_notification.txt:11
+msgid "View details"
+msgstr "Ver detalles"
+
+#: .\templates\common\email_notification.html:20
+#: .\templates\common\email_notification.txt:12
 msgid "Email notification settings"
 msgstr "Configuración de notificaciones por correo"

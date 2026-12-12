@@ -18,6 +18,7 @@ export interface StaffMedalDefinition {
     thresholds: number[];
     active: boolean;
     hidden: boolean;
+    manual_only?: boolean;
 }
 
 export interface StaffMedalGrant {
@@ -83,12 +84,12 @@ export function staffMedalStages(definition: StaffMedalDefinition): number[] {
 const scopedMedalKinds = new Set<string>([MedalKind.MANUAL, MedalKind.EVENT_PLACE, MedalKind.GSC_STAT, MedalKind.GSC_PLACE]);
 
 export function staffMedalAllowsScope(definition: StaffMedalDefinition): boolean {
-    return !isWeeklyAnnualSeries(definition.series) && scopedMedalKinds.has(definition.kind);
+    return definition.manual_only !== true && !isWeeklyAnnualSeries(definition.series) && scopedMedalKinds.has(definition.kind);
 }
 
 export function validMedalOverride(input: MedalOverrideInput, definition: StaffMedalDefinition | undefined, hasOverride: boolean, hasGrant = false): boolean {
     if (!Number.isSafeInteger(input.user_id) || input.user_id < 1 || !input.code || !input.reason.trim()) return false;
-    if (input.mode === 'auto') return hasOverride;
+    if (input.mode === 'auto') return hasOverride && definition?.manual_only !== true;
     if (!definition) return false;
     if (input.scope_key && !staffMedalAllowsScope(definition)) return input.mode === 'revoke' && (hasOverride || hasGrant);
     if (input.mode === 'revoke') return true;

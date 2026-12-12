@@ -1,16 +1,28 @@
+from contextvars import Context
 from io import StringIO
+from multiprocessing import get_context
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+from time import monotonic, sleep
+from unittest import expectedFailure
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.http import HttpResponse
 from django.tasks import TaskContext
-from django.test import override_settings, SimpleTestCase, TestCase
+from django.test import override_settings, RequestFactory, SimpleTestCase, TestCase
 from django_tasks_db.models import DBTaskResult
+from filelock import ReadWriteLock, Timeout
 
 from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
+from utils.ranking_lock import ranking_access, TopRankingWriteMiddleware
 from videomanager.models import ExpandVideoModel, VideoModel
 from .cache import TopRankingCache
+from .lock_fixtures import hold_lock
 from .services import rebuild_soft_ranks, write_records
 from .tasks import task_refresh_soft_ranks
 from .utils import insert_video, MINIMUM_BV, RANK_FIELDS, ranking_score, record_field, record_mean, SOFT_FIELDS, soft_values, stat_record
@@ -236,3 +248,93 @@ class TopRankingTests(TestCase):
                 rebuild_soft_ranks()
         self.assertEqual(self.ranking.get_publication(), published)
         self.assertEqual(cache.zrange(self.ranking.soft_key('lsf'), 0, -1, withscores=True), before)
+
+
+class TopLockTests(SimpleTestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = str(Path(directory.name) / 'top.sqlite3')
+        override = override_settings(TOP_RANKING_LOCK_PATH=self.path)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.context = get_context('spawn')
+
+    def start_holder(self, exclusive):
+        started, entered, release = self.context.Event(), self.context.Event(), self.context.Event()
+        process = self.context.Process(target=hold_lock, args=(self.path, exclusive, started, entered, release))
+        process.start()
+        self.assertTrue(started.wait(20), 'lock helper process did not start')
+
+        def finish():
+            if process.is_alive():
+                release.set()
+                process.join(10)
+                if process.is_alive():
+                    process.terminate()
+                    process.join(5)
+        self.addCleanup(finish)
+        return process, entered, release
+
+    def test_parallel_shared_access_and_crashed_writer_releases_http_gate(self):
+        with ranking_access():
+            process, entered, release = self.start_holder(False)
+            self.assertTrue(entered.wait(15), 'Another process must be allowed shared access')
+            release.set()
+            process.join(10)
+            self.assertEqual(process.exitcode, 0)
+        process, entered, release = self.start_holder(True)
+        self.assertTrue(entered.wait(15))
+        middleware = TopRankingWriteMiddleware(lambda request: HttpResponse('allowed'))
+        request = RequestFactory().post('/api/common/uploadvideo')
+        with self.assertLogs('speedranking', level='WARNING'):
+            response = middleware(request)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response['Retry-After'], '1')
+        self.assertJSONEqual(response.content, {'type': 'error', 'object': 'top', 'category': 'refreshing'})
+        for path in ('/api/tournament/gsc/history/prepare', '/api/tournament/gsc/history/participants/123/identifier', '/api/tournament/gsc/history/participants/123/videos', '/api/speedranking/top/admin/rebuild_record', '/api/speedranking/top/top1/admin/rebuild_record'):
+            with self.subTest(path=path), self.assertLogs('speedranking', level='WARNING'):
+                self.assertEqual(middleware(RequestFactory().post(path)).status_code, 503)
+        self.assertEqual(middleware(RequestFactory().get('/api/speedranking/top/rank')).status_code, 200)
+        process.terminate()
+        process.join(5)
+        self.assertEqual(middleware(request).status_code, 200)
+
+    # Linux SQLite can reuse this process's shared lock despite a pending writer.
+    @expectedFailure if sys.platform == 'linux' else (lambda test: test)
+    def test_pending_writer_drains_shared_operations_and_background_waits(self):
+        with ranking_access():
+            process, entered, release = self.start_holder(True)
+            probe = ReadWriteLock(self.path, is_singleton=False)
+            deadline = monotonic() + 5
+            blocked = False
+            while monotonic() < deadline:
+                try:
+                    probe.acquire_read(blocking=False)
+                except Timeout:
+                    blocked = True
+                    break
+                else:
+                    probe.release()
+                sleep(0.02)
+            probe.close()
+            self.assertTrue(blocked, 'Pending exclusive acquisition must stop new readers')
+            self.assertFalse(entered.is_set(), 'The existing shared operation must finish first')
+            middleware = TopRankingWriteMiddleware(lambda request: HttpResponse('allowed'))
+            with self.assertLogs('speedranking', level='WARNING'):
+                response = Context().run(middleware, RequestFactory().post('/identifier/add/'))
+            self.assertEqual(response.status_code, 503)
+        self.assertTrue(entered.wait(15))
+        resumed = Event()
+
+        def background_operation():
+            with ranking_access(operation='test.background'):
+                resumed.set()
+        thread = Thread(target=background_operation)
+        thread.start()
+        self.assertFalse(resumed.wait(0.1))
+        release.set()
+        self.assertTrue(resumed.wait(5))
+        thread.join(5)
+        process.join(5)
+        self.assertEqual(process.exitcode, 0)

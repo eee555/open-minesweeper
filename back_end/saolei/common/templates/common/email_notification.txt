@@ -1,11 +1,13 @@
 {% load i18n %}{% autoescape off %}{{ title }}
-{% translate "Pending objects" %}: {{ count }}
+{% if introduction %}{{ introduction }}
+{% endif %}{% if staff_notification or count > 1 %}{% if staff_notification %}{% translate "Pending objects" %}{% else %}{% translate "Items" %}{% endif %}: {{ count }}
+{% endif %}
 {% for item in items %}
-#{{ item.id }}
-{% for field in item.fields %}{{ field.label }}: {{ field.value }}{% if field.url %} ({{ field.url }}){% endif %}
+{% if staff_notification %}#{{ item.id }}
+{% endif %}{% for field in item.fields %}{{ field.label }}: {{ field.value }}{% if field.url %} ({{ field.url }}){% endif %}
 {% endfor %}{% endfor %}{% if more %}
 {{ more }}
 {% endif %}
-{% translate "Review pending items" %}: {{ review_url }}
+{% if staff_notification %}{% translate "Review pending items" %}{% else %}{% translate "View details" %}{% endif %}: {{ review_url }}
 {% translate "Email notification settings" %}: {{ settings_url }}
 {% endautoescape %}

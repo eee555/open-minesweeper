@@ -195,10 +195,10 @@ describe('Personal Profile', () => {
     it('Auto load videos when visiting videos', () => {
         cy.visitUser(USER_ID, 'videos');
 
-        cy.get('table:visible').getTable().should((tableData) => {
-            expect(tableData.length).to.equal(2);
+        cy.get('[data-cy=video-list-table] table:visible').extractTableData().should((tableData) => {
+            expect(tableData.slice(1)).to.have.length(2);
         });
-        cy.get('[data-cy=video-overview]').select('calendar');
+        cy.get('[data-cy=video-overview]').should('be.enabled').select('calendar');
         cy.contains('共2个录像');
         cy.get('[data-cy=video-overview]').select('bv');
         cy.contains('共1个Bv');

@@ -25,7 +25,7 @@
         </template>
         <template #personalSummary="{ videos, participant: summaryParticipant }">
             <AllSummary v-if="summaryParticipant.manual_scores" :data="[summaryParticipant]" data-cy="minigsc-manual-personal-summary" />
-            <MiniGSCPersonalSummary v-else :videos="videos" :participant="summaryParticipant" />
+            <PersonalSummary v-else :videos="videos" :participant="summaryParticipant" />
         </template>
     </PublicTournament>
 </template>
@@ -38,13 +38,13 @@ import PublicTournament from '../common/PublicTournament.vue';
 import { useParticipants } from '../common/useParticipants';
 import type { AutoUploadVideo } from '../common/utils';
 
-import AllSummary from './AllSummary.vue';
 import Description from './Description.vue';
+import AllSummary from './PersonalSummary/AllSummary.vue';
+import PersonalSummary from './PersonalSummary/App.vue';
 import Registered from './Registered.vue';
 import TokenGuide from './TokenGuide.vue';
 
 import { httpErrorNotification } from '@/components/Notifications';
-import MiniGSCPersonalSummary from '@/components/visualization/MiniGSCPersonalSummary/App.vue';
 import { fetchMiniGSCResults, fetchTournament } from '@/services/tournamentService';
 import { store } from '@/store';
 import { isMiniGSCSupportedVideo, meetsMiniGSCBV, MiniGSCParticipant } from '@/utils/minigsc';

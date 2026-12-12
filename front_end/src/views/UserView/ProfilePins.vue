@@ -14,8 +14,7 @@ import { onActivated, onDeactivated, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
-import MedalArt from './MedalArt.vue';
-
+import MedalArt from '@/components/MedalArt.vue';
 import type { MedalItem } from '@/services/medalService';
 import { fetchPlayerMedals, medalArtPlate, medalCaption, medalSeriesLabel, medalStageLabel, subscribePlayerMedals } from '@/services/medalService';
 import { MedalDirection, MedalKind } from '@/utils/medal_const';

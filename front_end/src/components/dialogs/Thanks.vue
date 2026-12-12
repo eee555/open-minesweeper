@@ -29,7 +29,6 @@
         <GitHubUser username="hwatson381" />
         <GitHubUser username="hgraceb" />
         <GitHubUser username="xiean-cn" />
-        <GitHubUser username="shenjia" />
         <GitHubUser username="trixyz28" />
         <GitHubUser username="gacord9672" />
     </div>

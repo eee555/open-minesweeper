@@ -3,63 +3,66 @@
         <BaseTextButton v-if="showFilters && filtersActive" data-cy="video-clear-filters" @click="handleFilterChange(createVideoListFilters())">
             {{ t('local.clearFilters') }}
         </BaseTextButton>
-        <BaseTable
-            :empty="pageRows.length === 0" :empty-text="t('local.empty')" :column-count="colCount"
-            table-class="video-list__table" data-cy="video-list-table"
-        >
-            <template #head>
-                <tr>
-                    <th
-                        v-for="entry in columnConfigs" :key="entry.id" scope="col"
-                        :class="[entry.config.cellClass, { 'video-list__th--sorted': isSortedColumn(entry.config) }]"
-                        :aria-sort="showSort && entry.config.sortable ? sortState(sortOrder, sortField === entry.config.sortField) : undefined" :aria-label="entry.config.headLabel ? undefined : videoColumnLabel(entry.column)"
-                    >
-                        <span class="video-list__head">
-                            <button v-if="showSort && entry.config.sortable" type="button" class="video-list__sort" :data-cy="`video-sort-${'expr' in entry.column ? entry.column.expr : entry.column.type}`" @click="toggleSort(entry.config.sortField)">
-                                {{ videoColumnLabel(entry.column) }}
-                                <SortIcon :state="sortState(sortOrder, sortField === entry.config.sortField)" class="video-list__sort-icon" :class="{ 'video-list__sort-icon--inactive': !isSortedColumn(entry.config) }" />
-                            </button>
-                            <span v-else-if="entry.config.headLabel">
-                                {{ videoColumnLabel(entry.column) }}
-                            </span>
-                            <VideoListFilter
-                                v-if="showFilters && entry.config.filterable" :column="entry.column" :filters="filters"
-                                :include-local="hasLocalVideos" @change="handleFilterChange"
-                            />
-                            <i v-else-if="entry.config.filterable" class="pi pi-filter-slash video-list__filter-off" :title="t('local.filterOff')" aria-hidden="true" />
-                        </span>
-                    </th>
-                    <th v-if="$slots.rowActions" scope="col" class="table-col-center">
-                        {{ t('prop.action') }}
-                    </th>
-                </tr>
-            </template>
-            <tr
-                v-for="video in pageRows" :key="video.rowKey" :tabindex="previewable ? 0 : undefined"
-                @click="handleRowClick(video, $event)"
-                @keydown.enter.prevent="handleRowKeydown(video, $event)"
-                @keydown.space.prevent="handleRowKeydown(video, $event)"
+        <div class="video-list__table-wrap" :aria-busy="loading || undefined">
+            <BaseProgressStrip :active="loading" :value="progressValue" :max="progressTotal" />
+            <BaseTable
+                :empty="pageRows.length === 0 && !loading" :empty-text="t('local.empty')" :column-count="colCount"
+                table-class="video-list__table" data-cy="video-list-table"
             >
-                <td v-for="entry in columnConfigs" :key="entry.id" :class="entry.config.cellClass">
-                    <VideoListCell v-if="isFixedColumn(entry.column)" :video="video" :choice="entry.column.type" />
-                    <ExpressionValue v-else :result="visibleValues.get(video)?.get(entry.id) ?? invalidValue" />
-                </td>
-                <td v-if="$slots.rowActions" class="table-col-center" @click.stop @keydown.stop>
-                    <div v-if="!video.isLocal">
-                        <Tippy interactive trigger="click" placement="bottom-end" :append-to="appendToBody">
-                            <button type="button" class="base-button square-button" :aria-label="t('prop.action')" data-cy="video-row-actions" :data-video-id="video.id">
-                                <i class="pi pi-ellipsis-h" aria-hidden="true" />
-                            </button>
-                            <template #content="{ hide }">
-                                <div class="card card-small" @click.stop>
-                                    <slot name="rowActions" :video="video" :close="hide" />
-                                </div>
-                            </template>
-                        </Tippy>
-                    </div>
-                </td>
-            </tr>
-        </BaseTable>
+                <template #head>
+                    <tr>
+                        <th
+                            v-for="entry in columnConfigs" :key="entry.id" scope="col"
+                            :class="[entry.config.cellClass, { 'video-list__th--sorted': isSortedColumn(entry.config) }]"
+                            :aria-sort="showSort && entry.config.sortable ? sortState(sortOrder, sortField === entry.config.sortField) : undefined" :aria-label="entry.config.headLabel ? undefined : videoColumnLabel(entry.column)"
+                        >
+                            <span class="video-list__head">
+                                <button v-if="showSort && entry.config.sortable" type="button" class="video-list__sort" :data-cy="`video-sort-${'expr' in entry.column ? entry.column.expr : entry.column.type}`" @click="toggleSort(entry.config.sortField)">
+                                    {{ videoColumnLabel(entry.column) }}
+                                    <SortIcon :state="sortState(sortOrder, sortField === entry.config.sortField)" class="video-list__sort-icon" :class="{ 'video-list__sort-icon--inactive': !isSortedColumn(entry.config) }" />
+                                </button>
+                                <span v-else-if="entry.config.headLabel">
+                                    {{ videoColumnLabel(entry.column) }}
+                                </span>
+                                <VideoListFilter
+                                    v-if="showFilters && entry.config.filterable" :column="entry.column" :filters="filters"
+                                    :include-local="hasLocalVideos" @change="handleFilterChange"
+                                />
+                                <i v-else-if="entry.config.filterable" class="pi pi-filter-slash video-list__filter-off" :title="t('local.filterOff')" aria-hidden="true" />
+                            </span>
+                        </th>
+                        <th v-if="$slots.rowActions" scope="col" class="table-col-center">
+                            {{ t('prop.action') }}
+                        </th>
+                    </tr>
+                </template>
+                <tr
+                    v-for="video in pageRows" :key="video.rowKey" :tabindex="previewable ? 0 : undefined"
+                    @click="handleRowClick(video, $event)"
+                    @keydown.enter.prevent="handleRowKeydown(video, $event)"
+                    @keydown.space.prevent="handleRowKeydown(video, $event)"
+                >
+                    <td v-for="entry in columnConfigs" :key="entry.id" :class="entry.config.cellClass">
+                        <VideoListCell v-if="isFixedColumn(entry.column)" :video="video" :choice="entry.column.type" />
+                        <ExpressionValue v-else :result="visibleValues.get(video)?.get(entry.id) ?? invalidValue" />
+                    </td>
+                    <td v-if="$slots.rowActions" class="table-col-center" @click.stop @keydown.stop>
+                        <div v-if="!video.isLocal">
+                            <Tippy interactive trigger="click" placement="bottom-end" :append-to="appendToBody">
+                                <button type="button" class="base-button square-button" :aria-label="t('prop.action')" data-cy="video-row-actions" :data-video-id="video.id">
+                                    <i class="pi pi-ellipsis-h" aria-hidden="true" />
+                                </button>
+                                <template #content="{ hide }">
+                                    <div class="card card-small" @click.stop>
+                                        <slot name="rowActions" :video="video" :close="hide" />
+                                    </div>
+                                </template>
+                            </Tippy>
+                        </div>
+                    </td>
+                </tr>
+            </BaseTable>
+        </div>
         <BasePagination
             v-if="paginator && !displayOnly" v-model:current-start="currentStart" v-model:page-size="effectiveRows"
             :total="total" class="video-list__pagination" data-cy="video-list-pagination"
@@ -86,6 +89,7 @@ import { columnConfig, createVideoListFilters, filterVideos, isColumnFilterActiv
 import VideoListFilter from './VideoListFilter.vue';
 
 import BasePagination from '@/components/common/BasePagination.vue';
+import BaseProgressStrip from '@/components/common/BaseProgressStrip.vue';
 import BaseTable from '@/components/common/BaseTable.vue';
 import BaseTextButton from '@/components/common/BaseTextButton.vue';
 import SortIcon from '@/components/common/SortIcon.vue';
@@ -104,6 +108,9 @@ const props = defineProps({
     displayOnly: { type: Boolean, default: false },
     previewable: { type: Boolean, default: true },
     includeLocal: { type: Boolean, default: undefined },
+    loading: { type: Boolean, default: false },
+    progressValue: { type: Number, default: 0 },
+    progressTotal: { type: Number, default: 0 },
 });
 const first = defineModel<number>('first', { default: 0 });
 const rows = defineModel<number>('rows');

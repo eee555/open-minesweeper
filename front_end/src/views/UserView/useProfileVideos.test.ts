@@ -122,4 +122,57 @@ describe('profile videos request lifecycle', () => {
         expect(failed.value).toBe(false);
         expect(videos.value[0].id).toBe(1);
     });
+
+    it('shows partial rows without marking the profile complete and preserves them after failure', async () => {
+        const pending = Promise.withResolvers<VideoAbstract[]>();
+        vi.mocked(fetchUserVideos).mockReturnValueOnce(pending.promise);
+        const { videos, valid, failed, progress } = setup();
+        const [[, , , callbacks]] = vi.mocked(fetchUserVideos).mock.calls;
+        callbacks?.onBatch?.(makeVideos(1));
+        callbacks?.onProgress?.({ completed: 1, total: 20 });
+        expect(videos.value.map((row) => row.id)).toEqual([1]);
+        expect(valid.value).toBe(false);
+        expect(progress.value).toEqual({ completed: 1, total: 20 });
+        pending.reject(new Error('network'));
+        await nextTick();
+        expect(failed.value).toBe(true);
+        expect(videos.value.map((row) => row.id)).toEqual([1]);
+    });
+
+    it('keeps completed rows visible while a same-viewer refresh runs or fails', async () => {
+        vi.mocked(fetchUserVideos).mockResolvedValueOnce(makeVideos(1));
+        const { videos, refresh, valid, loading } = setup();
+        await nextTick();
+        const pending = Promise.withResolvers<VideoAbstract[]>();
+        vi.mocked(fetchUserVideos).mockReturnValueOnce(pending.promise);
+        const refreshing = refresh();
+        vi.mocked(fetchUserVideos).mock.calls[1][3]?.onBatch?.(makeVideos(2));
+        expect(loading.value).toBe(true);
+        expect(valid.value).toBe(true);
+        expect(videos.value.map((row) => row.id)).toEqual([1]);
+        pending.reject(new Error('network'));
+        await refreshing;
+        expect(videos.value.map((row) => row.id)).toEqual([1]);
+    });
+
+    it('never exposes a partial owner batch after the login identity changes', async () => {
+        const owner = Promise.withResolvers<VideoAbstract[]>();
+        const guest = Promise.withResolvers<VideoAbstract[]>();
+        vi.mocked(fetchUserVideos).mockReturnValueOnce(owner.promise).mockReturnValueOnce(guest.promise);
+        const { videos } = setup();
+        const [[, , , ownerCallbacks]] = vi.mocked(fetchUserVideos).mock.calls;
+        ownerCallbacks?.onBatch?.(makeVideos(99));
+        expect(videos.value[0].id).toBe(99);
+        store.user.id = 0;
+        store.login_status = LoginStatus.NotLogin;
+        store.sessionRevision++;
+        expect(videos.value).toEqual([]);
+        await nextTick();
+        ownerCallbacks?.onBatch?.(makeVideos(100));
+        expect(videos.value).toEqual([]);
+        owner.resolve(makeVideos(99));
+        guest.resolve(makeVideos(1));
+        await nextTick();
+        expect(videos.value[0].id).toBe(1);
+    });
 });

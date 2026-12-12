@@ -481,11 +481,6 @@ export default {
         loadFailed: '排行榜加载失败',
         refreshBusy: '排行榜锚点正在刷新，暂时无法执行此操作。请稍候再试。',
     },
-    server: {
-        videoSummary: {
-            title: '录像总量',
-        },
-    },
     software: {
         software_download: '软件下载',
         arbiter: 'Minesweeper Arbiter',
@@ -548,16 +543,14 @@ export default {
         endsBy: '结束时间',
         host: '主办方',
         index: '比赛首页',
-        listTabs: {
-            normal: '正常',
-            awarded: '已颁奖',
-            other: '@:other',
-            all: '@:all',
-        },
+        gsc: '金羊杯',
+        minigsc: '小金羊杯',
+        weekly: '竞速打卡赛',
+        weeklyEff: '效率打卡赛',
         startsFrom: '开始时间',
         state: {
             p: '审核中',
-            n: '正常',
+            n: '活跃',
             r: '即将开始',
             o: '进行中',
             f: '结算中',

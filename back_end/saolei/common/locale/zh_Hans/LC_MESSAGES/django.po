@@ -1,9 +1,9 @@
-# Staff notification translations.
+# Email notification translations.
 msgid ""
 msgstr ""
 "Project-Id-Version: Open Minesweeper\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 13:06+0100\n"
+"POT-Creation-Date: 2026-12-10 13:55+0100\n"
 "PO-Revision-Date: 2026-12-01 00:00+0000\n"
 "Last-Translator: Open Minesweeper contributors\n"
 "Language-Team: zh_Hans\n"
@@ -13,14 +13,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: .\email_notifications\mail.py:30
+#: .\email_notifications\mail.py:32
 #, python-format
 msgid "Showing the first %(count)d item. Review the remaining items on the website."
 msgid_plural "Showing the first %(count)d items. Review the remaining items on the website."
-msgstr[0] "仅展示前 %(count)d 项，其余请查看后台待办。"
+msgstr[0] "仅展示前 %(count)d 项，其余请到网站查看。"
 
 #: .\email_notifications\messages.py:8
-msgid "Media awaiting review"
+msgid "Creation awaiting review"
 msgstr "作品待审核"
 
 #: .\email_notifications\messages.py:9
@@ -39,209 +39,335 @@ msgstr "账号关联申请待审核"
 msgid "New identifier failed automatic review"
 msgstr "新标识自动审核未通过"
 
+#: .\email_notifications\messages.py:13
+msgid "Your creation was approved"
+msgstr "你的作品已通过审核"
+
 #: .\email_notifications\messages.py:14
+msgid "Your creation was rejected"
+msgstr "你的作品未通过审核"
+
+#: .\email_notifications\messages.py:15
+msgid "Your replay was frozen"
+msgstr "你的录像已冻结"
+
+#: .\email_notifications\messages.py:16
+msgid "Your replay was unfrozen"
+msgstr "你的录像已解冻"
+
+#: .\email_notifications\messages.py:17
+msgid "Your tournament results are available"
+msgstr "你参加的比赛已公布结果"
+
+#: .\email_notifications\messages.py:18
+msgid "A player verified you"
+msgstr "有玩家认证了你"
+
+#: .\email_notifications\messages.py:19
+msgid "Your account was linked successfully"
+msgstr "你的账号已关联成功"
+
+#: .\email_notifications\messages.py:22
+msgid "Your submitted creation passed review and is now displayed on the website."
+msgstr "你提交的作品已通过审核，现已在网站展示。"
+
+#: .\email_notifications\messages.py:23
+msgid "Your submitted creation did not pass review. See the reason below."
+msgstr "你提交的作品未通过审核，原因见下方。"
+
+#: .\email_notifications\messages.py:24
+msgid "Your replay was frozen. See its details and the freeze reason below."
+msgstr "你的录像已被冻结，录像详情和冻结原因见下方。"
+
+#: .\email_notifications\messages.py:25
+msgid "Your replay is no longer frozen. Its current review status is shown below."
+msgstr "你的录像已解除冻结，当前审核状态见下方。"
+
+#: .\email_notifications\messages.py:26
+msgid "Results for a tournament you participated in are now available. Visit the tournament page for details."
+msgstr "你参加的比赛已公布结果，请前往比赛页面查看详情。"
+
+#: .\email_notifications\messages.py:27
+msgid "A player has confirmed your identity. See their details below."
+msgstr "有玩家确认了你的玩家身份，认证人信息见下方。"
+
+#: .\email_notifications\messages.py:28
+msgid "The following external account has been linked to your website account."
+msgstr "以下平台账号已成功关联到你的网站账号。"
+
+#: .\email_notifications\messages.py:30
 msgid "Simplified Chinese"
 msgstr "简体中文"
 
-#: .\email_notifications\messages.py:14
+#: .\email_notifications\messages.py:30
 msgid "English"
 msgstr "英语"
 
-#: .\email_notifications\messages.py:14
+#: .\email_notifications\messages.py:30
 msgid "Spanish"
 msgstr "西班牙语"
 
-#: .\email_notifications\messages.py:16
+#: .\email_notifications\messages.py:32
 msgid "Bilibili video"
 msgstr "Bilibili 视频"
 
-#: .\email_notifications\messages.py:16
+#: .\email_notifications\messages.py:32
 msgid "Bilibili article"
 msgstr "Bilibili 专栏"
 
-#: .\email_notifications\messages.py:17
+#: .\email_notifications\messages.py:33
 msgid "Saolei post"
 msgstr "扫雷网帖子"
 
-#: .\email_notifications\messages.py:17
+#: .\email_notifications\messages.py:33
 msgid "GitHub repository"
 msgstr "GitHub 仓库"
 
-#: .\email_notifications\messages.py:19
+#: .\email_notifications\messages.py:35
 msgid "QQ"
 msgstr "腾讯 QQ"
 
-#: .\email_notifications\messages.py:19
+#: .\email_notifications\messages.py:35
 msgid "Saolei.wang"
 msgstr "扫雷网"
 
-#: .\email_notifications\messages.py:19
+#: .\email_notifications\messages.py:35
 msgid "95 Classic"
 msgstr "95 经典扫雷"
 
-#: .\email_notifications\messages.py:21
+#: .\email_notifications\messages.py:37
 msgid "Beginner"
 msgstr "初级"
 
-#: .\email_notifications\messages.py:21
+#: .\email_notifications\messages.py:37
 msgid "Intermediate"
 msgstr "中级"
 
-#: .\email_notifications\messages.py:21
+#: .\email_notifications\messages.py:37
 msgid "Expert"
 msgstr "高级"
 
-#: .\email_notifications\messages.py:22
+#: .\email_notifications\messages.py:38
 msgid "8×8 / 40 mines"
 msgstr "8×8 / 40 雷"
 
-#: .\email_notifications\messages.py:22
+#: .\email_notifications\messages.py:38
 msgid "16×16 / 100 mines"
 msgstr "16×16 / 100 雷"
 
-#: .\email_notifications\messages.py:23
+#: .\email_notifications\messages.py:39
 msgid "16×30 / 150 mines"
 msgstr "16×30 / 150 雷"
 
-#: .\email_notifications\messages.py:23
+#: .\email_notifications\messages.py:39
 msgid "24×30 / 200 mines"
 msgstr "24×30 / 200 雷"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Standard"
 msgstr "标准"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "UPK"
 msgstr "UPK"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Win7"
 msgstr "Win7"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Speed NG"
 msgstr "竞速无猜"
 
-#: .\email_notifications\messages.py:26
+#: .\email_notifications\messages.py:42
 msgid "Strict NG"
 msgstr "强无猜"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Weak NG"
 msgstr "弱无猜"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Quasi NG"
 msgstr "准无猜"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Strict guessing"
 msgstr "强可猜"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Lucky"
 msgstr "弱可猜"
 
-#: .\email_notifications\messages.py:27
+#: .\email_notifications\messages.py:43
 msgid "Recursive Chord"
 msgstr "标准递归"
 
-#: .\email_notifications\services.py:48
-msgid "Work title"
+#: .\email_notifications\messages.py:46
+msgid "Awaiting review"
+msgstr "待审核"
+
+#: .\email_notifications\messages.py:46
+msgid "Frozen"
+msgstr "已冻结"
+
+#: .\email_notifications\messages.py:46
+msgid "Approved"
+msgstr "已通过审核"
+
+#: .\email_notifications\messages.py:46
+msgid "Identifier mismatch"
+msgstr "标识不匹配"
+
+#: .\email_notifications\messages.py:46
+msgid "Reviewed by an external website"
+msgstr "外部网站审核"
+
+#: .\email_notifications\services.py:53
+msgid "Creation title"
 msgstr "作品标题"
 
-#: .\email_notifications\services.py:48
+#: .\email_notifications\services.py:53
 msgid "No title yet"
 msgstr "暂无标题"
 
-#: .\email_notifications\services.py:49
-msgid "Work type"
+#: .\email_notifications\services.py:54
+msgid "Creation type"
 msgstr "作品类型"
 
-#: .\email_notifications\services.py:50
+#: .\email_notifications\services.py:55
 msgid "Source ID"
 msgstr "来源编号"
 
-#: .\email_notifications\services.py:51
+#: .\email_notifications\services.py:56
 msgid "Content language"
 msgstr "作品语言"
 
-#: .\email_notifications\services.py:51 .\email_notifications\services.py:66
+#: .\email_notifications\services.py:56 .\email_notifications\services.py:93
 msgid "Unknown"
 msgstr "未知"
 
-#: .\email_notifications\services.py:52
+#: .\email_notifications\services.py:57
 msgid "Published at"
 msgstr "发布时间"
 
-#: .\email_notifications\services.py:53
+#: .\email_notifications\services.py:58
 msgid "Submitted at"
 msgstr "投稿时间"
 
-#: .\email_notifications\services.py:56
+#: .\email_notifications\services.py:60
+msgid "Rejection reason"
+msgstr "拒绝原因"
+
+#: .\email_notifications\services.py:60
+msgid "No reason provided"
+msgstr "未填写原因"
+
+#: .\email_notifications\services.py:63
 msgid "Platform to link"
 msgstr "绑定平台"
 
-#: .\email_notifications\services.py:57
+#: .\email_notifications\services.py:64
 msgid "Target account"
 msgstr "目标账号"
 
-#: .\email_notifications\services.py:60 .\email_notifications\services.py:68
+#: .\email_notifications\services.py:67 .\email_notifications\services.py:95
 msgid "Identifier text"
 msgstr "标识文本"
 
-#: .\email_notifications\services.py:63
+#: .\email_notifications\services.py:71
+msgid "Verified by"
+msgstr "认证人"
+
+#: .\email_notifications\services.py:74
+msgid "Verifier public name"
+msgstr "认证人公开姓名"
+
+#: .\email_notifications\services.py:81
+msgid "Tournament"
+msgstr "比赛"
+
+#: .\email_notifications\services.py:83
+msgid "Starts at"
+msgstr "开始时间"
+
+#: .\email_notifications\services.py:85
+msgid "Ends at"
+msgstr "结束时间"
+
+#: .\email_notifications\services.py:86
+msgid "Your rank"
+msgstr "你的名次"
+
+#: .\email_notifications\services.py:86
+msgid "Not ranked"
+msgstr "未排名"
+
+#: .\email_notifications\services.py:89
 msgid "Level"
 msgstr "难度"
 
-#: .\email_notifications\services.py:64
+#: .\email_notifications\services.py:90
 msgid "Mode"
 msgstr "模式"
 
-#: .\email_notifications\services.py:65
+#: .\email_notifications\services.py:91
+msgid "Replay status"
+msgstr "录像状态"
+
+#: .\email_notifications\services.py:92
 msgid "Time"
 msgstr "用时"
 
-#: .\email_notifications\services.py:66
+#: .\email_notifications\services.py:93
 msgid "3BV"
 msgstr "3BV"
 
-#: .\email_notifications\services.py:67
+#: .\email_notifications\services.py:94
 msgid "Replay software"
 msgstr "录像软件"
 
-#: .\email_notifications\services.py:69
+#: .\email_notifications\services.py:96
 msgid "Uploaded at"
 msgstr "上传时间"
 
-#: .\email_notifications\services.py:71
+#: .\email_notifications\services.py:98
 msgid "Freeze reason"
 msgstr "冻结原因"
 
-#: .\email_notifications\services.py:72
+#: .\email_notifications\services.py:99
 msgid "View replay"
 msgstr "查看录像"
 
-#: .\email_notifications\services.py:74
+#: .\email_notifications\services.py:101
 msgid "User"
 msgstr "用户"
 
-#: .\email_notifications\services.py:81
+#: .\email_notifications\services.py:108
 msgid "Public name"
 msgstr "公开姓名"
 
-#: .\templates\common\email_notification.html:5
-#: .\templates\common\email_notification.txt:2
+#: .\templates\common\email_notification.html:6
+#: .\templates\common\email_notification.txt:3
 msgid "Pending objects"
 msgstr "待处理对象"
 
-#: .\templates\common\email_notification.html:18
-#: .\templates\common\email_notification.txt:9
+#: .\templates\common\email_notification.html:6
+#: .\templates\common\email_notification.txt:3
+msgid "Items"
+msgstr "对象数量"
+
+#: .\templates\common\email_notification.html:19
+#: .\templates\common\email_notification.txt:11
 msgid "Review pending items"
 msgstr "查看后台待办"
 
 #: .\templates\common\email_notification.html:19
-#: .\templates\common\email_notification.txt:10
+#: .\templates\common\email_notification.txt:11
+msgid "View details"
+msgstr "查看详情"
+
+#: .\templates\common\email_notification.html:20
+#: .\templates\common\email_notification.txt:12
 msgid "Email notification settings"
 msgstr "邮件通知设置"

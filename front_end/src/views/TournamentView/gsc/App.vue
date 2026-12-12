@@ -25,7 +25,7 @@
         </template>
         <template #personalSummary="{ videos, participant: summaryParticipant }">
             <AllSummary v-if="summaryParticipant.manual_scores" :data="[summaryParticipant]" data-cy="manual-personal-summary" />
-            <GSCPersonalSummary v-else :videos="videos" />
+            <PersonalSummary v-else :videos="videos" />
         </template>
     </PublicTournament>
 </template>
@@ -40,11 +40,11 @@ import type { AutoUploadVideo } from '../common/utils';
 
 import AllSummary from './AllSummary.vue';
 import Description from './Description.vue';
+import PersonalSummary from './PersonalSummary/App.vue';
 import Registered from './Registered.vue';
 import TokenGuide from './TokenGuide.vue';
 
 import { httpErrorNotification } from '@/components/Notifications';
-import GSCPersonalSummary from '@/components/visualization/GSCPersonalSummary/App.vue';
 import { fetchGSCResults, fetchTournament } from '@/services/tournamentService';
 import { store } from '@/store';
 import { LoginStatus } from '@/utils/common/structInterface';

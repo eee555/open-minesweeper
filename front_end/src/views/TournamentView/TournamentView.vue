@@ -1,9 +1,36 @@
 <template>
-    <ElTabs v-if="tournamentId === undefined" v-model="currentListTab" @tab-change="loadTournamentList">
-        <ElTabPane v-for="tab in listTabs" :key="tab.name" :label="t(tab.label)" :name="tab.name" lazy>
-            <TournamentList :tournament-list="tournamentLists[tab.name]" />
-        </ElTabPane>
-    </ElTabs>
+    <div v-if="tournamentId === undefined" class="tournament-list-tabs-wrapper">
+        <ElTabs v-model="currentListTab" class="tournament-list-tabs" @tab-change="loadTournamentList">
+            <ElTabPane key="normal" :label="t('tournament.state.n')" name="normal" lazy>
+                <TournamentList :tournament-list="tournamentLists.normal" />
+            </ElTabPane>
+            <ElTabPane key="gsc" :label="t('tournament.gsc')" name="gsc" lazy>
+                <TournamentList :tournament-list="tournamentLists.gsc" />
+            </ElTabPane>
+            <ElTabPane key="weekly" :label="t('tournament.weekly')" name="weekly" lazy>
+                <TournamentList :tournament-list="tournamentLists.weekly" />
+            </ElTabPane>
+            <ElTabPane key="weeklyEff" :label="t('tournament.weeklyEff')" name="weeklyEff" lazy>
+                <TournamentList :tournament-list="tournamentLists.weeklyEff" />
+            </ElTabPane>
+            <ElTabPane key="other" :label="t('local.other')" name="other" lazy>
+                <TournamentList :tournament-list="tournamentLists.other" />
+            </ElTabPane>
+            <ElTabPane key="pending" :label="t('tournament.state.p')" name="pending" lazy>
+                <TournamentList :tournament-list="tournamentLists.pending" />
+            </ElTabPane>
+            <ElTabPane key="cancelled" :label="t('tournament.state.c')" name="cancelled" lazy>
+                <TournamentList :tournament-list="tournamentLists.cancelled" />
+            </ElTabPane>
+        </ElTabs>
+        <BaseTextButton
+            class="tournament-list-refresh" size="small" underline="never"
+            :disabled="refreshing" :aria-label="t('action.refresh')" @click="refreshCurrentTab"
+        >
+            <BaseIconRefresh :loading="refreshing" />
+            <span>{{ t('action.refresh') }}</span>
+        </BaseTextButton>
+    </div>
     <GSCApp v-else-if="tournament?.subclass === TournamentSubclass.GSC" :tournament="tournament" />
     <MiniGSCApp v-else-if="tournament?.subclass === TournamentSubclass.MiniGSC" :tournament="tournament" />
     <WeeklyApp v-else-if="tournament?.subclass === TournamentSubclass.Weekly" :tournament="tournament" />
@@ -26,41 +53,57 @@ import TournamentList from './TournamentList.vue';
 import WeeklyApp from './weekly/App.vue';
 import WeeklyEffApp from './weekly_eff/App.vue';
 
+import BaseTextButton from '@/components/common/BaseTextButton.vue';
+import { BaseIconRefresh } from '@/components/common/icon';
 import { httpErrorNotification } from '@/components/Notifications';
 import { fetchTournament, fetchTournamentList } from '@/services/tournamentService';
-import type { TournamentListCategory } from '@/services/tournamentService';
-import { TournamentSubclass } from '@/utils/ms_const';
+import type { TournamentListCategory, TournamentListFilters } from '@/services/tournamentService';
+import { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { Tournament } from '@/utils/tournaments';
 
-const { t } = useI18n();
+type ListTabName = 'normal' | 'gsc' | 'weekly' | 'weeklyEff' | 'other' | 'pending' | 'cancelled';
 
-const listTabs: { name: TournamentListCategory; label: string }[] = [
-    { name: 'normal', label: 'tournament.listTabs.normal' },
-    { name: 'awarded', label: 'tournament.listTabs.awarded' },
-    { name: 'other', label: 'tournament.listTabs.other' },
-    { name: 'all', label: 'tournament.listTabs.all' },
+const listTabs: { name: ListTabName; category: TournamentListCategory; filters?: TournamentListFilters }[] = [
+    { name: 'normal', category: 'normal' },
+    { name: 'gsc', category: 'all', filters: { subclass: [TournamentSubclass.GSC, TournamentSubclass.MiniGSC] } },
+    { name: 'weekly', category: 'all', filters: { subclass: [TournamentSubclass.Weekly] } },
+    { name: 'weeklyEff', category: 'all', filters: { subclass: [TournamentSubclass.WeeklyEff] } },
+    { name: 'other', category: 'all', filters: { subclass: [TournamentSubclass.Unknown] } },
+    { name: 'pending', category: 'all', filters: { state: [TournamentState.Pending] } },
+    { name: 'cancelled', category: 'all', filters: { state: [TournamentState.Cancelled] } },
 ];
-const currentListTab = ref<TournamentListCategory>('normal');
-const tournamentLists = ref<Record<TournamentListCategory, Tournament[]>>({
+const currentListTab = ref<ListTabName>('normal');
+const tournamentLists = ref<Record<ListTabName, Tournament[]>>({
     normal: [],
-    awarded: [],
+    gsc: [],
+    weekly: [],
+    weeklyEff: [],
     other: [],
-    all: [],
+    pending: [],
+    cancelled: [],
 });
-const loadedListTabs = ref<Set<TournamentListCategory>>(new Set());
+const loadedListTabs = new Set<ListTabName>();
+const loadingListTabs = ref(new Set<ListTabName>());
+const refreshing = computed(() => loadingListTabs.value.has(currentListTab.value));
 
-function isTournamentListCategory(value: TabPaneName): value is TournamentListCategory {
-    return typeof value === 'string' && listTabs.some((tab) => tab.name === value);
+async function loadTournamentList(name: TabPaneName = currentListTab.value, force = false) {
+    const tab = listTabs.find((item) => item.name === name);
+    if (!tab || loadingListTabs.value.has(tab.name) || (!force && loadedListTabs.has(tab.name))) return;
+    loadingListTabs.value.add(tab.name);
+
+    try {
+        const data = await fetchTournamentList(tab.category, tab.filters);
+        tournamentLists.value[tab.name] = data.map((tournament) => new Tournament(tournament));
+        loadedListTabs.add(tab.name);
+    } catch (error: unknown) {
+        httpErrorNotification(error);
+    } finally {
+        loadingListTabs.value.delete(tab.name);
+    }
 }
 
-function loadTournamentList(tab: TabPaneName = currentListTab.value) {
-    if (!isTournamentListCategory(tab)) return;
-    if (loadedListTabs.value.has(tab)) return;
-
-    fetchTournamentList(tab).then((data) => {
-        tournamentLists.value[tab] = data.map((tournament) => new Tournament(tournament));
-        loadedListTabs.value.add(tab);
-    }).catch(httpErrorNotification);
+function refreshCurrentTab() {
+    void loadTournamentList(currentListTab.value, true);
 }
 
 const route = useRoute();
@@ -75,7 +118,7 @@ const tournamentId = computed(() => {
 watch(tournamentId, async (newId) => {
     tournament.value = undefined;
     if (newId === undefined) {
-        loadTournamentList();
+        await loadTournamentList();
         return;
     }
 
@@ -83,4 +126,33 @@ watch(tournamentId, async (newId) => {
         tournament.value = new Tournament(data);
     }).catch(httpErrorNotification);
 }, { immediate: true });
+
+const i18nMessages = {
+    'zh-cn': { local: { other: '其他' } },
+    en: { local: { other: 'Other' } },
+    es: { local: { other: 'Otro' } },
+};
+
+const { t } = useI18n({ messages: i18nMessages });
 </script>
+
+<style scoped>
+.tournament-list-tabs-wrapper {
+    min-width: 0;
+    position: relative;
+}
+
+.tournament-list-tabs :deep(> .el-tabs__header) {
+    padding-inline-end: 96px;
+}
+
+.tournament-list-refresh {
+    align-items: center;
+    display: inline-flex;
+    height: 40px;
+    position: absolute;
+    right: 8px;
+    top: 0;
+    z-index: 1;
+}
+</style>
