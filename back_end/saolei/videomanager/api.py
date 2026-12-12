@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote, urlencode
 
 from django.conf import settings
@@ -27,7 +27,7 @@ from .config import SHARE_PREVIEW_SITE_URL, SHARE_PREVIEW_VERSION
 from .files import original_file
 from .models import ExpandVideoModel, VideoModel
 from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
-from .services import delete_video_by_id, freeze_video_by_id, query_videos, unfreeze_video_by_id, VideoUnfreezeError
+from .services import approve_video_by_id, delete_video_by_id, freeze_video_by_id, query_videos, VideoApprovalError
 from .share_preview import ensure_preview, preview_board
 from .share_preview_text import parse_preview_stats, preview_text
 from .tasks import enqueue_share_preview_cleanup
@@ -42,13 +42,17 @@ VideoFreezeIn = create_schema(
     VideoModel, name='VideoFreezeIn', fields=['id'],
     custom_fields=[('id', Annotated[StrictInt, Field(gt=0, le=2**63 - 1)], ...), ('freeze_reason', Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, strict=True)], ...)],
 )
-VideoFreezeOut = create_schema(VideoModel, name='VideoFreezeOut', fields=['id', 'state'], custom_fields=[('freeze_reason', str, ...)])
-VideoUnfreezeIn = create_schema(VideoModel, name='VideoUnfreezeIn', fields=['id'], custom_fields=[('id', Annotated[StrictInt, Field(gt=0, le=2**63 - 1)], ...)])
-VideoUnfreezeOut = create_schema(VideoModel, name='VideoUnfreezeOut', fields=['id', 'state'], custom_fields=[('freeze_reason', str, ...)])
+VideoReviewIn = create_schema(VideoModel, name='VideoReviewIn', fields=['id'], custom_fields=[('id', Annotated[StrictInt, Field(gt=0, le=2**63 - 1)], ...)])
+VideoReviewOut = create_schema(VideoModel, name='VideoReviewOut', fields=['id', 'state'], custom_fields=[('freeze_reason', str, ...)])
 
 
 class VideoAdminAccessOut(Schema):
     csrf_token: str
+
+
+class VideoReviewPageOut(Schema):
+    items: list[VideoMetadataOut]
+    total: int
 
 
 class VideoDeleteOut(Schema):
@@ -251,6 +255,38 @@ def video_query(request, filters: str = '[]', sorts: str = '[]'):
     return {'videos': rows}
 
 
+@router.get('/admin/review', response=VideoReviewPageOut)
+@decorate_view(staff_required, cache_control(no_store=True))
+def get_video_review_page(request, state: Literal['a', 'b'] = 'a', start: Annotated[int, Query(ge=1)] = 1, count: Annotated[int, Query(ge=1, le=100)] = 25):
+    """
+    - staff_required
+    - cache_control(no_store=True)
+
+    Public pending videos, oldest upload first, or frozen videos, newest upload first.
+    start is 1-based. Pages can cover the entire queue; unpublished tournament videos are excluded.
+    """
+    videos = VideoModel.objects.filter(state=state, ongoing_tournament=False)
+    order = ('upload_time', 'id') if state == MS_TextChoices.State.PLAIN else ('-upload_time', '-id')
+    return {'total': videos.count(), 'items': videos.order_by(*order).only(*VIDEO_METADATA_FIELDS)[start - 1:start - 1 + count]}
+
+
+@router.post('/admin/approve', response=VideoReviewOut)
+@decorate_view(staff_required)
+def approve_video_admin(request: HttpRequest, data: VideoReviewIn):
+    """
+    - staff_required (Django session, CSRF required)
+
+    Approve one PLAIN or FROZEN video. Derive OFFICIAL or IDENTIFIER from the player's identifiers,
+    preserve the freeze reason and refresh rankings through the existing state-change signals.
+    """
+    try:
+        return approve_video_by_id(data.id, actor_id=request.user.pk)
+    except VideoModel.DoesNotExist:
+        raise HttpError(404, 'Video not found.') from None
+    except VideoApprovalError as exc:
+        raise HttpError(409, str(exc)) from exc
+
+
 @router.get('/admin/detail/{video_id}')
 @decorate_view(staff_required)
 def get_video_admin(request, video_id: int):
@@ -279,7 +315,7 @@ def get_video_freeze_access(request: HttpRequest):
     return {'csrf_token': get_token(request)}
 
 
-@router.post('/admin/freeze', auth=django_auth, response=VideoFreezeOut)
+@router.post('/admin/freeze', auth=django_auth, response=VideoReviewOut)
 @decorate_view(staff_required)
 def freeze_video_admin(request: HttpRequest, data: VideoFreezeIn):
     """
@@ -293,39 +329,6 @@ def freeze_video_admin(request: HttpRequest, data: VideoFreezeIn):
         return freeze_video_by_id(data.id, data.freeze_reason, actor_id=request.user.pk)
     except VideoModel.DoesNotExist:
         raise HttpError(404, 'Video not found.')
-
-
-@router.get('/admin/unfreeze', auth=django_auth, response=VideoAdminAccessOut)
-@decorate_view(staff_required, ensure_csrf_cookie, cache_control(no_store=True))
-def get_video_unfreeze_access(request: HttpRequest):
-    """
-    - auth=django_auth (Django session)
-    - staff_required
-    - ensure_csrf_cookie
-    - cache_control(no_store=True)
-
-    Check staff access and initialize the CSRF cookie and request token for unfreezing a video.
-    """
-    return {'csrf_token': get_token(request)}
-
-
-@router.post('/admin/unfreeze', auth=django_auth, response=VideoUnfreezeOut)
-@decorate_view(staff_required)
-def unfreeze_video_admin(request: HttpRequest, data: VideoUnfreezeIn):
-    """
-    - auth=django_auth (Django session, CSRF required)
-    - staff_required
-
-    Unfreeze one frozen video and clear its freeze reason. The service derives OFFICIAL ('c')
-    or IDENTIFIER ('d') from whether the replay identifier belongs to the player.
-    State-change signals update queues and rankings; the file and upload time are preserved.
-    """
-    try:
-        return unfreeze_video_by_id(data.id, actor_id=request.user.pk)
-    except VideoModel.DoesNotExist:
-        raise HttpError(404, 'Video not found.')
-    except VideoUnfreezeError as exc:
-        raise HttpError(409, str(exc)) from exc
 
 
 @router.post('/admin/delete', auth=django_auth_superuser, response=VideoDeleteOut)

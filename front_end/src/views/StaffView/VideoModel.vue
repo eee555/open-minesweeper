@@ -1,14 +1,14 @@
 <template>
     <div>
         {{ t('prop.videoId') }}
-        <ElInputNumber v-model="videoid" :controls="false" :min="0" :disabled="freezing || unfreezing" data-cy="video-id" />
-        <BaseButton :disabled="freezing || unfreezing" data-cy="video-query" @click="getVideo">
+        <ElInputNumber v-model="videoid" :controls="false" :min="0" :disabled="freezing || approving" data-cy="video-id" />
+        <BaseButton :disabled="freezing || approving" data-cy="video-query" @click="getVideo">
             {{ t('button.query') }}
         </BaseButton>
         <BaseButton @click="previewVideo">
             {{ t('button.play') }}
         </BaseButton>
-        <BaseButton :disabled="freezing || unfreezing" @click="updateVideo(videoid)">
+        <BaseButton :disabled="freezing || approving" @click="updateVideo(videoid)">
             {{ t('button.update') }}
         </BaseButton>
     </div>
@@ -26,20 +26,20 @@
         {{ t('prop.value') }}<ElInput v-model="videovalue" />
     </div>
     <div>
-        <BaseButton :disabled="freezing || unfreezing" @click="setVideo(videoid, videofield, videovalue)">
+        <BaseButton :disabled="freezing || approving" @click="setVideo(videoid, videofield, videovalue)">
             {{ t('button.save') }}
         </BaseButton>
     </div>
     <form class="video-freeze" @submit.prevent="freezeVideo">
         <label for="video-freeze-reason">{{ t('local.freezeReason') }}</label>
-        <ElInput id="video-freeze-reason" v-model="freezeReason" type="textarea" :rows="3" :disabled="freezing || unfreezing" data-cy="freeze-reason" />
-        <BaseButton native-type="submit" type="danger" :loading="freezing" :disabled="freezing || unfreezing || videomodel.id !== videoid || !freezeReason.trim()" data-cy="freeze-video">
+        <ElInput id="video-freeze-reason" v-model="freezeReason" type="textarea" :rows="3" :disabled="freezing || approving" data-cy="freeze-reason" />
+        <BaseButton native-type="submit" type="danger" :loading="freezing" :disabled="freezing || approving || videomodel.id !== videoid || !freezeReason.trim()" data-cy="freeze-video">
             {{ t('local.freezeVideo') }}
         </BaseButton>
     </form>
-    <form class="video-freeze" @submit.prevent="unfreezeVideo">
-        <BaseButton native-type="submit" :loading="unfreezing" :disabled="freezing || unfreezing || videomodel.id !== videoid || videomodel.state !== MS_State.Frozen" data-cy="unfreeze-video">
-            {{ t('local.unfreezeVideo') }}
+    <form class="video-freeze" @submit.prevent="approveVideo">
+        <BaseButton native-type="submit" :loading="approving" :disabled="freezing || approving || videomodel.id !== videoid || !canApprove" data-cy="approve-video">
+            {{ t('local.approveVideo') }}
         </BaseButton>
     </form>
     <section class="description-layout" data-cy="video-detail">
@@ -59,11 +59,12 @@
 import '@/styles/descriptions.css';
 import type { AxiosResponse } from 'axios';
 import { ElInput, ElInputNumber } from 'element-plus';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import BaseButton from '@/components/common/BaseButton.vue';
-import { httpErrorNotification, successNotification } from '@/components/Notifications';
+import { actionSuccessNotification, httpErrorNotification, successNotification } from '@/components/Notifications';
+import { reviewVideo } from '@/services/videoReviewService';
 import { preview } from '@/utils/common/PlayerDialog';
 import useCurrentInstance from '@/utils/common/useCurrentInstance';
 import { MS_State } from '@/utils/ms_const';
@@ -78,13 +79,14 @@ const videofieldlist = ['player', 'upload_time', 'state']; // 可以修改的域
 const videomodel = ref<Record<string, unknown>>({});
 const freezeReason = ref('');
 const freezing = ref(false);
-const unfreezing = ref(false);
+const approving = ref(false);
+const canApprove = computed(() => videomodel.value.state === MS_State.Plain || videomodel.value.state === MS_State.Frozen);
 
 const getVideo = () => {
     const id = videoid.value;
     proxy.$axios.get<Record<string, unknown>>(`/api/video/admin/detail/${id}`).then(
         function (response) {
-            if (videoid.value !== id || freezing.value || unfreezing.value) return;
+            if (videoid.value !== id || freezing.value || approving.value) return;
             videomodel.value = response.data;
             freezeReason.value = typeof response.data.video__freeze_reason === 'string' ? response.data.video__freeze_reason : '';
         },
@@ -92,7 +94,7 @@ const getVideo = () => {
 };
 
 async function freezeVideo() {
-    if (freezing.value || unfreezing.value || videomodel.value.id !== videoid.value || !freezeReason.value.trim()) return;
+    if (freezing.value || approving.value || videomodel.value.id !== videoid.value || !freezeReason.value.trim()) return;
     const id = videoid.value;
     const freeze_reason = freezeReason.value.trim();
     freezing.value = true;
@@ -111,22 +113,19 @@ async function freezeVideo() {
     }
 }
 
-async function unfreezeVideo() {
-    if (freezing.value || unfreezing.value || videomodel.value.id !== videoid.value || videomodel.value.state !== MS_State.Frozen) return;
+async function approveVideo() {
+    if (freezing.value || approving.value || videomodel.value.id !== videoid.value || !canApprove.value) return;
     const id = videoid.value;
-    unfreezing.value = true;
+    approving.value = true;
     try {
-        const access = await proxy.$axios.get<{ csrf_token: string }>('/api/video/admin/unfreeze');
-        const response = await proxy.$axios.post<{ id: number; state: string; freeze_reason: string }>('/api/video/admin/unfreeze', { id }, {
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': access.data.csrf_token },
-        });
-        videomodel.value = { ...videomodel.value, state: response.data.state, video__freeze_reason: response.data.freeze_reason };
-        freezeReason.value = response.data.freeze_reason;
-        successNotification(response);
+        const response = await reviewVideo('approve', id);
+        videomodel.value = { ...videomodel.value, state: response.state, video__freeze_reason: response.freeze_reason };
+        freezeReason.value = response.freeze_reason;
+        actionSuccessNotification();
     } catch (error) {
         httpErrorNotification(error);
     } finally {
-        unfreezing.value = false;
+        approving.value = false;
     }
 }
 
@@ -160,7 +159,7 @@ const i18nMessages = {
         videoModel: '录像信息（VideoModel）',
         freezeReason: '冻结原因',
         freezeVideo: '冻结录像 / 更新冻结原因',
-        unfreezeVideo: '解冻录像',
+        approveVideo: '审核通过',
     } },
     en: { local: {
         field: 'Field',
@@ -168,7 +167,7 @@ const i18nMessages = {
         videoModel: 'Video information (VideoModel)',
         freezeReason: 'Freeze reason',
         freezeVideo: 'Freeze video / update reason',
-        unfreezeVideo: 'Unfreeze video',
+        approveVideo: 'Approve video',
     } },
     es: { local: {
         field: 'Campo',
@@ -176,7 +175,7 @@ const i18nMessages = {
         videoModel: 'Información del video (VideoModel)',
         freezeReason: 'Razón de congelación',
         freezeVideo: 'Congelar video / actualizar razón',
-        unfreezeVideo: 'Descongelar video',
+        approveVideo: 'Aprobar video',
     } },
 };
 

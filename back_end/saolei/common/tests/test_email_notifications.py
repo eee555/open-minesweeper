@@ -221,8 +221,8 @@ class StaffEmailNotificationTests(TestCase):
         frozen.video.save(update_fields=['freeze_reason'])
         sources = {
             EmailNotificationType.STAFF_MEDIA_REVIEW: (media, '/staff/media', [media.title, media.suffix]),
-            EmailNotificationType.STAFF_VIDEO_FROZEN: (frozen, '/staff/videomodel', ['1.000 s', 'mail-video', frozen.video.freeze_reason]),
-            EmailNotificationType.STAFF_VIDEO_PLAIN: (plain, '/staff/videomodel', ['1.000 s', 'mail-video']),
+            EmailNotificationType.STAFF_VIDEO_FROZEN: (frozen, '/staff/video-review?state=b', ['1.000 s', 'mail-video', frozen.video.freeze_reason]),
+            EmailNotificationType.STAFF_VIDEO_PLAIN: (plain, '/staff/video-review', ['1.000 s', 'mail-video']),
             EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: (link, '/staff/accountlink', ['123456789', 'QQ']),
             EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: (identifier, '/staff/identifier', [identifier.identifier]),
         }
