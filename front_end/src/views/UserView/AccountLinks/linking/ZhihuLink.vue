@@ -45,7 +45,7 @@ import { normalizeZhihuId } from '@/utils/accountlinks';
 
 const props = defineProps({ sending: { type: Boolean, default: false }, error: { type: String, default: '' } });
 const emit = defineEmits<{ submit: [] }>();
-const identifier = defineModel<string>({ required: true });
+const identifier = defineModel({ type: String, required: true });
 const valid = computed(() => normalizeZhihuId(identifier.value) !== undefined);
 
 function submit() {
