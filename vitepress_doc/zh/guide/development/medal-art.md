@@ -1,24 +1,32 @@
 # 勋章图片与前端着色
 
-源图保存在 `front_end/src/assets/medal-templates/`，发布文件由 `front_end/scripts/build_medal_art.py` 统一生成到 `front_end/public/assets/medals/`。每个系列只发布一张图形 WebP，初／中／高级共用同一底图；颜色由前端实现，数字由 CSS 叠加。禁止按难度、成绩门槛或每种颜色生成整张成品图。
+## 当前图标
 
-## 模板与生成
+`MedalArt.vue` 使用 `front_end/public/assets/medal-marks/` 中的 19 枚标志。18 枚以白色蒙版保存轮廓，盲扫系列把主体镂空在圆章内。「旧迹新篇」使用一张全彩图，保留两个站点的标识。
 
-当前使用已确认的 17 枚 v3 去外框透明 PNG。生成器直接保留 alpha，不能按黑色或灰色抠背景，也不能在粘贴时重复应用 alpha。八个单难度能力系列保留完整原方形画布，确保副章区域和星级定位不漂移；其他系列按透明边界适配。全部底图导出为 128×128 WebP，`quality=50`、`alpha_quality=45`、`method=6`。
+三阶精工用蓝色，新手系列用青绿色，年度赛用暖金色。原始股东按资历档位显示铜、银或金色。2026 年度总分第一图案是朝左的马首与双耳奖杯，最好单次成绩图案是朝右的马首与融入鬃毛的方格终点旗。两枚图标都单独显示年份。
+
+单难度能力勋章显示一至三颗难度星，星标与主图使用同一成绩色档。先查单个门槛的覆盖色，再查该难度内的成绩档次。默认色档随浅色、深色主题调整对比度，自定义颜色直接应用到图标和星标。门槛数字使用正文色。三阶精工表示跨难度达标。
+
+`medalAppearance.ts` 定义 24 个单难度能力定义的成绩分组，共 241 个门槛。门槛值使用后端实际整数单位。完整称号、门槛和色档提供可访问名称。
+
+公开图鉴与玩家摘要都包含两项年度奖。个人勋章页在「全部勋章」中以淡色显示未获授的年度奖，「已获得勋章」与佩戴区使用实际授予记录。
+
+## 金属版资源存档
+
+源图保存在 `front_end/src/assets/medal-templates/`，金属版 WebP 由 `front_end/scripts/build_medal_art.py` 生成到 `front_end/public/assets/medals/`，继续沿用原静态地址。各难度和颜色共用同一系列的底图。
+
+### 模板与生成
+
+金属版使用已确认的 17 枚 v3 去外框透明 PNG。生成器保留源图的 alpha，按模板画布或透明边界缩放。八个单难度能力系列保留完整原方形画布，确保副章区域和星级定位一致。全部底图导出为 128×128 WebP，`quality=50`、`alpha_quality=45`、`method=6`。
 
 三张独立难度源资源在 `front_end/src/assets/medal-overlays/difficulty/`，保留共同画布，导出为 `difficulty/b.webp`、`i.webp`、`e.webp`，均为 64×64。初级一星、中级二星、高级三星，三星上方一颗、下方两颗。不可按每组有色边界分别裁切，不能把三阶完成误标成高级。
 
+竞速打卡赛年度勋章分层源图保存在 `medal-templates/weekly-annual/`，含 24 张生肖姿态和 4 张共享素材。构建脚本按 `ANNUAL_RELEASES` 合成 2026 年的两张金属版马年 WebP。
+
 生成时先在临时目录完成所有编码和预算检查，通过后再整体更新发布文件，避免源图或预算错误留下部分发布结果。历史美术草稿与审阅记录仅保留在本地，不随仓库分发，也不作为构建依赖。
 
-## 颜色、星级与数字
-
-`medalAppearance.ts` 明确配置 24 个单难度能力定义的成绩分组，合计 241 个门槛；门槛值对应后端实际整数单位，不能按阶段序号或 code 尾缀猜测成绩档次。初级 Time 沿用已审阅分组，其他难度和指标按明确配置分组，不宣称相同百分位或排行榜名次。未映射门槛显示中性色。
-
-`medalMaterial.ts` 是用户确认的默认柔和金属曲线。`medalToneFilter.ts` 按颜色共享 SVG 滤镜，采用 sRGB 明暗映射，alpha 不变；保留至多 32 个未使用的临时选色滤镜。新增颜色不增加图片请求。
-
-`MedalArt.vue` 在主体层应用曲线；NF 固定副章由 `medalFixedBadge()` 中手工登记的圆形区域保护，原图单独显示，不在运行时按金色像素猜测可着色区域。新增模板必须重新确认固定区域。独立星级不参与主体换色。主体位置沿用已审阅布局，星级为左 4%、上 0%、宽高 36%。
-
-数字为 HTML/CSS 文字，与图像滤镜分开。完整称号、门槛和色档的可访问名称始终保留。三阶精工、一次性和纪念类沿用固定主题，不附加单难度星级；原始股东的铜银表示资历，保留其特殊规则。
+柔和金属版的着色规格和曲线参数保存在 `medal-templates/` 的 `coloring.json` 和 `approved-material.json`。旧版在主体层应用金属曲线，独立显示固定色副章与星级。
 
 ## 自主配色
 
@@ -26,22 +34,20 @@
 
 `MedalPaletteSettings.vue` 复用于勋章页和设置页，提供五档取色器、HEX 即时预览、各系列难度预览、单门槛覆盖、恢复默认、JSON 导入导出。失败导入不覆盖当前配置；无法持久保存时明确提示。各展示入口共享 `MedalArt.vue`，不为名字提示增加逐玩家的完整摘要请求。
 
-## 预算与缓存
+## 资源预算与缓存
 
 - 图形底图每张不超过 8 KiB，星级每张不超过 2 KiB。
-- 全部勋章图片合计不超过 160 KiB；六枚底图保守上限仍为 44 KiB。
-- 当前 17 张底图共 60,134 字节，三张星级共 2,808 字节，合计 62,942 字节。
-- 底图 URL 版本为 `v=6`，星级为 `v=1`；修改同一路径内容后必须更新版本。
-- 页面只引用发布图，不直接加载高分辨率源模板。SVG 的第二个固定副章图层复用同一 URL。
+- 新旧勋章图片合计不超过 160 KiB，每套中的六枚底图保守上限均为 44 KiB。
+- 当前年度主图 URL 使用 `v=2`，其余主图与星级使用 `v=1`。修改同一路径的内容后更新版本号。
 
-## 验证与构建
+## 资源验证与构建
 
 ```powershell
 python front_end/scripts/build_medal_art.py
 python -m unittest discover -s front_end/scripts -p test_medal_art.py
 cd front_end
-npm run vitest -- run src/services/medalAppearance.test.ts src/services/medalPalette.test.ts src/services/medalService.test.ts src/services/medalRecolor.test.ts
+npm run vitest -- run src/services/medalAppearance.test.ts src/services/medalPalette.test.ts src/services/medalService.test.ts
 npm run build:openms
 ```
 
-Codex 按根目录 `AGENTS.md` 中的专用跨轮检查流程启动 lintfix 和 typecheck，日志放在 `.tmp/checks/`。Cypress spec 已维护，只有用户明确要求代理执行时才运行；代理不运行 E2E。源图透明性、发布尺寸、完整文件清单与资源预算由生成脚本测试覆盖。
+PR 前端检查与发布工作流都会运行素材测试，覆盖透明度、发布尺寸、文件清单及资源预算。

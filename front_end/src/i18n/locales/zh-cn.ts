@@ -579,6 +579,8 @@ export default {
             [MedalSeries.MODES]: '走马观花',
             [MedalSeries.SAOLEI]: '旧迹新篇',
             [MedalSeries.SHAREHOLDER]: '原始股东',
+            [MedalSeries.WEEKLY_ANNUAL_TOTAL]: '2026年竞速打卡赛·总分第一',
+            [MedalSeries.WEEKLY_ANNUAL_BEST]: '2026年竞速打卡赛·最好单次成绩',
         },
         sub: 'Sub',
         meaning: {
@@ -599,6 +601,8 @@ export default {
             [MedalSeries.MODES]: '在@:{\'mode.code00\'}（00）、@:{\'mode.code05\'}（05）、@:{\'mode.code06\'}（06）、@:{\'mode.code10\'}（10）这 4 种模式中，每种各有至少1条已通过审核的录像。仅EVF录像区分模式，其他格式均按标准模式计入。按模式统计，不要求每种模式集齐初、中、高三个难度。只在同一种模式下集齐三个难度也不能获得这枚勋章。',
             [MedalSeries.SAOLEI]: '扫雷网（saolei.wang）账号关联已通过认证。',
             [MedalSeries.SHAREHOLDER]: '名下最小录像编号低于{value}。',
+            [MedalSeries.WEEKLY_ANNUAL_TOTAL]: '2026 年竞速打卡赛有效场次的排名积分总和位列全年第一。',
+            [MedalSeries.WEEKLY_ANNUAL_BEST]: '取得 2026 年竞速打卡赛全年用时最低的单届结算成绩。',
         },
         flavor: {
             [MedalSeries.REGISTERED]: '你的名字是...',

@@ -89,7 +89,6 @@ const i18nMessages = {
         videoTooltip: 'Información de repetición',
         preview: 'Vista previa',
         localCache: 'Caché local',
-        stnbConst: 'Constantes STNB',
     } },
 };
 

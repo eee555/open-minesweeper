@@ -13,6 +13,12 @@ from .utils import QUEUE_LOCK_TIMEOUT, REFRESH_COALESCE_DELAY
 logger = logging.getLogger(__name__)
 
 
+@task
+def task_refresh_weekly_annual_medals():
+    """兼容已入队的旧年度评奖任务。"""
+    return None
+
+
 @task(priority=1)
 def task_refresh_player_medals(user_id: int, video_ids=None, degrade_levels=None, invalidate_once=False, full=False):
     """重算该玩家已经接上的勋章。同一条任务覆盖这一名玩家。"""

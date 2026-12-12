@@ -623,8 +623,8 @@ class BasicMedalTests(MedalTestCase):
         self.assertGreaterEqual(expected, 10)
         self.assertEqual(self.active('ability.stnb.b').stage, expected)
 
-    def test_nf_and_fl_stay_separate(self):
-        flagged = self.make_video(timems=19999, bv=120, left_ce=80, right_ce=20, flag=1, upload_time=self.earlier)
+    def test_nf_and_fl_follow_flag_count_even_when_right_clicks_disagree(self):
+        flagged = self.make_video(timems=19999, bv=120, left_ce=100, right_ce=0, flag=1, upload_time=self.earlier)
         evaluate_player(self.user.id)
         self.assertEqual(self.active('ability.time.b').stage, 20000)
         self.assertIsNone(self.active('ability.time.nf.b'))
@@ -633,7 +633,7 @@ class BasicMedalTests(MedalTestCase):
         broken = self.make_video(timems=30000, bv=200, left_ce=100, right_ce=0, upload_time=self.middle)
         evaluate_player(self.user.id)
         self.assertIsNone(self.active('ability.thrp.nf.b'))
-        precise = self.make_video(timems=30000, bv=96, left_ce=100, right_ce=0, upload_time=self.later)
+        precise = self.make_video(timems=30000, bv=96, left_ce=99, right_ce=1, upload_time=self.later)
         evaluate_player(self.user.id)
         nf = self.active('ability.thrp.nf.b')
         self.assertEqual(nf.stage, 95000)

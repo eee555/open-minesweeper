@@ -196,7 +196,12 @@ def refresh_tournament_ranks(tournament: Tournament, *, batch_size=1000):
     return len(participants)
 
 
+@transaction.atomic
 def award_tournament_rank_scores(tournament: Tournament, *, batch_size=1000):
+    # 与赛事取消及撤分共用赛事行锁，积分明细和汇总在同一事务提交。
+    tournament = Tournament.objects.select_for_update().get(pk=tournament.id)
+    if tournament.subclass == Tournament_TextChoices.Subclass.WEEKLY and tournament.state == Tournament_TextChoices.State.CANCELLED:
+        return 0
     # 以比赛结束时间计分，避免后台任务延迟执行影响积分衰减。
     award_time = tournament.end_time or timezone.now()
     logger.info(f'比赛#{tournament.id} 排名积分发放 开始 类型{tournament.subclass} 结算时间 {award_time}')
@@ -260,10 +265,13 @@ def reset_participant_registration(participant: TournamentParticipant):
 
 @transaction.atomic
 def disqualify_participant(participant_id: int, *, tournament_id: int):
-    participant = TournamentParticipant.objects.select_related('tournament').filter(id=participant_id, tournament_id=tournament_id).first()
+    tournament = Tournament.objects.select_for_update().filter(pk=tournament_id).first()
+    if tournament is None:
+        return False
+    participant = TournamentParticipant.objects.filter(id=participant_id, tournament=tournament).first()
     if participant is None:
         return False
-    if participant.tournament.state != Tournament_TextChoices.State.AWARDED:
+    if tournament.state != Tournament_TextChoices.State.AWARDED:
         raise ValueError('Only awarded tournament participants can be disqualified.')
     if participant.user_id is not None:
         TournamentUser.objects.get_or_create(user_id=participant.user_id)

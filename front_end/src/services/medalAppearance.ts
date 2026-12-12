@@ -57,18 +57,3 @@ export function medalAppearance(series: string, code: string): MedalAppearance |
     const appearance = Object.hasOwn(MEDAL_APPEARANCES, code) ? MEDAL_APPEARANCES[code] : undefined;
     return appearance?.series === series ? appearance : undefined;
 }
-
-export function medalBodyPlacement(series: string): { left: number; top: number; size: number } {
-    if (series === MedalSeries.MASTERY || series === MedalSeries.FLAGLESS_MASTERY) return { left: 13, top: 13, size: 74 };
-    if (series === MedalSeries.FLAGLESS_PRECISION || series === MedalSeries.FLAGGED_PRECISION) return { left: 10, top: 10, size: 80 };
-    return { left: 0, top: 0, size: 100 };
-}
-
-/** Hand-registered fixed-color NF badge regions in the original 320px template canvas. */
-export function medalFixedBadge(series: string): { cx: number; cy: number; r: number } | undefined {
-    if (series === MedalSeries.FLAGLESS_BREAKTHROUGH) return { cx: 237, cy: 230, r: 54 };
-    if (series === MedalSeries.FLAGLESS_SPEED) return { cx: 243, cy: 232, r: 54 };
-    if (series === MedalSeries.FLAGLESS_MASTERY) return { cx: 243, cy: 236, r: 55 };
-    if (series === MedalSeries.FLAGLESS_PRECISION) return { cx: 242, cy: 237, r: 56 };
-    return undefined;
-}

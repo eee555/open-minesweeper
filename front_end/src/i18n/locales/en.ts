@@ -588,6 +588,8 @@ export default {
             [MedalSeries.MODES]: 'Grand Tour',
             [MedalSeries.SAOLEI]: 'Old Traces',
             [MedalSeries.SHAREHOLDER]: 'Original Shareholder',
+            [MedalSeries.WEEKLY_ANNUAL_TOTAL]: '2026 Speed Weekly · Highest Total Points',
+            [MedalSeries.WEEKLY_ANNUAL_BEST]: '2026 Speed Weekly · Best Single Event Time',
         },
         sub: 'Sub',
         meaning: {
@@ -608,6 +610,8 @@ export default {
             [MedalSeries.MODES]: 'At least one approved replay in each of these 4 modes: @:mode.code00 (00), @:mode.code05 (05), @:mode.code06 (06), and @:mode.code10 (10). Only EVF replays retain their mode; all other formats count as @:{\'mode.std\'}. Each mode counts separately; completing all three difficulty levels in each mode is not required. Completing all three levels in just one mode does not earn this medal.',
             [MedalSeries.SAOLEI]: 'Your saolei.wang account link has been verified.',
             [MedalSeries.SHAREHOLDER]: 'Smallest replay id under {value}.',
+            [MedalSeries.WEEKLY_ANNUAL_TOTAL]: 'Earned the most ranking points across eligible 2026 Speed Weekly events.',
+            [MedalSeries.WEEKLY_ANNUAL_BEST]: 'Set the fastest single event time in the 2026 Speed Weekly season.',
         },
         flavor: {
             [MedalSeries.REGISTERED]: 'Your name is...',

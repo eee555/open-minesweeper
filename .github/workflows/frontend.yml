@@ -11,6 +11,8 @@ on:
       - 'front_end/package.json'
       - 'front_end/package-lock.json'
       - 'front_end/scripts/**'
+      - 'front_end/public/assets/medal-marks/**'
+      - 'front_end/public/assets/medals/**'
       - 'front_end/local-analyzer/**'
       - '.github/workflows/frontend.yml'
 
@@ -22,6 +24,16 @@ jobs:
     # 检出当前的代码仓库
     - name: Checkout repository
       uses: actions/checkout@v7
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+
+    - name: Check medal assets
+      run: |
+        python -m pip install "$(grep '^Pillow==' back_end/saolei/requirements.txt)"
+        python -m unittest discover -s front_end/scripts -p test_medal_art.py
 
     # 设置 Node.js 版本
     - name: Set up Node.js

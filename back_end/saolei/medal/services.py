@@ -38,7 +38,7 @@ def definition_payload(definition):
         'level': definition.level,
         'style': definition.style,
         'thresholds': list(definition.thresholds or []),
-        'hidden': definition.hidden,
+        'hidden': definition.hidden, 'manual_only': definition.manual_only,
         'annotation': definition.annotation,
     }
 
@@ -51,7 +51,7 @@ def _public_definition(row, include_annotation):
     payload = {
         'code': row['code'], 'series': row['series'], 'subseries': row['subseries'], 'kind': row['kind'],
         'metric': row['metric'], 'direction': row['direction'], 'level': row['level'], 'style': row['style'],
-        'thresholds': row['thresholds'], 'hidden': row['hidden'], 'annotation': row['annotation'] if include_annotation else '',
+        'thresholds': row['thresholds'], 'hidden': row['hidden'], 'manual_only': row['manual_only'], 'annotation': row['annotation'] if include_annotation else '',
     }
     return payload
 
@@ -93,7 +93,7 @@ class _EvaluationState:
     """一次评估共用已读状态，进度只在最后集中写入有变化的行。"""
 
     def __init__(self, user):
-        self.definitions = {row.code: row for row in all_definitions() if row.active}
+        self.definitions = {row.code: row for row in all_definitions() if row.active and not row.manual_only}
         self.progress = {row.code: row for row in PlayerProgress.objects.filter(user=user)}
         self.all_grants = {(row.definition_code, row.scope_key): row for row in MedalGrant.objects.filter(user=user).select_related('video', 'participant')}
         self.grants = {row.definition_code: row for row in self.all_grants.values() if not row.scope_key}
@@ -255,16 +255,18 @@ def _medal_item(definition, grant, progress):
     thresholds = definition['thresholds']
     stage = grant['stage'] if grant is not None else None
     value = progress if grant is None or grant['scope_key'] == '' else None
+    if definition['manual_only']:
+        value = None
     if definition['kind'] == Medal_TextChoices.Kind.PB:
         value = None
     return {
         'code': definition['code'], 'series': definition['series'], 'subseries': definition['subseries'],
         'kind': definition['kind'], 'stage': stage, 'stage_count': len(thresholds), 'direction': definition['direction'],
-        'current_value': value, 'next_threshold': next_threshold(thresholds, stage or 0),
+        'current_value': value, 'next_threshold': None if definition['manual_only'] else next_threshold(thresholds, stage or 0),
         'granted_at': grant['granted_at'] if grant is not None else None,
         'video_id': grant['video_id'] if grant is not None else None,
         'tournament_id': grant['tournament_id'] if grant is not None else None, 'rank': grant['rank'] if grant is not None else None,
-        'hidden': definition['hidden'], 'annotation': definition['annotation'] if definition['hidden'] and grant is not None else '',
+        'hidden': definition['hidden'], 'manual_only': definition['manual_only'], 'annotation': definition['annotation'] if definition['hidden'] and grant is not None else '',
         'grant_id': grant['id'] if grant is not None else None,
         'scope_key': grant['scope_key'] if grant is not None else '', 'thresholds': thresholds,
     }
@@ -489,7 +491,7 @@ def grant_manual(actor, code, user_id, reason, granted_at, stage=None, scope_key
     definition = get_definition(code)
     if definition is None:
         raise MedalError('definition')
-    if stage is None and definition.kind == Medal_TextChoices.Kind.MANUAL:
+    if stage is None and (definition.manual_only or definition.kind == Medal_TextChoices.Kind.MANUAL):
         stage = definition.thresholds[0] if definition.thresholds else 1
     return set_player_override(
         actor, user_id, code, scope_key, 'grant', reason, stage=stage, granted_at=granted_at,
@@ -1301,10 +1303,12 @@ def set_player_override(actor, user_id, code, scope_key, mode, reason, stage=Non
     grant = MedalGrant.objects.filter(**identity).first()
     if definition is None and previous is None and grant is None:
         raise MedalError('definition')
+    if mode == 'auto' and definition is not None and definition.manual_only:
+        raise MedalError('manual_only')
     if mode == 'auto' and previous is None:
         return grant
     scoped_kinds = (Medal_TextChoices.Kind.MANUAL, Medal_TextChoices.Kind.EVENT_PLACE, Medal_TextChoices.Kind.GSC_STAT, Medal_TextChoices.Kind.GSC_PLACE)
-    bad_scope = scope_key != scope_key.strip() or (scope_key and definition is not None and definition.kind not in scoped_kinds)
+    bad_scope = scope_key != scope_key.strip() or (scope_key and definition is not None and (definition.kind not in scoped_kinds or definition.manual_only))
     if bad_scope and mode != 'auto' and not (mode == 'revoke' and (previous is not None or grant is not None)):
         raise MedalError('scope')
     logged_stage = None if grant is None else grant.stage
@@ -1317,6 +1321,8 @@ def set_player_override(actor, user_id, code, scope_key, mode, reason, stage=Non
         thresholds = definition.thresholds or ([1] if definition.kind == Medal_TextChoices.Kind.MANUAL else [])
         if type(stage) is not int or stage <= 0 or stage > 2147483647 or stage not in thresholds:
             raise MedalError('stage')
+        if definition.manual_only and grant is not None and grant.revoked_at is None:
+            return grant
         at = granted_at or timezone.now()
         MedalOverride.objects.update_or_create(**identity, defaults={
             'mode': mode, 'stage': stage, 'granted_at': at, 'reason': reason, 'actor': actor,

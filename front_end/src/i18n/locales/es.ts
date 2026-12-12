@@ -590,6 +590,8 @@ export default {
             [MedalSeries.MODES]: 'Gran recorrido',
             [MedalSeries.SAOLEI]: 'Huellas del pasado',
             [MedalSeries.SHAREHOLDER]: 'Accionista fundador',
+            [MedalSeries.WEEKLY_ANNUAL_TOTAL]: 'Velocidad Semanal 2026 · Mayor puntuación total',
+            [MedalSeries.WEEKLY_ANNUAL_BEST]: 'Velocidad Semanal 2026 · Mejor tiempo en una edición',
         },
         sub: 'Sub',
         meaning: {
@@ -610,6 +612,8 @@ export default {
             [MedalSeries.MODES]: 'Consigue al menos una repetición aprobada en cada modo: @:mode.code00 (00), @:mode.code05 (05), @:mode.code06 (06) y @:mode.code10 (10). Solo las repeticiones EVF conservan su modo. Los demás formatos cuentan como @:{\'mode.std\'}. Basta con completar un nivel en cada modo. Completar los tres niveles en un único modo no da derecho a la medalla.',
             [MedalSeries.SAOLEI]: 'El enlace de tu cuenta saolei.wang ha sido verificado.',
             [MedalSeries.SHAREHOLDER]: 'El ID más bajo de tus repeticiones es inferior a {value}.',
+            [MedalSeries.WEEKLY_ANNUAL_TOTAL]: 'Obtuvo la mayor suma de puntos de clasificación en las ediciones válidas de Velocidad Semanal 2026.',
+            [MedalSeries.WEEKLY_ANNUAL_BEST]: 'Logró el menor tiempo en una edición de Velocidad Semanal 2026.',
         },
         flavor: {
             [MedalSeries.REGISTERED]: 'Tu nombre es...',

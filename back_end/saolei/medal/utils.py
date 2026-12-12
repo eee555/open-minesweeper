@@ -7,6 +7,9 @@ from speedranking.saolei.utils import BVS_SCALE
 
 SHAREHOLDER_CODE = 'shareholder.origin'
 SHAREHOLDER_THRESHOLDS = [100000, 10000, 1000]
+WEEKLY_ANNUAL_TOTAL = 'weekly.2026.total'
+WEEKLY_ANNUAL_BEST = 'weekly.2026.best'
+WEEKLY_ANNUAL_CODES = (WEEKLY_ANNUAL_TOTAL, WEEKLY_ANNUAL_BEST)
 MAX_PINS = 6
 STATE_CACHE_KEY = 'medal:display:v4:{user_id}'
 STATE_CACHE_SECONDS = 300
@@ -141,8 +144,10 @@ def _ability(code, series, metric, direction, level, style, thresholds):
 
 
 def basic_definitions():
-    """新手和能力勋章的静态规则。"""
+    """新手、能力与赛事勋章的静态规则。"""
     rows = [
+        _spec(code=WEEKLY_ANNUAL_TOTAL, series=Medal_TextChoices.Series.WEEKLY_ANNUAL_TOTAL, kind=Medal_TextChoices.Kind.EVENT_PLACE, metric='rank_score', direction=Medal_TextChoices.Direction.ASC, thresholds=[1]),
+        _spec(code=WEEKLY_ANNUAL_BEST, series=Medal_TextChoices.Series.WEEKLY_ANNUAL_BEST, kind=Medal_TextChoices.Kind.EVENT_PLACE, metric='classic_score', direction=Medal_TextChoices.Direction.DESC, thresholds=[1]),
         _spec(code=NOVICE_REALNAME, series=Medal_TextChoices.Series.REGISTERED, kind=Medal_TextChoices.Kind.ONCE, metric='realname', direction=Medal_TextChoices.Direction.ASC, thresholds=[1]),
         _spec(code=NOVICE_REVIEW, series=Medal_TextChoices.Series.REVIEWED, kind=Medal_TextChoices.Kind.ONCE, metric='review', direction=Medal_TextChoices.Direction.ASC, thresholds=[1]),
         _spec(code=NOVICE_LEVELS, series=Medal_TextChoices.Series.LEVELS, kind=Medal_TextChoices.Kind.ONCE, metric='levels', direction=Medal_TextChoices.Direction.ASC, thresholds=[1]),

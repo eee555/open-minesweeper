@@ -1,7 +1,7 @@
-"""用透明 PNG 勋章模板生成每种外观一张金色透明 WebP。
+"""用透明 PNG 模板生成旧版勋章和独立的难度星级。
 
-成绩颜色由前端柔和金属曲线实现，难度使用独立星级。档位数字由 MedalArt.vue 用 CSS 绘制。
-发布文件固定为128x128透明WebP、单张不超过8KiB。新增模板后必须运行test_medal_art.py。
+勋章导出为 128×128 透明 WebP，难度星级为 64×64。
+当前版图标使用 public/assets/medal-marks 中的独立素材。新增模板后运行 test_medal_art.py。
 规则见docs/medal/软件架构.md的“勋章图片生成与资源预算”。
 运行：back_end/saolei/.venv/Scripts/python.exe front_end/scripts/build_medal_art.py
 """
@@ -24,6 +24,7 @@ TEMPLATES = (
     'precision', 'precision-nf', 'precision-nf-three', 'precision-three',
     'registered', 'reviewed', 'levels', 'levels-nf', 'modes', 'saolei', 'shareholder',
 )
+ANNUAL_RELEASES = {2026: 'horse'}
 
 
 def fit_square(image, size):
@@ -34,17 +35,56 @@ def fit_square(image, size):
     return canvas
 
 
-def prepare(path, preserve_canvas=False):
+def read_template(path):
     with Image.open(path) as source:
         if source.format != 'PNG' or 'A' not in source.getbands() or source.getchannel('A').getextrema()[0] == 255:
             raise ValueError(f'{path}: medal templates must be PNGs with an existing transparent alpha channel')
-        image = source.convert('RGBA')
+        return source.convert('RGBA')
+
+
+def prepare(path, preserve_canvas=False):
+    image = read_template(path)
     box = image.getbbox()
     if not box:
         raise ValueError(f'{path}: medal template is empty')
     if not preserve_canvas:
         image = image.crop(box)
     return fit_square(image, SIZE)
+
+
+def annual_layer(path, box, *, bottom_aligned=False):
+    source = read_template(path)
+    bounds = source.getchannel('A').point(lambda opacity: 255 if opacity >= 64 else 0).getbbox()
+    if not bounds:
+        raise ValueError(f'{path}: annual medal layer is empty')
+    source = source.crop(bounds)
+    x, y, width, height = box
+    scale = min(width / source.width, height / source.height)
+    size = (max(1, round(source.width * scale)), max(1, round(source.height * scale)))
+    left = round(x + (width - size[0]) / 2)
+    top = round(y + (height - size[1]) * (1 if bottom_aligned else .5))
+    return source.resize(size, Image.Resampling.LANCZOS), (left, top)
+
+
+def prepare_annual(animal, role):
+    root = TEMPLATE_DIR / 'weekly-annual'
+    shared = root / 'shared'
+    unit = SIZE / 100
+    total = role == 'total'
+    calendar_file = 'calendar-stack.png' if total else 'calendar-single.png'
+    calendar_box = (17, 39, 66, 39) if total else (19, 42, 62, 36)
+    calendar, (x, y) = annual_layer(shared / calendar_file, [value * unit for value in calendar_box], bottom_aligned=True)
+    w, h = calendar.size
+    subject_box = (9 * unit, 0, 82 * unit, y + .13 * h) if total else (0, 4 * unit, SIZE, y - 4 * unit + .05 * h)
+    subject = annual_layer(root / 'animals' / animal / f'{role}.png', subject_box, bottom_aligned=True)
+    stopwatch = annual_layer(shared / 'stopwatch.png', (x + .22 * w, y + .15 * h, .56 * w, .74 * h))
+    layers = [subject, (calendar, (x, y)), stopwatch]
+    if not total:
+        layers.append(annual_layer(shared / 'flag.png', (x + .79 * w, y + .33 * h, .18 * w, .38 * h)))
+    canvas = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
+    for image, offset in layers:
+        canvas.alpha_composite(image, dest=offset)
+    return canvas
 
 
 def save_encoded(image, path):
@@ -62,6 +102,10 @@ def save_art(image, path):
 def main():
     # Keep the approved ability canvas: badge masks and shared stars use those coordinates.
     prepared = [(prepare(TEMPLATE_DIR / f'{name}.png', preserve_canvas=name in ABILITY_TEMPLATES), name) for name in TEMPLATES]
+    prepared.extend(
+        (prepare_annual(animal, role), f'weekly-speed-{year}-{role}')
+        for year, animal in ANNUAL_RELEASES.items() for role in ('total', 'best')
+    )
     overlays = TEMPLATE_DIR.parent / 'medal-overlays' / 'difficulty'
     stars = [(prepare(overlays / name, preserve_canvas=True), code) for name, code in [('one-star.png', 'b'), ('two-stars.png', 'i'), ('three-stars.png', 'e')]]
     OUTPUT_DIR.parent.mkdir(parents=True, exist_ok=True)
