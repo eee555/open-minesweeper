@@ -234,6 +234,14 @@ class AccountGitHub(models.Model):
     parent = models.OneToOneField(UserProfile, on_delete=models.CASCADE, related_name='account_github')
 
 
+class AccountZhihu(models.Model):
+    id = models.CharField(max_length=32, primary_key=True)
+    parent = models.OneToOneField(UserProfile, on_delete=models.CASCADE, related_name='account_zhihu')
+    name = models.CharField(max_length=128, blank=True, default='')
+    url_token = models.CharField(max_length=64, blank=True, default='')
+    update_time = models.DateTimeField(null=True)
+
+
 # 手填 QQ 号关联保持独立；QQ 互联登录另由 userprofile.qqconnect 提供。
 class AccountQQ(models.Model):
     id = models.PositiveBigIntegerField(primary_key=True)
@@ -241,6 +249,10 @@ class AccountQQ(models.Model):
 
 
 PLATFORM_CONFIG = {
+    Platform.ZHIHU: {
+        'model': AccountZhihu,
+        'related_name': 'account_zhihu',
+    },
     Platform.GITHUB: {
         'model': AccountGitHub,
         'related_name': 'account_github',

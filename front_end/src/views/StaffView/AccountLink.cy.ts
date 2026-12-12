@@ -13,7 +13,7 @@ function mountAccountLink() {
 
 describe('staff account-link platform selection', () => {
     it('starts unselected and resets after sending the chosen platform and string identifier', () => {
-        const identifier = '18446744073709551615';
+        const identifier = '000000000000000000000000000000ab';
         cy.intercept({ method: 'GET', pathname: '/api/accountlink/admin/queue' }, emptyQueue).as('queue');
         cy.intercept('POST', '/api/accountlink/verify/', { body: '' }).as('verify');
         mountAccountLink();
@@ -22,11 +22,11 @@ describe('staff account-link platform selection', () => {
         cy.get('select[aria-label="Platform"]').should('have.prop', 'selectedIndex', 0);
         cy.get('.el-form input[type=number]').clear();
         cy.get('.el-form input[type=number]').type('42');
-        cy.get('select[aria-label="Platform"]').select(AccountLinkPlatform.Discord);
+        cy.get('select[aria-label="Platform"]').select(AccountLinkPlatform.Zhihu);
         cy.contains('.el-form-item__label', 'Platform ID').next().find('input').type(identifier);
         cy.contains('.el-form button', 'Link').click();
         cy.wait('@verify').its('request.body').should((body: string) => {
-            expect(Object.fromEntries(new URLSearchParams(body))).to.deep.equal({ id: '42', platform: AccountLinkPlatform.Discord, identifier });
+            expect(Object.fromEntries(new URLSearchParams(body))).to.deep.equal({ id: '42', platform: AccountLinkPlatform.Zhihu, identifier });
         });
         cy.wait('@queue');
         cy.get('select[aria-label="Platform"]').should('have.prop', 'value', '');
