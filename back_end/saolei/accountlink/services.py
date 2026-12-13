@@ -41,7 +41,11 @@ def link_account(platform: Platform, linkid, user: UserProfile):
     linkid = model._meta.pk.to_python(linkid)
     account = model.objects.select_for_update().filter(id=linkid).first()
     if not account:
-        account = model.objects.create(id=linkid, parent=user)
+        try:
+            with transaction.atomic():
+                account = model.objects.create(id=linkid, parent=user)
+        except IntegrityError:
+            raise ExceptionToResponse('accountlink', 'collision', status_code=409) from None
     else:
         if account.parent_id != user.pk:
             raise ExceptionToResponse('accountlink', 'collision', status_code=409)
@@ -188,6 +192,8 @@ def update_account(platform: Platform, user: UserProfile):
         raise ExceptionToResponse('classic', 'update_not_supported', status_code=400)
     elif platform == Platform.GITHUB:
         raise ExceptionToResponse('github', 'update_not_supported', status_code=400)
+    elif platform == Platform.ZHIHU:
+        raise ExceptionToResponse('zhihu', 'update_not_supported', status_code=400)
 
 
 def update_wom_account(account: AccountWorldOfMinesweeper):

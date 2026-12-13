@@ -26,6 +26,7 @@ redis==8.2.0
 requests==2.34.2
 msgames-api==0.1.1
 saolei-api==0.5.1
+zhihu-api==0.2.1
 cryptography==51.0.1
 timeout-decorator==0.5.0
 dataclasses_json==0.6.7

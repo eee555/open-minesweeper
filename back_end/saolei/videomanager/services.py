@@ -25,7 +25,7 @@ from .utils import calculate_original_hash, pack_compression_format, replay_file
 logger = logging.getLogger('videomanager')
 
 
-class VideoUnfreezeError(ValueError):
+class VideoApprovalError(ValueError):
     pass
 
 
@@ -53,27 +53,21 @@ def freeze_video_by_id(video_id: int, freeze_reason: str, *, actor_id: int):
     return {'id': video.pk, 'state': video.state, 'freeze_reason': expansion.freeze_reason}
 
 
-def _derive_unfreeze_state(video: VideoModel, expansion: ExpandVideoModel):
-    userms = video.player.userms
-    if userms is None or not expansion.identifier or expansion.identifier not in userms.identifiers:
-        return MS_TextChoices.State.IDENTIFIER
-    return MS_TextChoices.State.OFFICIAL
-
-
-@ranking_access(operation='videomanager.unfreeze_video')
+@ranking_access(operation='videomanager.approve_video')
 @transaction.atomic
-def unfreeze_video_by_id(video_id: int, *, actor_id: int):
+def approve_video_by_id(video_id: int, *, actor_id: int):
     video = VideoModel.objects.select_for_update().get(pk=video_id)
     expansion = ExpandVideoModel.objects.select_for_update().get(pk=video.video_id)
-    if video.state != MS_TextChoices.State.FROZEN:
-        raise VideoUnfreezeError('Only frozen videos can be unfrozen.')
+    if video.state not in (MS_TextChoices.State.PLAIN, MS_TextChoices.State.FROZEN):
+        raise VideoApprovalError('Only pending or frozen videos can be approved.')
     previous_state = video.state
-    state = _derive_unfreeze_state(video, expansion)
-    expansion.freeze_reason = ''
-    expansion.save(update_fields=['freeze_reason'])
+    userms = video.player.userms
+    state = MS_TextChoices.State.IDENTIFIER
+    if userms is not None and expansion.identifier and expansion.identifier in userms.identifiers:
+        state = MS_TextChoices.State.OFFICIAL
     video.state = state
     video.save(update_fields=['state'])
-    logger.info('Staff #%s unfroze video #%s (previous_state=%s state=%s)', actor_id, video_id, previous_state, state)
+    logger.info('Staff #%s approved video #%s (previous_state=%s state=%s)', actor_id, video_id, previous_state, state)
     return {'id': video.pk, 'state': video.state, 'freeze_reason': expansion.freeze_reason}
 
 

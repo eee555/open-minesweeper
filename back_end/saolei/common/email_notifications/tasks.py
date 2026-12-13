@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 
 SOURCES = {
     EmailNotificationType.STAFF_MEDIA_REVIEW: (Media, {'status': MediaStatus.PENDING}, '/staff/media'),
-    EmailNotificationType.STAFF_VIDEO_FROZEN: (VideoModel, {'state': MS_TextChoices.State.FROZEN}, '/staff/videomodel'),
-    EmailNotificationType.STAFF_VIDEO_PLAIN: (VideoModel, {'state': MS_TextChoices.State.PLAIN}, '/staff/videomodel'),
+    EmailNotificationType.STAFF_VIDEO_FROZEN: (VideoModel, {'state': MS_TextChoices.State.FROZEN}, '/staff/video-review?state=b'),
+    EmailNotificationType.STAFF_VIDEO_PLAIN: (VideoModel, {'state': MS_TextChoices.State.PLAIN}, '/staff/video-review'),
     EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: (AccountLinkQueue, {'verified': False}, '/staff/accountlink'),
     EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: (Identifier, {'safe': False}, '/staff/identifier'),
 }

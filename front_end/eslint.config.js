@@ -246,6 +246,7 @@ export default defineConfig({
         'vue/slot-name-casing': 'error',
         'vue/sort-keys': 'off',
         'vue/static-class-names-order': 'error',
+        // 保留旧列表规则及其弃用提示；list-style 会重排项目允许的混合换行。
         '@stylistic/array-bracket-newline': ['error', 'consistent'],
         '@stylistic/array-element-newline': 'off',
         '@stylistic/comma-dangle': ['error', 'always-multiline'],

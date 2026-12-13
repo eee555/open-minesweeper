@@ -10,3 +10,4 @@ export * from './platforms';
 export type * from './qq';
 export * from './saolei';
 export * from './wom';
+export * from './zhihu';

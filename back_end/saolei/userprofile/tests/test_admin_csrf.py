@@ -55,7 +55,7 @@ class AdminCsrfTests(TestCase):
             ('post', '/api/identifier/bind'), ('post', '/api/identifier/safe'),
             ('patch', '/api/userprofile/admin/update/1'), ('patch', '/api/msuser/admin/update/1'),
             ('post', '/api/video/admin/freeze'),
-            ('post', '/api/video/admin/unfreeze'), ('post', '/api/video/admin/delete'),
+            ('post', '/api/video/admin/approve'), ('post', '/api/video/admin/delete'),
             ('post', '/api/userprofile/admin/staff'),
             ('post', '/api/userprofile/admin/clear-info'), ('post', '/api/article/admin/refresh'),
             ('post', '/api/userprofile/admin/verification/set-verified'),

@@ -11,6 +11,7 @@ class Platform(models.TextChoices):
     WOM = 'w', ('Minesweeper.Online')
     CLASSIC = 'x', ('95经典扫雷')
     GITHUB = 'g', ('GitHub')
+    ZHIHU = 'z', ('知乎')
 
 
 MINERACER_USERID_MAX_LENGTH = 64

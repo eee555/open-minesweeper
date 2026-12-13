@@ -12,6 +12,20 @@ QQ 登录（QQ 互联）属于登录侧能力，配置、流程和部署见 [use
 
 `POST /api/accountlink/unverify/` 以表单接收 `id`、`platform`、`identifier`。管理员解绑时同事务删除关联账号和申请队列行，待验证申请也可取消；用户随后可以用正确 ID 重新申请。已有隐藏资格与选择保留，Mineracer 仍禁止人工解绑。旧 `/accountlink/unverify/` 已移除。
 
+## 知乎
+
+平台码为 `z`。用户仅提交 32 位十六进制用户 ID，前后端去除首尾空白并转小写，始终保留为字符串。申请、管理员审核、取消和解绑复用通用关联流程；提交与审核均不请求第三方，账号存在性与归属由管理员核验。审核不改变本站身份认证或实名隐藏资格。待审核申请仅本人和管理员可见，已验证的 ID、昵称和可用主页链接公开展示。
+
+`AccountZhihu` 保存公开资料快照，主页由前端用安全的 `url_token` 构造；尚未取得资料时保留已验证 ID，昵称为空时回退到 ID，不猜测主页地址。字段、任务去重及保留期限见[知乎关联资料](../../../vitepress_doc/zh/guide/development/cache.md#知乎关联资料)。
+
+新绑定提交后尝试入队 `accountlink.zhihu.tasks.task_refresh_zhihu_profile`，重复审核不重复入队；队列故障或上游失败不改变审核成功结果。本人可手动重试，管理员只能代纪念账号刷新。刷新 API 返回 202，前端查询任务结果；权限和管理员 CSRF 在 API 层处理。网络请求在事务外，写入及任务查询重新检查归属和申请行，防止解绑重绑后使用旧任务。失败保留旧快照，离开面板只停止浏览器等待。
+
+依赖固定为 [zhihu-api v0.2.1](https://github.com/putianyi889/zhihu-api/releases/tag/v0.2.1)，通过默认 Jina Reader 读取公开成员资料，无需新增必填 secret 或知乎 Cookie。SDK 会读取可选环境变量 `JINA_API_KEY`。worker 复用进程内客户端，沿用 SDK 默认 15 秒超时、两次重试和至少 3 秒的 Reader 间隔；此节流不跨进程。没有周期更新；若部署多个并行 worker，应先评估 Reader 额度及限流。
+
+保存前校验返回 ID 与绑定一致、主页片段合法及昵称长度；空昵称有效。已识别失败返回受控错误码，不记录原始异常文本或响应体，未知异常保留为 FAILED。
+
+部署沿用固定 wheel 校验和 `start.sh` 的自动迁移，需重启网站、worker 和读取清理配置的调度器，无新 OAuth 配置。离线测试 `accountlink.zhihu.tests` 通过 SDK 可注入的 opener 测试真实 Reader 解析；生产连通性和人工审核需部署后验收。双图 ID 指引与前端测试说明见[账号关联页面 README](../../../front_end/src/views/UserView/AccountLinks/README.md)。
+
 ## GitHub
 
 ### 业务规则与公开资料
