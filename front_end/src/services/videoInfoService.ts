@@ -62,7 +62,7 @@ export interface VideoInfoProgress {
 interface VideoInfoOptions {
     refresh?: boolean;
     skipMissing?: boolean;
-    firstBatchSize?: number;
+    getBatchSize?: (loaded: number) => number;
     onProgress?: (progress: VideoInfoProgress) => void;
 }
 
@@ -147,6 +147,7 @@ function batchDelay(): number {
 
 async function readCached(rows: VideoInfoReference[], value: Viewer): Promise<Map<number, ParsedVideoInfo>> {
     const result = new Map<number, ParsedVideoInfo>();
+    const unpublished = new Set<number>();
     try {
         const db = await getDatabase();
         for (let offset = 0; offset < rows.length; offset += 200) {
@@ -162,11 +163,17 @@ async function readCached(rows: VideoInfoReference[], value: Viewer): Promise<Ma
             }));
             await tx.done;
             for (const cached of found) {
-                if (cached !== undefined && (!cached.unpublished || sameViewer(value))) result.set(cached.data.id, cached.data);
+                if (cached !== undefined && (!cached.unpublished || sameViewer(value))) {
+                    result.set(cached.data.id, cached.data);
+                    if (cached.unpublished) unpublished.add(cached.data.id);
+                }
             }
         }
     } catch {
         // Read failures fall back to the batch API.
+    }
+    if (!sameViewer(value) || !serviceConfig.value.videoInfoCacheUnpublished) {
+        for (const id of unpublished) result.delete(id);
     }
     return result;
 }
@@ -300,36 +307,40 @@ export async function fetchVideoInfos<Row extends VideoInfoReference>(rows: Row[
             if (batch.length > 0) onBatch(batch);
         };
         report();
-        const batchSize = videoInfoBatchSize();
-        const firstSize = options.firstBatchSize ?? batchSize;
-        const firstBatchSize = Number.isFinite(firstSize) ? Math.max(1, Math.min(batchSize, Math.trunc(firstSize))) : batchSize;
-        for (let offset = 0; offset < unique.length;) {
-            const slice = unique.slice(offset, offset + (offset === 0 ? firstBatchSize : batchSize));
-            offset += slice.length;
-            const cached = refresh ? new Map<number, ParsedVideoInfo>() : await readCached(slice, value);
-            for (const [id, data] of cached) {
-                found.set(id, data);
-                completed.add(id);
-            }
+        const cached = refresh ? new Map<number, ParsedVideoInfo>() : await readCached(unique, value);
+        for (const [id, data] of cached) {
+            found.set(id, data);
+            completed.add(id);
+        }
+        if (unique.some((row) => row.ongoing_tournament === true) && !sameViewer(value)) throw new Error('Login session changed.');
+        if (cached.size > 0) {
+            // Publish all cache hits together; only network misses use progressive batches.
             emit(new Set(cached.keys()));
-            report(slice);
-            const missing = slice.filter((row) => !found.has(row.id));
-            if (missing.length > 0 && taskId === undefined) {
-                taskId = Symbol('video-download');
-                const { hash, pathname, search } = window.location;
-                const page = hash?.startsWith('#/') ? hash.slice(1).split('#')[0] : pathname + search;
-                downloads.set(taskId, { page, items: new Map(unique.map((row) => [`${scope(row, value)}:${row.id}`, completed.has(row.id)])) });
-            }
-            const settled = await Promise.allSettled(missing.map(async (row) => {
+            report();
+        }
+        const missing = unique.filter((row) => !found.has(row.id));
+        if (missing.length > 0) {
+            taskId = Symbol('video-download');
+            const { hash, pathname, search } = window.location;
+            const page = hash?.startsWith('#/') ? hash.slice(1).split('#')[0] : pathname + search;
+            downloads.set(taskId, { page, items: new Map(unique.map((row) => [`${scope(row, value)}:${row.id}`, completed.has(row.id)])) });
+        }
+        for (let offset = 0; offset < missing.length;) {
+            // Caller batches control publication; the queue still bounds each HTTP request.
+            const requestedSize = options.getBatchSize?.(found.size) ?? videoInfoBatchSize();
+            const batchSize = Number.isFinite(requestedSize) ? Math.max(1, Math.ceil(requestedSize)) : videoInfoBatchSize();
+            const slice = missing.slice(offset, offset + batchSize);
+            offset += slice.length;
+            const settled = await Promise.allSettled(slice.map(async (row) => {
                 const data = await enqueue(row, value, refresh);
                 found.set(row.id, data);
                 completed.add(row.id);
             }));
             settled.forEach((result, index) => {
-                if (skipMissing && result.status === 'rejected' && result.reason instanceof UnavailableVideoError) completed.add(missing[index].id);
+                if (skipMissing && result.status === 'rejected' && result.reason instanceof UnavailableVideoError) completed.add(slice[index].id);
             });
             if (slice.some((row) => row.ongoing_tournament === true) && !sameViewer(value)) throw new Error('Login session changed.');
-            emit(new Set(missing.filter((row) => found.has(row.id)).map((row) => row.id)));
+            emit(new Set(slice.filter((row) => found.has(row.id)).map((row) => row.id)));
             report(slice);
             const failure = settled.find((result) => result.status === 'rejected' && !(skipMissing && result.reason instanceof UnavailableVideoError));
             if (failure?.status === 'rejected') throw failure.reason instanceof Error ? failure.reason : new Error(String(failure.reason));
