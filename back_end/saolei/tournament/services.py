@@ -199,7 +199,7 @@ def refresh_tournament_ranks(tournament: Tournament, *, batch_size=1000):
 @transaction.atomic
 def award_tournament_rank_scores(tournament: Tournament, *, batch_size=1000):
     # 与赛事取消及撤分共用赛事行锁，积分明细和汇总在同一事务提交。
-    tournament = Tournament.objects.select_for_update().get(pk=tournament.id)
+    tournament = Tournament.objects.select_for_update(of=('self',)).select_subclasses(WeeklyTournament).get(pk=tournament.id)
     if tournament.subclass == Tournament_TextChoices.Subclass.WEEKLY and tournament.state == Tournament_TextChoices.State.CANCELLED:
         return 0
     # 以比赛结束时间计分，避免后台任务延迟执行影响积分衰减。
@@ -227,7 +227,6 @@ def award_tournament_rank_scores(tournament: Tournament, *, batch_size=1000):
         add_score_category = 'weekly_eff'
         changed_tournament_user_fields.append('weekly_eff_total')
     elif tournament.subclass == Tournament_TextChoices.Subclass.WEEKLY:
-        tournament: WeeklyTournament = tournament.select_subclass()
         add_score_category = WEEKLY_SCORE_CATEGORIES[tournament.tournament_format]
         changed_tournament_user_fields.extend(['weekly_total', f'{add_score_category}_total'])
 

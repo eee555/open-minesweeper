@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 @task
 def task_refresh_weekly_annual_medals():
-    """兼容已入队的旧年度评奖任务。"""
+    """兼容已入队的旧年度评奖任务。计划在手动发奖上线后的下一版本确认旧任务清空后移除。"""
     return None
 
 
