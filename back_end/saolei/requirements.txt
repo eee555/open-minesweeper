@@ -1,7 +1,7 @@
 Authlib==1.9.11
 beautifulsoup4==4.15.0
 bilibili-api-python==17.4.2
-curl_cffi==0.17.0
+curl_cffi==0.17.1
 Django==6.1.4
 django-apscheduler==0.7.0
 django-cleanup==9.0.0
