@@ -38,13 +38,17 @@ function toVideoAbstract(row: ParsedVideoInfo & VideoMetadata): VideoAbstract {
     return new VideoAbstract({ ...videoDisplayFields(row), ...row, bv: row.bv ?? NaN });
 }
 
+function videoListBatchSize(loaded: number): number {
+    return Math.max(100, Math.ceil(loaded / 5));
+}
+
 export async function fetchVideoList(url: string, params: Record<string, unknown> = {}, callbacks: VideoListCallbacks = {}): Promise<VideoAbstract[]> {
     const { data } = await $axios.get<VideoMetadata[]>(url, { params });
     // The profile table defaults to newest upload first; prepare those visible rows before the rest.
     const newest = data.toSorted((a, b) => Date.parse(b.upload_time ?? '1970-01-01') - Date.parse(a.upload_time ?? '1970-01-01'));
     return (await fetchVideoInfos(newest, (batch) => {
         callbacks.onBatch?.(batch.map(toVideoAbstract));
-    }, { firstBatchSize: 25, onProgress: callbacks.onProgress })).map(toVideoAbstract);
+    }, { getBatchSize: videoListBatchSize, onProgress: callbacks.onProgress })).map(toVideoAbstract);
 }
 
 export async function fetchVideoQuery(filters: VideoQueryFilter[], sorts: VideoQuerySort[], signal?: AbortSignal, onBatch?: (rows: VideoAbstract[]) => void): Promise<VideoAbstract[]> {
@@ -54,7 +58,7 @@ export async function fetchVideoQuery(filters: VideoQueryFilter[], sorts: VideoQ
     });
     return (await fetchVideoInfos(data.videos, (batch) => {
         if (onBatch !== undefined) onBatch(batch.map(toVideoAbstract));
-    })).map(toVideoAbstract);
+    }, { getBatchSize: videoListBatchSize })).map(toVideoAbstract);
 }
 
 const LATEST_VIDEO_SINCE_KEY = 'latest-video-since-v1';
@@ -106,6 +110,7 @@ export class LatestVideoList {
         const changed = data.items.slice(0, sinceIndex);
         const unchanged = data.items.slice(sinceIndex);
         const byId = new Map<number, VideoAbstract>();
+        const getBatchSize = (): number => videoListBatchSize(byId.size);
         const snapshot = (): VideoAbstract[] => data.items.flatMap((video) => {
             const parsed = byId.get(video.id);
             if (video.ongoing_tournament !== false || parsed === undefined) return [];
@@ -120,7 +125,7 @@ export class LatestVideoList {
             const rebuilt = await fetchVideoInfos(changed.map((video) => ({ ...video, ongoing_tournament: false })), merge, {
                 refresh: true,
                 skipMissing: true,
-                firstBatchSize: 25,
+                getBatchSize,
                 onProgress: (progress) => callbacks.onProgress?.({ ...progress, total: data.items.length }),
             });
             for (const video of rebuilt) byId.set(video.id, toVideoAbstract(video));
@@ -128,7 +133,7 @@ export class LatestVideoList {
         if (unchanged.length > 0) {
             const cached = await fetchVideoInfos(unchanged.map((video) => ({ ...video, ongoing_tournament: false })), merge, {
                 skipMissing: true,
-                firstBatchSize: 25,
+                getBatchSize,
                 onProgress: (progress) => callbacks.onProgress?.({ completed: changed.length + progress.completed, total: data.items.length }),
             });
             for (const video of cached) byId.set(video.id, toVideoAbstract(video));

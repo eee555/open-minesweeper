@@ -44,7 +44,8 @@ function mountUserVideos(userId = 99, hiddenStates = [true, false], overrides: R
     }).as('videos');
     if (tailReady !== undefined) {
         cy.intercept('GET', '**/api/video/staticdetailbatch*', (request) => {
-            if (String(request.query.ids).split(',').map(Number).some((id) => id >= 126)) {
+            // Let the first 100 videos (IDs 101–200) load before holding the tail.
+            if (String(request.query.ids).split(',').map(Number).some((id) => id >= 201)) {
                 request.on('before:response', () => tailReady);
             }
         });
@@ -77,10 +78,11 @@ function openActions(videoId: number) {
 describe('<UserVideoView />', () => {
     it('shows the first page with a thin table progress strip while remaining rows load', () => {
         const tail = Promise.withResolvers<undefined>();
-        mountUserVideos(100, Array.from({ length: 60 }, () => false), [], tail.promise);
+        mountUserVideos(100, Array.from({ length: 160 }, () => false), [], tail.promise);
         cy.get('[data-cy=video-list] [role=progressbar]').should('be.visible').
-            and('have.attr', 'aria-valuenow', '25').and('have.attr', 'aria-valuemax', '60');
+            and('have.attr', 'aria-valuenow', '100').and('have.attr', 'aria-valuemax', '160');
         cy.get(VIDEO_TABLE).extractTableData().should('have.length', 26);
+        cy.get('[data-cy=video-range]').should('contain.text', '100 videos in range');
         cy.get('[data-cy=video-overview]').should('be.disabled');
         cy.get('[data-cy=video-list] [role=progressbar]').should(($bar) => {
             expect(getComputedStyle($bar[0]).position).to.equal('absolute');
@@ -91,7 +93,7 @@ describe('<UserVideoView />', () => {
         });
         cy.get('[data-cy=video-list] [role=progressbar]').should('not.exist');
         cy.get('[data-cy=video-overview]').should('be.enabled');
-        cy.get('[data-cy=video-range]').should('contain.text', '60 videos in range');
+        cy.get('[data-cy=video-range]').should('contain.text', '160 videos in range');
     });
 
     it('merges local CSV rows into the existing table, clears before failed imports and preserves server data', () => {
