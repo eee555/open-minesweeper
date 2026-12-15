@@ -33,6 +33,7 @@ from tournament.models import GSCParticipant, GSCTournament
 from userprofile.models import UserProfile
 from utils.parser import MSVideoParser
 from videomanager.models import ExpandVideoModel, VideoModel
+from videomanager.view_utils import refresh_video
 from .. import api as common_api
 from ..utils import WORKER_STATE_DEAD, WORKER_STATE_UNKNOWN
 
@@ -776,6 +777,19 @@ class VideoUploadRankingIntegrationTest(TestCase):
         video = VideoModel.objects.select_related('video', 'player__userms').get(pk=data['data']['id'])
         self.assertEqual(video.original_hash, hashlib.sha256(path.read_bytes()).hexdigest()[:24])
         return video, parser
+
+    def test_upload_and_refresh_store_expected_win_metrics(self):
+        video, parser = self.upload_fixture('beginner_personal.evf')
+        expected = (parser.ebspw, parser.etpw)
+        self.assertGreater(expected[0], 0)
+        self.assertEqual(expected[1], 0.0)
+        self.assertEqual((video.ebspw, video.etpw), expected)
+        video.ebspw = None
+        video.etpw = None
+        video.save(update_fields=['ebspw', 'etpw'])
+        refresh_video(video)
+        video.refresh_from_db()
+        self.assertEqual((video.ebspw, video.etpw), expected)
 
     def test_upload_hash_hit_skips_parser_and_stored_file_reads(self):
         video, _ = self.upload_fixture('beginner_personal.evf')

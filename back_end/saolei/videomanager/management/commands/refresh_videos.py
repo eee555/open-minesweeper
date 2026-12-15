@@ -14,7 +14,7 @@ class Command(BaseCommand):
         parser.add_argument('--start', type=int, default=0, help='起始录像 ID，包含此 ID，默认 0')
         parser.add_argument('--end', type=int, help='结束录像 ID，不包含此 ID，默认不限制')
         parser.add_argument('--step', type=int, default=100, help='每处理多少条录像输出一次进度，默认 100')
-        parser.add_argument('--skip-pluck', action='store_true', help='跳过 pluck 计算，保留原有 pluck 值')
+        parser.add_argument('--skip-pluck', action='store_true', help='跳过 pluck 及其期望值计算，保留原有 pluck、ebspw、etpw 值')
 
     def handle(self, *args, **options):
         start, end, step = options['start'], options['end'], options['step']

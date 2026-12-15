@@ -65,13 +65,33 @@ class SkipPluckParserTests(SimpleTestCase):
                     result = parser_method(ContentFile(b'replay', name='replay'), skip_pluck=True)
                 pluck.assert_not_called()
                 self.assertIsNone(result['pluck'] if metadata_only else result.pluck)
+                self.assertIsNone(result['ebspw'] if metadata_only else result.ebspw)
+                self.assertIsNone(result['etpw'] if metadata_only else result.etpw)
 
     def test_isolated_skip_pluck_preserves_metadata_and_null_pluck(self):
         name = 'expert_personal.evf'
         file = ContentFile((FIXTURES / name).read_bytes(), name=name)
         parser = MSVideoParser(file, isolate=True, skip_pluck=True)
         self.assertIsNone(parser.pluck)
+        self.assertIsNone(parser.ebspw)
+        self.assertIsNone(parser.etpw)
         self.assertEqual(sum(byte.bit_count() for byte in parser.board), 99)
+
+
+class ExpectedWinMetricsParserTests(SimpleTestCase):
+    def test_both_entry_points_preserve_zero_and_reject_nonfinite_or_negative_expectations(self):
+        cases = [(123.5, 35.25, 123.5, 35.25), (0.0, 0.0, 0.0, 0.0), (float('inf'), float('nan'), None, None), (-1.0, float('-inf'), None, None)]
+        for metadata_only in [False, True]:
+            for ebspw, etpw, expected_bbv, expected_time in cases:
+                with self.subTest(metadata_only=metadata_only, ebspw=ebspw, etpw=etpw):
+                    video = Mock(is_completed=True, level=3, mode=0, software='test', player_identifier='', race_identifier='', end_time=0, board=[[-1]], expected_bbbv_solved_per_win=ebspw, expected_time_per_win=etpw)
+                    video.is_valid.return_value = 0
+                    parser_method = MSVideoParser.parse_video_metadata if metadata_only else MSVideoParser
+                    read_path = 'utils.parser.create_video_from_data' if metadata_only else 'utils.parser.MSVideoParser.read_file'
+                    with patch(read_path, return_value=(video, MS_TextChoices.Software.EVF)), patch('utils.parser.calculate_pluck_from_video', return_value=0.0):
+                        result = parser_method(ContentFile(b'replay', name='replay.evf'))
+                    self.assertEqual(result['ebspw'] if metadata_only else result.ebspw, expected_bbv)
+                    self.assertEqual(result['etpw'] if metadata_only else result.etpw, expected_time)
 
 
 class IncompleteVideoParserTests(SimpleTestCase):
@@ -107,22 +127,25 @@ class IncompleteVideoParserTests(SimpleTestCase):
 
 
 class IsolatedVideoParserTests(SimpleTestCase):
-    def test_click_paths_are_preserved_by_both_parser_entry_points(self):
+    def test_paths_and_expected_win_metrics_are_preserved_by_both_parser_entry_points(self):
         name = 'expert_personal.evf'
         file = ContentFile((FIXTURES / name).read_bytes(), name=name)
         video, _ = MSVideoParser.read_file(file)
         video.parse()
         video.analyse()
         video.current_time = 1e8
-        expected = (video.c_path, video.e_path)
+        video.analyse_for_features(['pluck'])
+        expected = (video.c_path, video.e_path, video.expected_bbbv_solved_per_win, video.expected_time_per_win)
         self.assertGreater(expected[0], 0)
         self.assertGreater(expected[1], 0)
+        self.assertGreater(expected[2], 0)
+        self.assertGreater(expected[3], 0)
 
         parser = MSVideoParser(file)
-        self.assertEqual((parser.cpath, parser.epath), expected)
+        self.assertEqual((parser.cpath, parser.epath, parser.ebspw, parser.etpw), expected)
         self.assertEqual(parser.version, video.software)
         metadata = MSVideoParser.parse_video_metadata(file)
-        self.assertEqual((metadata['cpath'], metadata['epath']), expected)
+        self.assertEqual((metadata['cpath'], metadata['epath'], metadata['ebspw'], metadata['etpw']), expected)
         self.assertEqual(metadata['version'], video.software)
 
     def test_isolated_parser_preserves_all_fields_and_rewinds_the_original_file(self):

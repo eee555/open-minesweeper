@@ -23,13 +23,14 @@ def refresh_video(video: VideoModel, *, skip_pluck=False):
         'level', 'mode', 'software', 'version', 'end_time', 'timems', 'bv',
         'left', 'right', 'double',
         'left_ce', 'right_ce', 'double_ce',
-        'path', 'cpath', 'epath', 'pluck', 'flag', 'op', 'isl',
+        'path', 'cpath', 'epath', 'pluck', 'ebspw', 'etpw', 'flag', 'op', 'isl',
         'cell0', 'cell1', 'cell2', 'cell3', 'cell4',
         'cell5', 'cell6', 'cell7', 'cell8',
         'board',
     ]
     if skip_pluck:
-        parser_fields.remove('pluck')
+        for field in ('pluck', 'ebspw', 'etpw'):
+            parser_fields.remove(field)
 
     updated_fields = []
 

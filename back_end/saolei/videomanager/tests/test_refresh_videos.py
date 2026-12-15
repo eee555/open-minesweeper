@@ -149,6 +149,8 @@ class RefreshVideoSkipPluckTests(SimpleTestCase):
 
         video = MagicMock()
         video.pluck = 3.5
+        video.ebspw = 123.5
+        video.etpw = 35.25
         video.file.name = 'a.evf'
         video.file.size = 0
         video.compression_format = 0
@@ -164,15 +166,17 @@ class RefreshVideoSkipPluckTests(SimpleTestCase):
             'cell5', 'cell6', 'cell7', 'cell8',
         ]
         values = {field: getattr(video, field) for field in fields}
-        parser = SimpleNamespace(**values, pluck=None, identifier='', tournament_identifier=[])
+        parser = SimpleNamespace(**values, pluck=None, ebspw=None, etpw=None, identifier='', tournament_identifier=[])
 
         with patch('videomanager.view_utils.MSVideoParser', return_value=parser) as parser_class:
             refresh_video(video, skip_pluck=True)
 
         parser_class.assert_called_once_with(video.file, skip_pluck=True)
         video.save.assert_called_once()
-        self.assertNotIn('pluck', video.save.call_args.kwargs['update_fields'])
+        self.assertTrue({'pluck', 'ebspw', 'etpw'}.isdisjoint(video.save.call_args.kwargs['update_fields']))
         self.assertEqual(video.pluck, 3.5)
+        self.assertEqual(video.ebspw, 123.5)
+        self.assertEqual(video.etpw, 35.25)
 
 
 class RefreshVideoParseErrorTests(SimpleTestCase):

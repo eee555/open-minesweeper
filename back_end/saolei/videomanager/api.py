@@ -26,7 +26,7 @@ from .cache import video_updates_cache
 from .config import SHARE_PREVIEW_SITE_URL, SHARE_PREVIEW_VERSION
 from .files import original_file
 from .models import ExpandVideoModel, VideoModel
-from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
+from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoBoardOut, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
 from .services import approve_video_by_id, delete_video_by_id, freeze_video_by_id, query_videos, VideoApprovalError
 from .share_preview import ensure_preview, preview_board
 from .share_preview_text import parse_preview_stats, preview_text
@@ -140,6 +140,25 @@ def _visible_video_info(request, videos):
     if request.user.is_authenticated:
         return videos.filter(Q(ongoing_tournament=False) | Q(player_id=request.user.pk))
     return videos.filter(ongoing_tournament=False)
+
+
+@router.get('/{video_id}/board', response=VideoBoardOut)
+@decorate_view(ratelimit(group='video-board', key='ip', rate='5/s'), cache_control(no_store=True))
+def get_video_board(request: HttpRequest, video_id: Annotated[int, Field(gt=0, le=2**63 - 1)]):
+    """
+    - ratelimit(group='video-board', key='ip', rate='5/s')
+    - cache_control(no_store=True)
+
+    Return only level and the Base64 mine bitmap, or board=null when it has not been parsed.
+    The bitmap is row-major, least-significant bit first, with 1 marking a mine.
+    Public replays are readable anonymously; unpublished replays are only readable by their owner.
+    Missing replays return 404; permission failures return 403.
+    Production Nginx enables anonymous cross-origin GET and its OPTIONS preflight for this route.
+    """
+    video = get_object_or_404(VideoModel.objects.only('level', 'board', 'ongoing_tournament', 'player_id'), pk=video_id)
+    if not _can_request_video(request, video):
+        raise HttpError(403, 'Forbidden.')
+    return video
 
 
 # Explicit groups keep Ninja's shared Operation.run wrapper from sharing endpoint quotas.
