@@ -231,6 +231,17 @@ class VideoUpdatesTests(TestCase):
                 self.public.save(update_fields=[field])
             self.assertEqual(self.read(self.now), [self.public.pk])
 
+    def test_expected_win_metrics_do_not_publish_incremental_updates(self):
+        self.assertEqual(self.read(), [self.public.pk])
+        cases = [({'ebspw': 12.5}, ['ebspw']), ({'etpw': 3.25}, ['etpw']), ({'ebspw': 15.0, 'etpw': 4.0}, ['ebspw', 'etpw']), ({'etpw': 5.0}, None)]
+        for values, update_fields in cases:
+            self.now += 1
+            with self.subTest(update_fields=update_fields), self.captureOnCommitCallbacks(execute=True):
+                for field, value in values.items():
+                    setattr(self.public, field, value)
+                self.public.save(update_fields=update_fields)
+            self.assertEqual(self.read(self.now), [])
+
     def test_dynamic_metadata_is_available_with_update_ids(self):
         row = self.read(full=True)[0]
         self.assertEqual(row['player'], self.user.pk)

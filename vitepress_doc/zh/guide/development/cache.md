@@ -70,6 +70,8 @@ MSGames 手动列表同步使用 `accountlink.msgames.tasks.task_sync_msgames`�
 
 录像解析字段现在由前端 IndexedDB 按 ID 缓存。普通查询返回 ID 和网站动态字段，再批量补全；字段定义变化时随前端更新递增 `CACHE_STORE_DEFINITIONS['video-info'].version`，加载新前端后清空整张录像表，接口无需携带版本。接口和 Redis 改动前后字段表见仓库 `front_end/src/services/videoService.md`。部署后运行 [compact_video_cache](./management-commands.md#compact-video-cache) 压缩存量载荷。
 
+`VideoModel.ebspw`、`etpw` 是可空数据库字段，分别对应 ms-toollib 的 `expected_bbbv_solved_per_win`、`expected_time_per_win`（秒），暂不加入接口返回字段或浏览器缓存。这两个字段不参与增量更新通知；仅修改它们时不会发布录像 ID，Redis 变更快照仍只保存动态元信息。新增字段后使用现有 [refresh_videos](./management-commands.md#refresh-videos) 手动全量刷新存量录像。
+
 旧竞速排行榜及新闻的读写逻辑已移除，可运行`python manage.py delete_legacy_speedranking_cache`清理旧个人纪录hash、排行zset及`news_queue`。支持`--dry-run`预览，具体范围见[管理命令文档](./management-commands.md#delete-legacy-speedranking-cache)。
 
 `UserMS` 的录像数量及文件空间保存在数据库，不按级别、模式或 NF 分类，也不涉及 Redis 清理。创建时按 `ongoing_tournament` 归类；全量重算时，`ongoing_tournament=True` 或关联到任意比赛的录像属于比赛口径，包括已公开、已结束比赛的录像。同一录像关联多个比赛只计算一次。空间按实际存储的 `VideoModel.stored_file_size` 求和，空值回退到原始 `file_size`，单位为字节；已压缩录像统计压缩后的大小。
