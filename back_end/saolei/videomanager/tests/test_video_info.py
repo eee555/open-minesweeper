@@ -23,7 +23,7 @@ class VideoInfoTests(TestCase):
         self.other = UserProfile.objects.create_user(username='video-info-other', email='video-info-other@example.com', userms=UserMS.objects.create())
         self.video = VideoModel.objects.create(
             player=self.owner, video=ExpandVideoModel.objects.create(identifier='Fixture'), file='fixture.evf', file_size=123,
-            software='e', version='元3.3.4', level='b', mode='00', bv=4, timems=1000, state='c', left=5, right=0, double=1, left_ce=3, right_ce=0, double_ce=1, cpath=123.5, epath=32.0,
+            software='e', version='元3.3.4', level='b', mode='00', bv=4, timems=1000, state='c', left=5, right=0, double=1, left_ce=3, right_ce=0, double_ce=1, cpath=123.5, epath=32.0, ebspw=12.5, etpw=3.25,
         )
         self.private = VideoModel.objects.create(
             player=self.owner, video=ExpandVideoModel.objects.create(), file='private.evf', software='e', level='b', bv=4, ongoing_tournament=True,
@@ -57,6 +57,16 @@ class VideoInfoTests(TestCase):
                         if endpoint == 'staticdetailbatch':
                             self.assertEqual(rows[0]['file_size'], 123)
                             self.assertEqual(rows[0]['identifier'], 'Fixture')
+
+    def test_expected_win_metrics_are_not_exposed_by_detail_apis(self):
+        endpoints = [('staticdetailbatch', {'ids': str(self.video.id)}), ('detailbulk', {'first': self.video.id, 'count': 1}), ('query_by_id', {'id': self.owner.id})]
+        for endpoint, params in endpoints:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(f'/api/video/{endpoint}', params)
+                self.assertEqual(response.status_code, 200, response.content)
+                row = next(item for item in response.json() if item['id'] == self.video.id)
+                self.assertNotIn('ebspw', row)
+                self.assertNotIn('etpw', row)
 
     def test_range_endpoints_cap_the_id_span_without_filling_gaps(self):
         first = self.private.pk + 100

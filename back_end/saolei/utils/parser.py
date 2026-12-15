@@ -168,6 +168,8 @@ class MSVideoParser:
     board: bytes
 
     pluck: float | None
+    ebspw: float | None
+    etpw: float | None
 
     def __init__(self, file: File, *, isolate=False, skip_pluck=False):
         self.file = file
@@ -188,6 +190,8 @@ class MSVideoParser:
         self.level = MSVideoParser.get_level_from_BaseVideo(v)
         self.mode = MSVideoParser.get_mode_from_BaseVideo(v, self.software)
         self.pluck = None if skip_pluck else calculate_pluck_from_video(v, self.level, self.mode)
+        self.ebspw = None if self.pluck is None else normalize_pluck(v.expected_bbbv_solved_per_win)
+        self.etpw = None if self.pluck is None else normalize_pluck(v.expected_time_per_win)
 
         try:
             self.state = MSVideoParser.get_state_from_review_code(v.is_valid())
@@ -288,6 +292,8 @@ class MSVideoParser:
         level = MSVideoParser.get_level_from_BaseVideo(v)
         mode = MSVideoParser.get_mode_from_BaseVideo(v, software)
         pluck = None if skip_pluck else calculate_pluck_from_video(v, level, mode)
+        ebspw = None if pluck is None else normalize_pluck(v.expected_bbbv_solved_per_win)
+        etpw = None if pluck is None else normalize_pluck(v.expected_time_per_win)
 
         review_code = v.is_valid()
         state = MSVideoParser.get_state_from_review_code(review_code)
@@ -320,6 +326,8 @@ class MSVideoParser:
             'cpath': v.c_path,
             'epath': v.e_path,
             'pluck': pluck,
+            'ebspw': ebspw,
+            'etpw': etpw,
             'flag': v.flag,
             'op': v.op,
             'isl': v.isl,
