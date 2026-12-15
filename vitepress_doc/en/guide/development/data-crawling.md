@@ -16,7 +16,7 @@ Use the following workflows to build and maintain a local dataset:
 
 ### Endpoints and Request Conventions
 
-All data endpoints return JSON and have no trailing slash. `updates` returns an object containing `{next_since, items}`; `updates/latest` also includes the `since_index` boundary; the other data endpoints in the table return arrays.
+All data endpoints return JSON and have no trailing slash. `updates` returns an object containing `{next_since, items}`; `updates/latest` also includes the `since_index` boundary; the single-replay board endpoint returns `{level, board}`. The other data endpoints in the table return arrays.
 
 Browsers can read these public endpoints from any origin using anonymous GET requests without cross-origin credentials. Production CORS permits GET and its OPTIONS preflight for the public API allowlist; it does not open other APIs.
 
@@ -26,6 +26,7 @@ Browsers can read these public endpoints from any origin using anonymous GET req
 | `GET /api/video/detailbulk` | `first`, `count` | 500 consecutive IDs | Detailed replay data, including clicks, board statistics and file size | 252 KiB / 40 KiB | 1 request per second |
 | `GET /api/video/abstractbulk` | `first`, `count` | 10000 consecutive IDs | `id`, `player`, `upload_time`, `state` | 825 KiB / 86 KiB | 1 request per 2 seconds |
 | `GET /api/video/staticdetailbatch` | `ids`, comma-separated positive integer IDs | 100 IDs | File-derived fields, including software, difficulty, time, clicks, board statistics and replay identifiers | 48 KiB / 7.2 KiB | 5 requests per second |
+| `GET /api/video/{id}/board` | Replay ID in the path | 1 replay | `{level, board}`; `board` is a Base64 mine bitmap, or `null` before backfilling | Depends on board dimensions | 5 requests per second |
 | `GET /api/video/updates` (recommended for incremental updates) | `since`, a Unix timestamp in milliseconds | All retained changes, without pagination or truncation | `{next_since, items}`; each item contains `id` and available `player`, `upload_time`, `state` and `ongoing_tournament` metadata; deleted replays or missing metadata produce ID-only items | Depends on the number of changes | 1 request per 2 seconds |
 | `GET /api/video/updates/latest` | `since` (optional, default 0) | The latest 1000 modified IDs, including deletions | `{next_since, items, since_index}`, newest first; the first `since_index` items have `updated_at >= since`, the rest are older | Depends on the number of items | 5 requests per second |
 
@@ -110,6 +111,18 @@ This is a temporary, best-effort index. It cannot guarantee recovery of changes 
 For reconciliation, scan `abstractbulk` in ranges of up to 10000 IDs and refresh parsed fields as needed. Only mark previously stored IDs as no longer public after successfully scanning their range and finding them absent. Unpublished replay changes are excluded from the update index, so incremental responses alone cannot verify the entire public set. Scanning only beyond the local maximum ID also misses historical changes in review state, ownership and visibility.
 
 If parsed-field definitions or calculations change, rebuild the affected local data. Do not assume that every historical replay will receive a new change notification.
+
+### Getting a Single Replay's Board
+
+Request `GET /api/video/123/board` to receive only `level` and `board`, without downloading or parsing the replay file. Anonymous cross-origin GET is supported. Missing replays return 404; permission failures return 403. Historical replays without a stored board return `board: null`.
+
+`board` uses standard padded Base64. After decoding, it is a row-major bitmap with the least-significant bit first in each byte: 1 means a mine. Cell `(r, c)` has bit index `r * columns + c`; unused bits in the last byte are zero. Dimensions come from `level`: `b` is 8×8, `i` is 16×16, `e` is 16×30, and custom levels use `c{rows}_{columns}_{mines}`.
+
+For example, this 2×3 board has mines in the top-left and bottom-right cells:
+
+```json
+{"level": "c2_3_2", "board": "IQ=="}
+```
 
 ### Downloading Replay Files
 

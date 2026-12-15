@@ -2,7 +2,7 @@
 
 更新：2026-11-20。
 
-状态：已选定方案 B-lite（board 随批量元数据响应返回，保留全部衍生指标）。尚未修改模型、API 或前端缓存。
+状态：模型和解析链路已落地；按后续需求新增独立 JSON 接口 `GET /api/video/{id}/board`，返回 `{level, board}`，其中 board 为 Base64 或 null，支持匿名跨域 GET。下文 B-lite 批量传输与前端预览仍属于后续计划。
 
 ## 1. 目标与已知条件
 
@@ -125,7 +125,7 @@ B-lite 在指标之外增加 board，单条增量约 31–191 字节，批量 gz
 
 - 移除 `staticdetailbatch` 响应中的衍生指标字段。
 - 前端使用 ms-toollib WASM 重建 `bv`、`op`、`isl`、`cell0–8`。
-- 独立 board API、批量 board API 及自定义二进制打包格式。
+- 批量 board API 及自定义二进制打包格式；独立 JSON board API 已按后续需求单独实现。
 - 算法语义变化引起的衍生指标缓存失效机制。
 
 上述内容是原始 B 方案的组成部分，与 B-lite 的选取无关；如未来需求变化，单独评估。
