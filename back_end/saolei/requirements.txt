@@ -16,7 +16,7 @@ django-tasks-db==0.13.0
 filelock==4.3.2
 Pillow==13.0.0
 lxml==6.2.1
-ms_toollib==1.6.3
+ms_toollib==1.6.4
 msrc==0.2.0
 mysqlclient==2.3.2
 psutil==7.2.2

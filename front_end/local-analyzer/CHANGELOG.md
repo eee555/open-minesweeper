@@ -1,5 +1,10 @@
 # Analyzer 更新记录 / Analyzer changelog
 
+## 0.2.7 — 2026-12-15
+
+- 升级录像解析依赖 ms-toollib 至 1.6.4，修正部分旧版元扫雷录像的 NF 与局面外按下判定。
+- Upgrade the replay parsing dependency ms-toollib to 1.6.4, fixing NF and outside-board press handling for affected legacy MetaSweeper replays.
+
 ## 0.2.6 — 2026-11-23
 
 - 计数器每项的行操作菜单新增删除选项，可删除最后一项；已有 plot 轨道保留并按失效 key 处理。
