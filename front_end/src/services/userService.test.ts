@@ -109,14 +109,9 @@ async function clearUserInfoDB() {
     db.close();
 }
 
-async function waitForBatch() {
-    await new Promise((resolve) => {
-        setTimeout(resolve, serviceConfig.value.userInfoBatchDelay + 10);
-    });
-}
-
 describe('fetchUserInfo', () => {
     afterEach(() => {
+        vi.useRealTimers();
         vi.restoreAllMocks();
     });
 
@@ -201,9 +196,7 @@ describe('fetchUserInfo', () => {
         const fetchUserInfo = await loadFetchUserInfo();
         axiosGet.mockResolvedValueOnce({ data: [createUser(1, 'Fresh User')] });
 
-        const promise = fetchUserInfo(1);
-        await waitForBatch();
-        const user = await promise;
+        const user = await fetchUserInfo(1);
 
         expect(user.realname).toBe('Fresh User');
         expect((await getCachedUser(1))?.realname).toBe('Fresh User');
@@ -221,9 +214,7 @@ describe('fetchUserInfo', () => {
         axiosGet.mockResolvedValueOnce({ data: [createUser(1, 'Fresh User')] });
         const now = Date.now();
 
-        const promise = fetchUserInfo(1);
-        await waitForBatch();
-        const user = await promise;
+        const user = await fetchUserInfo(1);
 
         expect(user.realname).toBe('Fresh User');
         expect((await getCachedUser(1))?.realname).toBe('Fresh User');
@@ -289,6 +280,10 @@ describe('fetchUserInfo', () => {
 
     it('batches concurrent cache misses into one infobulk request', async () => {
         const fetchUserInfo = await loadFetchUserInfo();
+        const { getDatabase } = await import('./database');
+        const db = await getDatabase();
+        const reads = vi.spyOn(IDBObjectStore.prototype, 'get');
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         axiosGet.mockResolvedValueOnce({
             data: [
                 createUser(1, 'User One'),
@@ -296,10 +291,15 @@ describe('fetchUserInfo', () => {
             ],
         });
 
-        const user1Promise = fetchUserInfo(1);
-        const user2Promise = fetchUserInfo(2);
-        await waitForBatch();
-        const [user1, user2] = await Promise.all([user1Promise, user2Promise]);
+        const users = Promise.all([fetchUserInfo(1), fetchUserInfo(2)]);
+        // Keep the batch timer paused until both IndexedDB reads have completed.
+        await vi.waitFor(() => {
+            expect(reads).toHaveBeenCalledTimes(2);
+        }, { interval: 0 });
+        await db.transaction(STORE_NAME, 'readwrite').done;
+        expect(axiosGet).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(serviceConfig.value.userInfoBatchDelay);
+        const [user1, user2] = await users;
 
         expect(user1.realname).toBe('User One');
         expect(user2.realname).toBe('User Two');
