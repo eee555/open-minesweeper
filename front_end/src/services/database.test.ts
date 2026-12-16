@@ -103,6 +103,7 @@ describe('database service', () => {
             vi.unstubAllGlobals();
         });
         const db = await openDatabase(database);
+        expect(database.cacheMigrationProgress.value).toBeNull();
 
         expect(Array.from(db.objectStoreNames)).toEqual([
             database.META_STORE_NAME,
@@ -128,23 +129,83 @@ describe('database service', () => {
         );
     });
 
-    it('clears every video scope on a frontend cache version change and preserves user information', async () => {
+    it('scans all scopes once, converts Base64 boards and preserves complete binary rows and users', async () => {
         const previous = await loadDatabaseModule();
         const oldDb = await openDatabase(previous);
+        const complete = { board: null, version: '', cpath: 0, epath: null, ebspw: 0, etpw: null };
         await oldDb.put(previous.USER_INFO_STORE_NAME, { id: 99, username: 'preserved' });
         await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 1, scope: 'public', data: {} });
         await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 2, scope: 'user:7', data: {} });
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 3, scope: 'public', data: complete });
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 4, scope: 'user:7', data: { ...complete, board: 'IQ==' } });
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 5, scope: 'public', data: { ...complete, board: Uint8Array.of(0x41) } });
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 6, scope: 'public', data: { ...complete, board: 'AQI=' } });
+        for (const [index, field] of ['board', 'version', 'cpath', 'epath', 'ebspw', 'etpw'].entries()) {
+            const data = { ...complete };
+            Reflect.deleteProperty(data, field);
+            await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 10 + index, scope: index % 2 === 0 ? 'public' : 'user:7', data });
+        }
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 20, scope: 'public', data: { ...complete, board: undefined } });
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 21, scope: 'public', data: { ...complete, board: 42 } });
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 22, scope: 'user:7', data: { ...complete, board: 'bad' } });
         await oldDb.put(previous.META_STORE_NAME, {
             ...previous.CACHE_STORE_SCHEMA_VERSIONS,
             [previous.VIDEO_INFO_STORE_NAME]: previous.CACHE_STORE_SCHEMA_VERSIONS[previous.VIDEO_INFO_STORE_NAME] - 1,
         }, STORE_VERSIONS_KEY);
         oldDb.close();
 
+        const scan = vi.spyOn(IDBObjectStore.prototype, 'openCursor');
+        const update = vi.spyOn(IDBCursor.prototype, 'update');
         const database = await loadDatabaseModule();
-        const db = await openDatabase(database);
-        expect(await db.count(database.VIDEO_INFO_STORE_NAME)).toBe(0);
+        const { watch } = await import('vue');
+        const progress: DatabaseModule['cacheMigrationProgress']['value'][] = [];
+        const stop = watch(database.cacheMigrationProgress, (value) => progress.push(value), { flush: 'sync' });
+        const [db, shared] = await Promise.all([openDatabase(database), database.getDatabase()]);
+        expect(shared).toBe(db);
+        expect(scan).toHaveBeenCalledOnce();
+        expect(await db.getAll(database.VIDEO_INFO_STORE_NAME)).toEqual([
+            { id: 3, scope: 'public', data: complete },
+            { id: 5, scope: 'public', data: { ...complete, board: Uint8Array.of(0x41) } },
+            { id: 6, scope: 'public', data: { ...complete, board: Uint8Array.of(1, 2) } },
+            { id: 4, scope: 'user:7', data: { ...complete, board: Uint8Array.of(0x21) } },
+        ]);
+        expect(update).toHaveBeenCalledTimes(2);
+        expect(progress[0]).toEqual({ completed: 0, total: 15 });
+        expect(progress.at(-2)).toEqual({ completed: 15, total: 15 });
+        expect(progress.at(-1)).toBeNull();
+        const progressUpdates = progress.length;
+        await database.getDatabase();
+        expect(progress).toHaveLength(progressUpdates);
+        expect(scan).toHaveBeenCalledOnce();
         expect(await db.get(database.USER_INFO_STORE_NAME, 99)).toEqual({ id: 99, username: 'preserved' });
         expect(await db.get(database.META_STORE_NAME, STORE_VERSIONS_KEY)).toEqual(database.CACHE_STORE_SCHEMA_VERSIONS);
+        stop();
+    });
+
+    it('clears migration progress after a failed cursor operation and allows retrying', async () => {
+        const previous = await loadDatabaseModule();
+        const oldDb = await openDatabase(previous);
+        await oldDb.put(previous.VIDEO_INFO_STORE_NAME, { id: 1, scope: 'public', data: {} });
+        await oldDb.put(previous.META_STORE_NAME, {
+            ...previous.CACHE_STORE_SCHEMA_VERSIONS,
+            [previous.VIDEO_INFO_STORE_NAME]: previous.CACHE_STORE_SCHEMA_VERSIONS[previous.VIDEO_INFO_STORE_NAME] - 1,
+        }, STORE_VERSIONS_KEY);
+        oldDb.close();
+        const database = await loadDatabaseModule();
+        const { watch } = await import('vue');
+        const progress: DatabaseModule['cacheMigrationProgress']['value'][] = [];
+        const stop = watch(database.cacheMigrationProgress, (value) => progress.push(value), { flush: 'sync' });
+        const remove = vi.spyOn(IDBCursor.prototype, 'delete').mockImplementationOnce(() => {
+            throw new Error('cache migration failed');
+        });
+        await expect(database.getDatabase()).rejects.toThrow('cache migration failed');
+        expect(progress).toEqual([{ completed: 0, total: 1 }, null]);
+        expect(database.cacheMigrationProgress.value).toBeNull();
+        remove.mockRestore();
+        const db = await openDatabase(database);
+        expect(await db.getAll(database.VIDEO_INFO_STORE_NAME)).toEqual([]);
+        expect(database.cacheMigrationProgress.value).toBeNull();
+        stop();
     });
 
     it('migrates cached rows using registered row schema', async () => {

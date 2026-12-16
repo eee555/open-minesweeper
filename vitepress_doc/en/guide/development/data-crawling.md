@@ -23,16 +23,18 @@ Browsers can read these public endpoints from any origin using anonymous GET req
 | Endpoint | Parameters | Request limit | Response | Approximate full-batch size (JSON / gzip) | Rate limit per IP |
 | --- | --- | --- | --- | --- | --- |
 | `GET /api/video/infobulk` | `first`, `count` | 2000 consecutive IDs | Replay summaries, including player, state, upload time and main performance fields | 453 KiB / 62 KiB | 1 request per second |
-| `GET /api/video/detailbulk` | `first`, `count` | 500 consecutive IDs | Detailed replay data, including clicks, board statistics and file size | 252 KiB / 40 KiB | 1 request per second |
+| `GET /api/video/detailbulk` | `first`, `count` | 500 consecutive IDs | Detailed replay data, including clicks, board statistics, the mine bitmap and file size | Depends on board dimensions and statistics | 1 request per second |
 | `GET /api/video/abstractbulk` | `first`, `count` | 10000 consecutive IDs | `id`, `player`, `upload_time`, `state` | 825 KiB / 86 KiB | 1 request per 2 seconds |
-| `GET /api/video/staticdetailbatch` | `ids`, comma-separated positive integer IDs | 100 IDs | File-derived fields, including software, difficulty, time, clicks, board statistics and replay identifiers | 48 KiB / 7.2 KiB | 5 requests per second |
+| `GET /api/video/staticdetailbatch` | `ids`, comma-separated positive integer IDs | 100 IDs | File-derived fields, including software and version, difficulty, time, clicks, board statistics, the mine bitmap and replay identifiers | Depends on board dimensions and statistics | 5 requests per second |
 | `GET /api/video/{id}/board` | Replay ID in the path | 1 replay | `{level, board}`; `board` is a Base64 mine bitmap, or `null` before backfilling | Depends on board dimensions | 5 requests per second |
 | `GET /api/video/updates` (recommended for incremental updates) | `since`, a Unix timestamp in milliseconds | All retained changes, without pagination or truncation | `{next_since, items}`; each item contains `id` and available `player`, `upload_time`, `state` and `ongoing_tournament` metadata; deleted replays or missing metadata produce ID-only items | Depends on the number of changes | 1 request per 2 seconds |
 | `GET /api/video/updates/latest` | `since` (optional, default 0) | The latest 1000 modified IDs, including deletions | `{next_since, items, since_index}`, newest first; the first `since_index` items have `updated_at >= since`, the rest are older | Depends on the number of items | 5 requests per second |
 
 The numeric size estimates use a local public-data snapshot, current response fields and Django gzip level 6, assuming full batches and excluding HTTP headers. `1 KiB = 1024` bytes. Send `Accept-Encoding: gzip`; actual compression depends on the data.
 
-The range and parsed-field endpoint limits were chosen for sequential crawling at roughly **0.5 Mb/s** of gzip traffic per IP: 62.5 KB/s, or about 61 KiB/s. At the sampled full-batch sizes, continuously calling `abstractbulk`, `infobulk`, `detailbulk` or `staticdetailbatch` uses approximately 0.35, 0.51, 0.33 or 0.29 Mb/s, respectively. The size of an `updates` response depends on the retained changes. Each endpoint enforces the request frequency in the table; these are not fixed bandwidth caps.
+The range and parsed-field endpoints keep their request limits, originally chosen for sequential crawling at roughly **0.5 Mb/s** of gzip traffic per IP. Response sizes for `detailbulk` and `staticdetailbatch` have not been remeasured since adding the board and other fields. Actual bandwidth depends on the data; these are not fixed bandwidth caps. The size of an `updates` response depends on the retained changes.
+
+Both `detailbulk` and `staticdetailbatch` include `board, version, cpath, epath, ebspw, etpw`. `board` uses the same Base64 mine bitmap as the single-replay endpoint below, or `null` when unavailable. `ebspw` and `etpw` are the expected 3BV solved per win and expected time per win (seconds); changes to either field also publish incremental updates.
 
 The first three endpoints scan the ID range `[first, first + count)`:
 

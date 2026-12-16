@@ -12,7 +12,7 @@ import { VideoAbstract } from '@/utils/videoabstract';
 import { mockVideoInfo } from '@cy/support/videoInfo';
 
 function mountLink(id: number | null | undefined, software?: MS_Software, showTooltip = true) {
-    const video = software !== undefined && id != null && id > 0 ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c' }) : undefined;
+    const video = software !== undefined && id != null && id > 0 ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c', board: null }) : undefined;
     cy.mount(defineComponent({
         expose: [],
         render: () => h(VideoPreviewLink, { id, software, video, showTooltip }, () => '12.345'),
@@ -20,7 +20,7 @@ function mountLink(id: number | null | undefined, software?: MS_Software, showTo
 }
 
 function mountLinkInText(id: number, software?: MS_Software) {
-    const video = software !== undefined ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c' }) : undefined;
+    const video = software !== undefined ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c', board: null }) : undefined;
     cy.mount(defineComponent({
         expose: [],
         render: () => h('p', { 'data-cy': 'sentence' }, [

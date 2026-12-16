@@ -1,3 +1,4 @@
+import base64
 from io import StringIO
 import json
 from unittest.mock import patch
@@ -23,7 +24,7 @@ class VideoInfoTests(TestCase):
         self.other = UserProfile.objects.create_user(username='video-info-other', email='video-info-other@example.com', userms=UserMS.objects.create())
         self.video = VideoModel.objects.create(
             player=self.owner, video=ExpandVideoModel.objects.create(identifier='Fixture'), file='fixture.evf', file_size=123,
-            software='e', version='元3.3.4', level='b', mode='00', bv=4, timems=1000, state='c', left=5, right=0, double=1, left_ce=3, right_ce=0, double_ce=1, cpath=123.5, epath=32.0, ebspw=12.5, etpw=3.25,
+            software='e', version='元3.3.4', level='b', mode='00', bv=4, timems=1000, state='c', left=5, right=0, double=1, left_ce=3, right_ce=0, double_ce=1, cpath=123.5, epath=32.0, ebspw=12.5, etpw=3.25, board=b'\xff\x03' + b'\x00' * 6,
         )
         self.private = VideoModel.objects.create(
             player=self.owner, video=ExpandVideoModel.objects.create(), file='private.evf', software='e', level='b', bv=4, ongoing_tournament=True,
@@ -58,15 +59,26 @@ class VideoInfoTests(TestCase):
                             self.assertEqual(rows[0]['file_size'], 123)
                             self.assertEqual(rows[0]['identifier'], 'Fixture')
 
-    def test_expected_win_metrics_are_not_exposed_by_detail_apis(self):
+    def test_parsed_fields_are_exposed_by_detail_apis_with_base64_boards(self):
         endpoints = [('staticdetailbatch', {'ids': str(self.video.id)}), ('detailbulk', {'first': self.video.id, 'count': 1}), ('query_by_id', {'id': self.owner.id})]
         for endpoint, params in endpoints:
             with self.subTest(endpoint=endpoint):
                 response = self.client.get(f'/api/video/{endpoint}', params)
                 self.assertEqual(response.status_code, 200, response.content)
                 row = next(item for item in response.json() if item['id'] == self.video.id)
-                self.assertNotIn('ebspw', row)
-                self.assertNotIn('etpw', row)
+                self.assertEqual(row['version'], self.video.version)
+                for field in ('cpath', 'epath', 'ebspw', 'etpw'):
+                    self.assertEqual(row[field], getattr(self.video, field))
+                self.assertEqual(base64.b64decode(row['board'], validate=True), self.video.board)
+
+    def test_parsed_batch_retains_null_fields_for_accessible_private_videos(self):
+        self.client.force_login(self.owner)
+        response = self.client.get('/api/video/staticdetailbatch', {'ids': self.private.pk})
+        self.assertEqual(response.status_code, 200, response.content)
+        row, = response.json()
+        for field in ('board', 'cpath', 'epath', 'ebspw', 'etpw'):
+            self.assertIsNone(row[field])
+        self.assertEqual(row['version'], '')
 
     def test_range_endpoints_cap_the_id_span_without_filling_gaps(self):
         first = self.private.pk + 100

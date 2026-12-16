@@ -35,13 +35,13 @@ describe('video column presets and defaults', () => {
         }
         expect(presetExpressionColumn('ongoing_tournament')).toMatchObject({ type: 'bool', expr: 'ongoing_tournament' });
         expect(evaluateVideoColumn(prepareVideoColumn(presetExpressionColumn('ongoing_tournament')), context).bool).toBe(false);
-        for (const field of ['state', 'software', 'level', 'mode', 'rowKey'] as const) {
+        for (const field of ['state', 'software', 'version', 'level', 'mode', 'rowKey'] as const) {
             expect(videoColumnPresets).not.toContain(field);
             expect(videoDescriptionPresets).toContain(field);
             const column = presetExpressionColumn(field);
             expect(column.type).toBe('data');
             expect(evaluateVideoColumn(prepareVideoColumn(column), context, true)).toMatchObject({ text: String(videoColumnPreview[field]), error: '' });
-            if (field !== 'rowKey') expect(presetColumn(field)).toEqual({ type: field });
+            if (field !== 'rowKey' && field !== 'version') expect(presetColumn(field)).toEqual({ type: field });
         }
     });
 

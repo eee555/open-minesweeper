@@ -23,16 +23,18 @@ description: 录像公开数据的全量爬取与增量同步策略，以及录�
 | 接口 | 参数 | 单次上限 | 返回内容 | 满批响应约值（JSON / gzip） | 当前限流 |
 | --- | --- | --- | --- | --- | --- |
 | `GET /api/video/infobulk` | `first`、`count` | 2000 个连续 ID | 录像摘要，包含玩家、状态、上传时间和主要成绩字段 | 453 KiB / 62 KiB | 每 IP 每秒 1 次 |
-| `GET /api/video/detailbulk` | `first`、`count` | 500 个连续 ID | 更详细的录像数据，包括点击、局面统计和文件大小等 | 252 KiB / 40 KiB | 每 IP 每秒 1 次 |
+| `GET /api/video/detailbulk` | `first`、`count` | 500 个连续 ID | 更详细的录像数据，包括点击、局面统计、雷盘和文件大小等 | 随棋盘尺寸和指标变化 | 每 IP 每秒 1 次 |
 | `GET /api/video/abstractbulk` | `first`、`count` | 10000 个连续 ID | `id`、`player`、`upload_time`、`state` | 825 KiB / 86 KiB | 每 IP 每 2 秒 1 次 |
-| `GET /api/video/staticdetailbatch` | `ids`，逗号分隔的正整数 ID | 100 个 ID | 从录像文件解析得到的稳定字段，包括软件、难度、用时、点击、局面统计和录像内标识等 | 48 KiB / 7.2 KiB | 每 IP 每秒 5 次 |
+| `GET /api/video/staticdetailbatch` | `ids`，逗号分隔的正整数 ID | 100 个 ID | 从录像文件解析得到的稳定字段，包括软件及版本、难度、用时、点击、局面统计、雷盘和录像内标识等 | 随棋盘尺寸和指标变化 | 每 IP 每秒 5 次 |
 | `GET /api/video/{id}/board` | 路径中的录像 ID | 1 个录像 | `{level, board}`；`board` 为 Base64 雷盘位图，未回填时为 `null` | 随棋盘尺寸变化 | 每 IP 每秒 5 次 |
 | `GET /api/video/updates`（增量推荐） | `since`，Unix 毫秒时间戳 | 全部保留的变化项，不分页或截断 | `{next_since, items}`；每项含 `id` 及仍可用的 `player`、`upload_time`、`state`、`ongoing_tournament`，已删除或缺少元信息时仅含 `id` | 随变化项数量变化 | 每 IP 每 2 秒 1 次 |
 | `GET /api/video/updates/latest` | `since`（可选，默认 0） | 最近修改的 1000 条，含删除 | `{next_since, items, since_index}`；按修改时间降序，前 `since_index` 条为 `updated_at >= since` 的新变更，其余为旧条目 | 随返回条数变化 | 每 IP 每秒 5 次 |
 
 响应大小按本地公开数据快照、当前响应字段和 Django 的 gzip 等级 6 测算，假设实际返回满批条目，不包含 HTTP 头；`1 KiB = 1024` 字节。客户端需发送 `Accept-Encoding: gzip`，数据分布会影响实际压缩率。
 
-区间与解析字段接口的限流按串行爬取、每 IP 平均约 **0.5 Mb/s** 的 gzip 带宽确定，即 62.5 KB/s，约 61 KiB/s。按表中满批样本，持续调用 `abstractbulk`、`infobulk`、`detailbulk`、`staticdetailbatch` 的带宽分别约为 0.35、0.51、0.33、0.29 Mb/s，其中 `infobulk` 按整秒取值，略高于目标。`updates` 的响应大小取决于保留的变化项数量；各接口按表中的请求频率限流，实际带宽随响应大小波动。
+区间与解析字段接口沿用按串行爬取、每 IP 平均约 **0.5 Mb/s** 的 gzip 带宽评估的请求频率限制。新增雷盘等字段后，`detailbulk`、`staticdetailbatch` 的响应大小尚未重新测量；实际带宽随数据变化，并非固定带宽上限。`updates` 的响应大小取决于保留的变化项数量。
+
+`detailbulk` 与 `staticdetailbatch` 均包含 `board, version, cpath, epath, ebspw, etpw`。`board` 使用下文单录像接口相同的 Base64 雷位图格式，缺失时为 `null`；`ebspw`、`etpw` 分别为每次胜利的期望解出 3BV、期望用时（秒），它们变化时也会发布增量通知。
 
 前三个接口的 ID 范围为 `[first, first + count)`：
 

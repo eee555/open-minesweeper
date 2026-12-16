@@ -1,11 +1,18 @@
 import { getDatabase, VIDEO_INFO_STORE_NAME } from '../../src/services/database';
 import type { VideoMetadata } from '../../src/services/videoInfoService';
+import { decodeBoardBitmap } from '../../src/utils/videoBoard';
 
 function parsedVideoRows(rows: Record<string, unknown>[]) {
     return rows.map((row) => ({
         id: Number(row.id),
         ongoing_tournament: row.ongoing_tournament ?? false,
         software: row.software ?? 'e',
+        version: row.version ?? '',
+        board: row.board ?? null,
+        cpath: row.cpath ?? null,
+        epath: row.epath ?? null,
+        ebspw: row.ebspw ?? null,
+        etpw: row.etpw ?? null,
         level: row.level ?? 'b',
         mode: row.mode ?? '00',
         end_time: row.end_time ?? null,
@@ -69,7 +76,7 @@ export function seedVideoInfoCache(rows: Record<string, unknown>[]): void {
         const db = await getDatabase();
         for (const row of parsedVideoRows(rows)) {
             if (row.ongoing_tournament !== false) continue;
-            const data = { ...row };
+            const data = { ...row, board: typeof row.board === 'string' ? decodeBoardBitmap(row.board) : row.board };
             Reflect.deleteProperty(data, 'ongoing_tournament');
             await db.put(VIDEO_INFO_STORE_NAME, { id: row.id, scope: 'public', data });
         }

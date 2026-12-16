@@ -13,12 +13,14 @@
 | 名称 | 完整字段 |
 | --- | --- |
 | `M`：网站元信息 | `id, player, upload_time, state, ongoing_tournament` |
-| `P`：持久化的稳定字段 | `id, software, level, mode, end_time, file_size, timems, bv, left, right, double, left_ce, right_ce, double_ce, path, pluck, flag, op, isl, cell0, cell1, cell2, cell3, cell4, cell5, cell6, cell7, cell8, identifier, tournament_identifier` |
+| `P`：持久化的稳定字段 | `id, software, version, board, level, mode, end_time, file_size, timems, bv, left, right, double, left_ce, right_ce, double_ce, path, cpath, epath, ebspw, etpw, pluck, flag, op, isl, cell0, cell1, cell2, cell3, cell4, cell5, cell6, cell7, cell8, identifier, tournament_identifier` |
 | `B`：原通用摘要 | `id, player, software, level, mode, state, cl, ce, right_ce, timems, bv, upload_time, end_time` |
 | `U`：原个人页摘要 | `id, upload_time, level, mode, timems, bv, state, software, cl, ce, right_ce, file_size, end_time, ongoing_tournament, path, pluck` |
 | `Q`：原数据库列表 | `id, upload_time, player__id, player__realname, timems, bv, bvs, state, level, mode, software, flag, op, isl, path, pluck, left, right, double, left_ce, right_ce, double_ce, cell0, cell1, cell2, cell3, cell4, cell5, cell6, cell7, cell8, left_s, right_s, double_s, left_ces, right_ces, double_ces, flag_s, ioe, thrp, cl_s, ce_s, video__id, video__identifier, video__tournament_identifier, stnb` |
 
 `identifier` 和 `tournament_identifier` 来自 `ExpandVideoModel`，批量接口中使用扁平字段名。`tournament_identifier` 是文件中的比赛标识，不是网站比赛 ID。
+
+`board` 是行主序、每字节低位在前的雷位图，未取得数据时为 `null`。API 使用带补位的标准 Base64；`videoInfoService` 收到响应后只解码一次，`ParsedVideoInfo`、`VideoAbstract` 和 IndexedDB 都保存 `Uint8Array | null`。打开摘要预览时直接从位图计算邻雷数字，不加载 ms-toollib WASM。`VideoAbstractDisplay` 在 description 下方直接内联 `vue3-minesweeper-board` 静态展示，渲染组件及样式按需加载；预览容器宽度为 100%，按雷盘宽高比确定高度，`size="auto"` 通过组件内置 ResizeObserver 自动适配宽高。缺失或无效雷盘不展示。`ebspw`、`etpw` 分别为每次胜利的期望解出 3BV、期望用时（秒），变化时也发布增量通知；Redis 仍仅保存动态快照和 ID 索引。
 
 `cl, ce, bvs, iqg, left_s, right_s, double_s, cl_s, left_ces, right_ces, double_ces, ce_s, flag_s, ioe, thrp, corr, stnb` 由 `videoDisplayFields` 从基础字段恢复，不在 IndexedDB 中重复保存。`bv` 或点击字段为 `null` 时保留未知语义；自定义难度不套用标准难度 STNB 常数。
 
@@ -38,8 +40,8 @@
 | `GET /api/video/review_queue` | `[B]` | `[M]`；继续从数据库查询待审录像 |
 | `GET /api/common/video/{id}/analyzer-info` | `{video: VideoModel全部字段, expanded_video: ExpandVideoModel全部字段, tournament_ids, filename, rankings}` | `{video: M, tournament_ids, filename, rankings}`；前端补全稳定字段，比赛关联和名次仍每次获取 |
 | `GET /api/customranking/pluck` | `{count, players: [{player_id, video_id, mode, pluck, timems, bv, upload_time}]}` | `{count, players: [{player_id, video_id, pluck, upload_time}]}`；`mode, timems, bv` 通过录像缓存补全 |
-| `GET /api/video/infobulk`、`GET /api/video/detailbulk` | 连续 ID 区间的自包含数组，`count` 上限分别为 5000、1000 | 响应字段保持原结构；`count` 上限分别调整为 2000、500，继续用于公开数据导出 |
-| `GET /api/video/query_by_id` | 用户录像的自包含导出数组 | 保持原结构，现有 JSON/CSV 导出无需改变 |
+| `GET /api/video/infobulk`、`GET /api/video/detailbulk` | 连续 ID 区间的自包含数组，`count` 上限分别为 5000、1000 | `detailbulk` 增加 `board, version, cpath, epath, ebspw, etpw`；`count` 上限分别调整为 2000、500，继续用于公开数据导出 |
+| `GET /api/video/query_by_id` | 用户录像的自包含导出数组 | 增加 `board, ebspw, etpw`，保留已有 `version, cpath, epath`；board 为 Base64 或 null |
 | 比赛录像列表、管理员原始模型详情、历史补录响应 | 既有 Schema | 保持原结构及独立查看规则；本轮不放宽比赛数据的访问权限 |
 
 批量解析接口 `staticdetailbatch` 允许读取公开录像；`ongoing_tournament=True` 的录像仅向录像本人返回，staff 身份不提供额外读取权限。原分析器和录像文件接口仍保留各自既有的访问规则。公共 CORS 路径包含 `staticdetailbatch`、`abstractbulk`、`updates` 及 `updates/latest`，以便站外客户端补全录像数据。
@@ -57,11 +59,13 @@
 | 数据库 `saolei-cache` | 版本 1；`meta, user-info` | 版本 2；增加 `video-info`，保留用户表 |
 | `video-info` 行 | 不存在 | `{scope, id, data: P}`，主键 `[scope, id]`，`scope` 索引用于清理当前用户的未公开缓存 |
 | 缓存作用域 | 不存在 | 公开录像：`public`；未公开录像：`user:{登录用户ID}`，仅用户开启后持久化 |
-| 版本元信息 | `meta['storeVersions']` 记录用户表版本 | 同一记录增加 `video-info` 表版本；前端定义变化时清空整个录像表，再记录新版本，不逐行迁移 |
+| 版本元信息 | `meta['storeVersions']` 记录用户表版本 | `video-info` 版本为 3；升级时用游标扫描一次全部作用域，删除缺少 `board, version, cpath, epath, ebspw, etpw` 任一字段或值为 undefined 的行，保留字段齐全的行（包括 null、0 和空版本字符串）。若完整行的 board 为 Base64，则原地转为 Uint8Array；无法转换的行删除。不清理用户表 |
 | `service-config` | 仅用户缓存配置 | 增加 `videoInfoBatchSize=100`、`videoInfoBatchDelay=250`、`videoInfoCacheUnpublished=false`；原配置保留 |
 | `latest-video-since-v1` | 不存在 | 首页最新录像的 `nextSince` 游标；列表与动态字段每次由 `latest` 接口返回，静态字段按需从 IndexedDB 补全；解析失败时忽略并重新开始 |
 
 用户可调批量大小为 1～100，延迟为 250～60000ms；服务层会再次限制非法配置。每次只读取需要的 ID，缓存检查按小块处理，避免扫描全部录像表。批量请求在途去重，并依次发送；网络和存储错误不会留下永久失败的 Promise。
+
+首次加载新缓存版本时，非空录像表的迁移显示全局进度弹窗，按已扫描记录数（包括删除项）显示 `已处理 / 总数`。弹窗在扫描及事务提交期间保持打开，界面更新按 100ms 节流；完成或失败后自动移除。空表及已迁移版本不弹窗，缓存版本仍为 3。进度状态独立于页面组件，初始化过程中开始的迁移也可在应用挂载后接续显示；普通录像下载继续使用菜单栏和表格的窄条。
 
 未公开录像默认实时获取。开启缓存后按当前登录用户保存；关闭后删除当前用户作用域的记录，旧在途响应不能重新落库。登录会话切换后旧任务不返回给新用户。动态元信息不持久化到录像表。
 
@@ -83,6 +87,6 @@
 
 ## 更新与部署
 
-前后端接口需要一起部署。修改稳定字段名称、类型或解析计算含义时，递增前端 `database.ts` 中 `CACHE_STORE_DEFINITIONS['video-info'].version`；需要重算历史数据时先准备数据。用户加载新前端后，`getDatabase()` 会比较本地保存的表版本并整体删除旧录像缓存，再按需下载。普通前端更新无需递增缓存版本；IndexedDB 结构变化才递增 `CACHE_DB_VERSION`。
+前后端接口需要一起部署。修改稳定字段名称、类型或解析计算含义时，递增前端 `database.ts` 中 `CACHE_STORE_DEFINITIONS['video-info'].version` 并更新对应迁移规则；需要重算历史数据时先准备数据。用户加载新前端后，`getDatabase()` 比较本地表版本，再扫描并删除不满足当前字段要求的录像缓存，缺失项按需下载。仅新增字段时不可用默认值伪造已补齐数据；计算或编码含义变化时需调整筛选规则使受影响的记录失效。普通前端更新无需递增缓存版本；IndexedDB 结构变化才递增 `CACHE_DB_VERSION`（当前仍为 2）。
 
 Redis 存量压缩的执行步骤统一见[管理命令文档](../../../vitepress_doc/zh/guide/development/management-commands.md)。
