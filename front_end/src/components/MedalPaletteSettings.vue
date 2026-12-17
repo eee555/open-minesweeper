@@ -143,7 +143,7 @@ async function importConfig(event: Event) {
 const i18nMessages = {
     'zh-cn': { local: {
         title: '勋章配色',
-        description: '默认采用柔和金属。只改变你看到的颜色，不改变成绩、门槛或其他人的设置。星数表示难度，颜色表示成绩档次。',
+        description: '星数表示难度。图标和星星的颜色表示该难度内的成绩档次。你可以为整个档次或单个门槛选色。',
         tier: '色档 {tier}',
         hex: '色档 {tier} 的 HEX 色值',
         resetOne: '默认',
@@ -161,7 +161,7 @@ const i18nMessages = {
     } },
     en: { local: {
         title: 'Medal colors',
-        description: 'Soft metal is the default. Changes affect your view only, not scores, thresholds or other users. Stars show difficulty; colors show score tiers.',
+        description: 'The number of stars shows difficulty. The icon and star color shows the score tier within that difficulty. Choose a color for a whole tier or a single threshold.',
         tier: 'Tier {tier}',
         hex: 'HEX color for tier {tier}',
         resetOne: 'Default',
@@ -179,7 +179,7 @@ const i18nMessages = {
     } },
     es: { local: {
         title: 'Colores de las medallas',
-        description: 'El acabado predeterminado es de metal suave. Los cambios solo afectan a tu pantalla. Las estrellas indican la dificultad y los colores, el nivel alcanzado.',
+        description: 'El número de estrellas indica la dificultad. El color del icono y las estrellas indica el rango de puntuación en esa dificultad. Puedes elegir un color para todo un rango o para un solo umbral.',
         tier: 'Nivel {tier}',
         hex: 'Color hexadecimal del nivel {tier}',
         resetOne: 'Predeterminado',

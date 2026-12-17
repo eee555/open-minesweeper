@@ -3,16 +3,25 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from build_medal_art import prepare
 
 
+ASSETS = Path(__file__).resolve().parents[1] / 'public' / 'assets'
+MEDALS = ASSETS / 'medals'
+MARKS = ASSETS / 'medal-marks'
 EXPECTED = {
     'breakthrough.webp', 'breakthrough-nf.webp', 'speed.webp', 'speed-nf.webp', 'mastery.webp', 'mastery-nf.webp',
     'precision.webp', 'precision-nf.webp', 'precision-three.webp', 'precision-nf-three.webp',
     'registered.webp', 'reviewed.webp', 'levels.webp', 'levels-nf.webp', 'modes.webp', 'saolei.webp', 'shareholder.webp',
+    'weekly-speed-2026-total.webp', 'weekly-speed-2026-best.webp',
 }
+
+
+def assert_medal_budget(test_case):
+    total = sum(path.stat().st_size for root in (MEDALS, MARKS) for path in root.rglob('*') if path.is_file())
+    test_case.assertLessEqual(total, 160 * 1024)
 
 
 class MedalTemplateAlphaTests(unittest.TestCase):
@@ -39,15 +48,12 @@ class MedalTemplateAlphaTests(unittest.TestCase):
 
 class MedalArtBudgetTests(unittest.TestCase):
     def test_shipped_images_fit_the_low_bandwidth_budget(self):
-        root = Path(__file__).resolve().parents[1] / 'public' / 'assets' / 'medals'
-        files = [path for path in root.rglob('*') if path.is_file()]
-        total = 0
+        files = [path for path in MEDALS.rglob('*') if path.is_file()]
         names = set()
         largest = 0
         for path in files:
-            rel = path.relative_to(root)
+            rel = path.relative_to(MEDALS)
             size = path.stat().st_size
-            total += size
             largest = max(largest, size)
             with self.subTest(image=str(rel)):
                 overlay = rel.parts[0] == 'difficulty'
@@ -60,8 +66,62 @@ class MedalArtBudgetTests(unittest.TestCase):
                     image.load()
             names.add(rel.as_posix())
         self.assertEqual(names, EXPECTED | {'difficulty/b.webp', 'difficulty/i.webp', 'difficulty/e.webp'})
-        self.assertLessEqual(total, 160 * 1024)
         self.assertLessEqual(6 * largest, 44 * 1024)
+        assert_medal_budget(self)
+
+
+class MedalMarkTests(unittest.TestCase):
+    def test_2026_awards_keep_the_two_horse_profiles(self):
+        # Percentages of the visible bounding box, covering ears, muzzle and the gap below it.
+        profiles = {
+            'total': ((28, 0, 55, 16), (6, 26, 25, 42), (13, 43, 30, 53)),
+            'best': ((58, 0, 86, 20), (81, 38, 99, 54), (77, 60, 97, 74)),
+        }
+        for award, (ears, muzzle, gap) in profiles.items():
+            with self.subTest(award=award), Image.open(MARKS / f'weekly-speed-2026-{award}.webp') as image:
+                alpha = image.getchannel('A')
+                bounds = alpha.point(lambda value: 255 if value >= 128 else 0).getbbox()
+                self.assertIsNotNone(bounds)
+                profile = alpha.crop(bounds).resize((100, 100), Image.Resampling.BOX)
+                self.assertGreater(ImageStat.Stat(profile.crop(ears)).mean[0], 0.20 * 255)
+                self.assertGreater(ImageStat.Stat(profile.crop(muzzle)).mean[0], 0.40 * 255)
+                self.assertLess(ImageStat.Stat(profile.crop(gap)).mean[0], 0.20 * 255)
+
+    def test_marks_match_the_shipped_series_and_bandwidth_budget(self):
+        files = [path for path in MARKS.rglob('*') if path.is_file()]
+        self.assertEqual({path.relative_to(MARKS).as_posix() for path in files}, EXPECTED)
+        sizes = [path.stat().st_size for path in files]
+        self.assertLessEqual(max(sizes), 8 * 1024)
+        self.assertLessEqual(6 * max(sizes), 44 * 1024)
+        assert_medal_budget(self)
+
+    def test_mask_and_full_color_marks(self):
+        for name in sorted(EXPECTED):
+            with self.subTest(image=name), Image.open(MARKS / name) as image:
+                self.assertEqual(image.format, 'WEBP')
+                self.assertEqual(image.size, (128, 128))
+                self.assertIn('A', image.getbands())
+                alpha = image.getchannel('A')
+                self.assertEqual(alpha.getextrema(), (0, 255))
+                visible = ImageStat.Stat(image.convert('RGB'), mask=alpha).extrema
+                if name == 'saolei.webp':
+                    # Two visible identities require both tonal variation and actual color.
+                    self.assertTrue(any(low < high for low, high in visible))
+                    chroma = ImageChops.difference(image.getchannel('B'), image.getchannel('R'))
+                    self.assertGreater(ImageStat.Stat(chroma, mask=alpha).extrema[0][1], 0)
+                else:
+                    self.assertEqual(visible, [(255, 255)] * 3)
+
+    def test_flagless_variants_have_an_opaque_disc_with_a_central_cutout(self):
+        for name in sorted(name for name in EXPECTED if '-nf' in name):
+            with self.subTest(image=name), Image.open(MARKS / name) as nf, Image.open(MARKS / name.replace('-nf', '')) as plain:
+                disc = nf.getchannel('A')
+                for point in [(64, 6), (64, 121), (6, 64), (121, 64)]:
+                    self.assertGreater(disc.getpixel(point), 192)
+                for point in [(8, 8), (119, 8), (8, 119), (119, 119)]:
+                    self.assertEqual(disc.getpixel(point), 0)
+                self.assertEqual(disc.crop((32, 32, 96, 96)).getextrema(), (0, 255))
+                self.assertGreater(sum(disc.histogram()[128:]), sum(plain.getchannel('A').histogram()[128:]))
 
 
 if __name__ == '__main__':

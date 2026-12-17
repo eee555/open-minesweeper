@@ -84,6 +84,7 @@ describe('player medal subscriptions', () => {
         cy.get('.filters button').eq(1).click();
         cy.get('.medal-row').should('have.length', 1);
         cy.get('.filters button').eq(0).click();
+        cy.get('.stage-node.pending .difficulty').first().should('have.css', 'opacity', '0.55');
         cy.get('.stage-track').first().find('button').last().click();
         cy.get('.medal-detail').should('contain.text', 'Sub1').and('contain.text', 'Not earned');
         cy.get('.stage-node').should('have.length', 12);
@@ -106,6 +107,51 @@ describe('player medal subscriptions', () => {
         cy.then(() => expect(put).to.have.been.calledWith('/api/medal/pins', JSON.stringify({ grant_ids: [] })));
         cy.contains('button', 'Cancel changes').click();
         cy.get('.pin-preview li').should('have.length', 1);
+    });
+
+    it('shows annual awards in the catalog and saves only an earned award to pins', () => {
+        const playerId = 8995 + Cypress.currentRetry;
+        store.player.id = playerId;
+        store.user.id = playerId;
+        const data = summary(false);
+        const total: MedalItem = { ...data.series[0].items[0], code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, manual_only: true, current_value: null, grant_id: 2 };
+        const best: MedalItem = { ...total, code: 'weekly.2026.best', series: MedalSeries.WEEKLY_ANNUAL_BEST, stage: null, grant_id: null, granted_at: null, next_threshold: null };
+        data.series.push({ series: total.series, items: [total] }, { series: best.series, items: [best] });
+        const pinIds = [1, 2];
+        const get = cy.stub($axios, 'get').withArgs(`/api/medal/players/${playerId}`);
+        get.onFirstCall().resolves({ data });
+        get.onSecondCall().resolves({ data: { ...data, pin_ids: pinIds, pins: [...data.pins, total] } });
+        const put = cy.stub($axios, 'put').resolves({ data: { pin_ids: pinIds } });
+        cy.mount(defineComponent({
+            expose: [],
+            render: () => h('div', [h(ProfilePins, { userId: playerId }), h(UserMedalView)]),
+        }), { global: globalOptions() });
+
+        cy.contains('.category-title', 'Competition').parent().within(() => {
+            cy.get('.medal-row').should('have.length', 2);
+            cy.get('.stage-track').should('not.exist');
+            cy.contains('.medal-row', 'Best Single Event Time').within(() => {
+                cy.get('.medal-graphic').should('have.class', 'is-locked');
+                cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/weekly-speed-2026-best.webp?v=2');
+                cy.get('.annual-year').should('have.text', '2026');
+                cy.contains('Awarded by administrators').should('be.visible');
+            });
+        });
+        cy.contains('button', 'Manage pins').click();
+        cy.contains('.medal-row', 'Best Single Event Time').contains('button', 'Add to pins').should('not.exist');
+        cy.contains('.medal-row', 'Highest Total Points').contains('button', 'Add to pins').click();
+        cy.contains('.pin-preview li', 'Highest Total Points').find('.annual-year').should('have.text', '2026');
+        cy.get('.pins .pin').should('have.length', 1);
+        cy.contains('button', 'Save pins').click();
+        cy.wrap(put).should('have.been.calledOnceWithExactly', '/api/medal/pins', JSON.stringify({ grant_ids: pinIds }));
+        cy.contains('button', 'Manage pins').should('be.visible');
+        cy.contains('.pins .pin', 'Highest Total Points').within(() => {
+            cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/weekly-speed-2026-total.webp?v=2');
+            cy.get('.annual-year').should('have.text', '2026');
+        });
+
+        cy.get('.filters button').eq(1).click();
+        cy.contains('.category-title', 'Competition').parent().find('.medal-row').should('have.length', 1).and('contain.text', 'Highest Total Points');
     });
 
     it('updates an already open page and pins after upload processing without reloading', () => {

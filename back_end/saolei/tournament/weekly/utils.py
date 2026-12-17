@@ -1,5 +1,6 @@
 from config.text_choices import MS_TextChoices, Tournament_TextChoices
 
+WEEKLY_CLASSIC_DEFAULT_SCORE = 780_000
 WEEKLY_SCORE_CATEGORIES = {
     Tournament_TextChoices.WeeklyFormat.CLASSIC: 'weekly_classic',
     Tournament_TextChoices.WeeklyFormat.NF: 'weekly_nf',

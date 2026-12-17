@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MedalOverrideInput, StaffMedalDefinition } from './staffMedalService';
-import { fetchStaffMedalCatalog, fetchStaffPlayerMedals, setMedalOverride, staffMedalStages, validMedalOverride } from './staffMedalService';
+import { fetchStaffMedalCatalog, fetchStaffPlayerMedals, setMedalOverride, staffMedalAllowsScope, staffMedalStages, validMedalOverride } from './staffMedalService';
 
 import { MedalDirection, MedalKind, MedalSeries } from '@/utils/medal_const';
 
@@ -63,6 +63,20 @@ describe('staff medal management', () => {
         for (const kind of [MedalKind.MANUAL, MedalKind.EVENT_PLACE, MedalKind.GSC_STAT, MedalKind.GSC_PLACE]) {
             expect(validMedalOverride({ ...input, scope_key: '2026' }, { ...definition, kind }, false)).toBe(true);
         }
+    });
+
+    it('allows unscoped annual awards and cleanup of existing scoped records', () => {
+        const annual = { ...definition, code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, manual_only: true, thresholds: [1] };
+        const award = { ...input, code: annual.code, stage: 1 };
+        const legacy = { ...award, scope_key: '2026' };
+        const revoke = { ...legacy, mode: 'revoke' } as const;
+        expect(staffMedalAllowsScope(annual)).toBe(false);
+        expect(validMedalOverride(award, annual, false)).toBe(true);
+        expect(validMedalOverride(legacy, annual, true, true)).toBe(false);
+        expect(validMedalOverride(revoke, annual, false)).toBe(false);
+        expect(validMedalOverride(revoke, annual, true)).toBe(true);
+        expect(validMedalOverride(revoke, annual, false, true)).toBe(true);
+        expect(validMedalOverride({ ...legacy, mode: 'auto' }, annual, true)).toBe(false);
     });
 
     it('requires an override to restore automatic awards, including removed definitions', () => {

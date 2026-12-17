@@ -17,8 +17,14 @@ export const MedalSeries = {
     MODES: 'o',
     SAOLEI: 'a',
     SHAREHOLDER: 'h',
+    WEEKLY_ANNUAL_TOTAL: 'wt',
+    WEEKLY_ANNUAL_BEST: 'wb',
 } as const;
 export type MedalSeries = typeof MedalSeries[keyof typeof MedalSeries];
+
+export function isWeeklyAnnualSeries(series: string): boolean {
+    return series === MedalSeries.WEEKLY_ANNUAL_TOTAL || series === MedalSeries.WEEKLY_ANNUAL_BEST;
+}
 
 export const MedalKind = {
     PB: 'p',

@@ -67,28 +67,49 @@ describe('shared medal image parts', () => {
 
     it('has localized names and image mappings for every serialized series', async () => {
         const { medalArtUrl, medalSeriesLabel } = await import('./medalService');
+        const codes: Partial<Record<MedalSeries, string>> = {
+            [MedalSeries.WEEKLY_ANNUAL_TOTAL]: 'weekly.2026.total',
+            [MedalSeries.WEEKLY_ANNUAL_BEST]: 'weekly.2026.best',
+        };
         for (const series of Object.values(MedalSeries)) {
             expect(medalSeriesLabel(series, 'en')).not.toBe(series);
+            expect(medalSeriesLabel(series, 'es')).not.toBe(series);
             expect(medalSeriesLabel(series, 'zh-cn')).not.toBe(series);
-            const url = medalArtUrl(series, 'catalog.item', 1);
+            const url = medalArtUrl(series, codes[series] ?? 'catalog.item', 1);
             if (url === undefined || url === '') throw new Error(`Missing medal image mapping: ${series}`);
-            expect(url).toMatch(/^\/assets\/medals\/[\w-]+\.webp\?v=6$/);
+            expect(url).toMatch(/^\/assets\/medal-marks\/[\w-]+\.webp\?v=\d+$/);
             const [assetPath] = url.split('?');
             expect(existsSync(new URL(`../../public${assetPath}`, import.meta.url))).toBe(true);
         }
     });
 
-    it('reuses one gold base and draws the number in the page', async () => {
+    it('maps the two annual icons and year for the matching 2026 codes and display stage', async () => {
+        const { medalArtUrl, medalArtYear, medalDisplayName, medalSeriesFromCode } = await import('./medalService');
+        const { WEEKLY_ANNUAL_TOTAL, WEEKLY_ANNUAL_BEST } = MedalSeries;
+        expect(medalArtUrl(WEEKLY_ANNUAL_TOTAL, 'weekly.2026.total', null)).toBeUndefined();
+        expect(medalArtYear(WEEKLY_ANNUAL_TOTAL, 'weekly.2026.total', null)).toBeUndefined();
+        expect(medalArtUrl(WEEKLY_ANNUAL_TOTAL, 'weekly.2026.total', 0)).toBeUndefined();
+        expect(medalArtUrl(WEEKLY_ANNUAL_BEST, 'weekly.2026.total', 1)).toBeUndefined();
+        expect(medalArtUrl(WEEKLY_ANNUAL_TOTAL, 'weekly.2037.total', 1)).toBeUndefined();
+        expect(medalSeriesFromCode('weekly.2037.total')).toBe('');
+        expect(medalSeriesFromCode('weekly.2026.best')).toBe(WEEKLY_ANNUAL_BEST);
+        expect(medalArtUrl(WEEKLY_ANNUAL_TOTAL, 'weekly.2026.total', 1)).toBe('/assets/medal-marks/weekly-speed-2026-total.webp?v=2');
+        expect(medalArtUrl(WEEKLY_ANNUAL_BEST, 'weekly.2026.best', 1)).toBe('/assets/medal-marks/weekly-speed-2026-best.webp?v=2');
+        expect(medalArtYear(WEEKLY_ANNUAL_BEST, 'weekly.2026.best', 1)).toBe(2026);
+        expect(medalDisplayName(WEEKLY_ANNUAL_BEST, 'weekly.2026.best', 1, 'zh-cn')).toBe('2026年竞速打卡赛·最好单次成绩');
+    });
+
+    it('shares the series mark across difficulties and formats its threshold separately', async () => {
         const { medalArtPlate, medalArtUrl } = await import('./medalService');
-        expect(medalArtUrl(MedalSeries.SPEED, 'ability.bvs.e', 50000)).toBe('/assets/medals/speed.webp?v=6');
-        expect(medalArtUrl(MedalSeries.SPEED, 'ability.bvs.b', 15000)).toBe('/assets/medals/speed.webp?v=6');
+        expect(medalArtUrl(MedalSeries.SPEED, 'ability.bvs.e', 50000)).toBe('/assets/medal-marks/speed.webp?v=1');
+        expect(medalArtUrl(MedalSeries.SPEED, 'ability.bvs.b', 15000)).toBe('/assets/medal-marks/speed.webp?v=1');
         expect(medalArtPlate(MedalSeries.SPEED, 50000)).toBe('5');
         expect(medalArtPlate(MedalSeries.SPEED, 15000)).toBe('1.5');
         expect(medalArtPlate(MedalSeries.BREAKTHROUGH, 20000)).toBe('20');
         expect(medalArtPlate(MedalSeries.REGISTERED, 1)).toBe('');
         expect(medalArtPlate(MedalSeries.SHAREHOLDER, 1000)).toBe('1000');
-        expect(medalArtUrl(MedalSeries.REGISTERED, 'novice.realname', 1)).toBe('/assets/medals/registered.webp?v=6');
-        expect(medalArtUrl(MedalSeries.SHAREHOLDER, 'shareholder.origin', 1000)).toBe('/assets/medals/shareholder.webp?v=6');
+        expect(medalArtUrl(MedalSeries.REGISTERED, 'novice.realname', 1)).toBe('/assets/medal-marks/registered.webp?v=1');
+        expect(medalArtUrl(MedalSeries.SHAREHOLDER, 'shareholder.origin', 1000)).toBe('/assets/medal-marks/shareholder.webp?v=1');
         expect(medalArtUrl(MedalSeries.SPEED, 'ability.bvs.e', null)).toBeUndefined();
         expect(medalArtUrl('unknown', 'unknown', 1)).toBeUndefined();
     });

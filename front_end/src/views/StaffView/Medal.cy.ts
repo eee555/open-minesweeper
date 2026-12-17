@@ -105,6 +105,19 @@ describe('staff medal management', () => {
         cy.get('.override-form button[type=submit]').should('be.enabled');
     });
 
+    it('hides both restore controls for an annual award with a manual override', () => {
+        const annual = { ...definition, code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, manual_only: true, thresholds: [1] };
+        const data = player();
+        data.overrides = [{ id: 1, definition_code: annual.code, scope_key: '', mode: 'grant', stage: 1, reason: 'Annual award', actor_id: 7, updated_at: '2027-01-05' }];
+        cy.intercept('GET', '/api/medal/staff/catalog', [annual]);
+        cy.intercept('GET', '/api/medal/staff/players/42', data);
+        mountMedals();
+        loadPlayer();
+        selectMedal(annual.code);
+        cy.get('select[aria-label="Action"]').should('have.value', 'grant').find('option[value=auto]').should('not.exist');
+        cy.get('[data-cy=overrides]').should('contain', annual.code).find('button').should('not.exist');
+    });
+
     it('restores a deleted definition override in its exact scope and explains background recalculation', () => {
         const data = player();
         data.overrides = [{ id: 1, definition_code: 'deleted.medal', scope_key: '2026-autumn', mode: 'grant', stage: 10, reason: 'Old award', actor_id: 7, updated_at: '2026-10-23' }];

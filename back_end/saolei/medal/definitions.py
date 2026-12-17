@@ -3,7 +3,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from config.text_choices import Medal_TextChoices
-from .utils import basic_definitions, SHAREHOLDER_CODE, SHAREHOLDER_THRESHOLDS
+from .utils import basic_definitions, SHAREHOLDER_CODE, SHAREHOLDER_THRESHOLDS, WEEKLY_ANNUAL_CODES
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,10 @@ class MedalRule:
     active: bool = True
     annotation: str = ''
     bv_min: int | None = None
+
+    @property
+    def manual_only(self):
+        return self.code in WEEKLY_ANNUAL_CODES
 
     def __post_init__(self):
         object.__setattr__(self, 'thresholds', tuple(self.thresholds))

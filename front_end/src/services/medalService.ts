@@ -9,7 +9,7 @@ import { resolveContentLanguage } from '@/i18n/language';
 import en from '@/i18n/locales/en';
 import es from '@/i18n/locales/es';
 import zhCn from '@/i18n/locales/zh-cn';
-import { MedalSeries } from '@/utils/medal_const';
+import { isWeeklyAnnualSeries, MedalSeries } from '@/utils/medal_const';
 import type { MedalDirection } from '@/utils/medal_const';
 
 export interface MedalItem {
@@ -27,6 +27,7 @@ export interface MedalItem {
     tournament_id: number | null;
     rank: number | null;
     hidden: boolean;
+    manual_only?: boolean;
     annotation: string;
     grant_id: number | null;
     scope_key: string;
@@ -321,7 +322,7 @@ function trimScaled(stage: number, scale: number) {
 }
 
 export function medalStageLabel(series: string, stage: number | null): string {
-    if (stage == null || noviceSeries.has(series)) return '';
+    if (stage == null || noviceSeries.has(series) || isWeeklyAnnualSeries(series)) return '';
     if (timeSeries.has(series)) return `${zhCn.medal.sub}${stage / 1000}`;
     if (speedSeries.has(series)) return trimScaled(stage, 10000);
     if (precisionSeries.has(series)) return trimScaled(stage, 100000);
@@ -391,9 +392,14 @@ const medalCodeSeries = [
 
 const medalSeriesByCodePrefix = [...medalCodeSeries].sort((left, right) => right[0].length - left[0].length);
 
+const weeklyAnnualArt = new Map<string, { series: MedalSeries; year: number; file: string }>([
+    ['weekly.2026.total', { series: MedalSeries.WEEKLY_ANNUAL_TOTAL, year: 2026, file: 'weekly-speed-2026-total' }],
+    ['weekly.2026.best', { series: MedalSeries.WEEKLY_ANNUAL_BEST, year: 2026, file: 'weekly-speed-2026-best' }],
+]);
+
 export function medalSeriesFromCode(code: string): string {
     const matched = medalSeriesByCodePrefix.find(([prefix]) => code.startsWith(prefix));
-    return matched?.[1] ?? '';
+    return weeklyAnnualArt.get(code)?.series ?? matched?.[1] ?? '';
 }
 
 const medalArtFolder: Record<string, string> = {
@@ -436,9 +442,24 @@ export function medalArtPlate(series: string, stage: number | null): string {
     return '';
 }
 
+function weeklyArtForStage(series: string, code: string, stage: number | null) {
+    const annual = weeklyAnnualArt.get(code);
+    return stage === 1 && annual?.series === series ? annual : undefined;
+}
+
+export function medalArtYear(series: string, code: string, stage: number | null): number | undefined {
+    return weeklyArtForStage(series, code, stage)?.year;
+}
+
+export function medalMarkFamily(series: string): 'ability' | 'novice' | 'commemorative' {
+    if (noviceSeries.has(series)) return 'novice';
+    if (series === MedalSeries.SHAREHOLDER || isWeeklyAnnualSeries(series)) return 'commemorative';
+    return 'ability';
+}
+
 export function medalArtUrl(series: string, code: string, stage: number | null): string | undefined {
-    const folder = medalArtFolder[series];
-    if (!folder || stage == null || !code) return undefined;
-    // One approved template per series; score colors and CSS numbers are applied by the frontend.
-    return `${import.meta.env.BASE_URL}assets/medals/${folder}.webp?v=6`;
+    const annual = isWeeklyAnnualSeries(series);
+    const file = annual ? weeklyArtForStage(series, code, stage)?.file : medalArtFolder[series];
+    if (typeof file !== 'string' || stage == null || !code) return undefined;
+    return `${import.meta.env.BASE_URL}assets/medal-marks/${file}.webp?v=${annual ? 2 : 1}`;
 }

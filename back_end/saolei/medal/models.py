@@ -41,6 +41,7 @@ class MedalGrant(models.Model):
         indexes = [
             models.Index(fields=['user', 'definition_code'], name='medal_grant_user_code_idx'),
             models.Index(fields=['user', 'revoked_at'], name='medal_grant_user_revoked_idx'),
+            models.Index(fields=['definition_code'], name='medal_grant_code_idx'),
         ]
 
 
