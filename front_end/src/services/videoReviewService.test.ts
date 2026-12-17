@@ -55,6 +55,12 @@ describe('administrator video review requests', () => {
         vi.mocked(fetchVideoInfos).mockResolvedValue(metadata.map((row): ParsedVideoInfo & VideoMetadata => ({
             ...row,
             software: 'e',
+            version: '',
+            board: null,
+            cpath: null,
+            epath: null,
+            ebspw: null,
+            etpw: null,
             level: 'b',
             mode: '00',
             end_time: null,

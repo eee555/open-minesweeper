@@ -6,10 +6,13 @@ import { serviceConfig } from './store';
 import $axios from '@/http';
 import type { MS_Mode, MS_Software } from '@/utils/ms_const';
 import { VideoAbstract } from '@/utils/videoabstract';
+import { decodeBoardBitmap } from '@/utils/videoBoard';
 
 export interface ParsedVideoInfo {
     id: number;
     software: MS_Software;
+    version: string;
+    board: Uint8Array | null;
     level: string;
     mode: MS_Mode;
     end_time: string | null;
@@ -23,6 +26,10 @@ export interface ParsedVideoInfo {
     right_ce: number | null;
     double_ce: number | null;
     path: number | null;
+    cpath: number | null;
+    epath: number | null;
+    ebspw: number | null;
+    etpw: number | null;
     pluck: number | null;
     flag: number | null;
     op: number | null;
@@ -39,6 +46,8 @@ export interface ParsedVideoInfo {
     identifier: string;
     tournament_identifier: string[];
 }
+
+type ParsedVideoInfoResponse = Omit<ParsedVideoInfo, 'board'> & { board: string | null; ongoing_tournament: boolean };
 
 export interface VideoMetadata {
     id: number;
@@ -248,7 +257,8 @@ async function processBatch(): Promise<void> {
     try {
         // Invalidate after earlier batches finish so an older in-flight response cannot restore stale data.
         await invalidateCached(entries.filter(([, request]) => request.refresh).map(([, request]) => request.row), first.viewer);
-        const { data } = await $axios.get<(ParsedVideoInfo & { ongoing_tournament: boolean })[]>('/api/video/staticdetailbatch', { params: { ids: entries.map(([, request]) => request.row.id).join(',') } });
+        const response = await $axios.get<ParsedVideoInfoResponse[]>('/api/video/staticdetailbatch', { params: { ids: entries.map(([, request]) => request.row.id).join(',') } });
+        const data = response.data.map((row) => ({ ...row, board: row.board === null ? null : decodeBoardBitmap(row.board) }));
         await writeCached(data.filter((row) => !row.ongoing_tournament), PUBLIC_VIEWER);
         await writeCached(data.filter((row) => row.ongoing_tournament), first.viewer);
         const found = new Map(data.map((row) => [row.id, row]));

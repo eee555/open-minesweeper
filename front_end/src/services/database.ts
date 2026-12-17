@@ -1,5 +1,8 @@
 import type { DBSchema, IDBPDatabase, IDBPTransaction } from 'idb';
 import { openDB } from 'idb';
+import { readonly, shallowRef } from 'vue';
+
+import { migrateVideoInfoCacheRow } from './videoInfoCache';
 
 export const CACHE_DB_NAME = 'saolei-cache';
 export const CACHE_DB_VERSION = 2;
@@ -15,6 +18,7 @@ interface CacheStoreDefinition {
     name: string;
     keyPath: string | readonly string[];
     version: number;
+    migrateRowOnVersionChange?: (row: unknown) => unknown;
     indexes?: readonly {
         name: string;
         keyPath: string | readonly string[];
@@ -30,6 +34,14 @@ interface CacheRowColumnDefinition {
 }
 
 export type CacheRowSchema = Record<string, CacheRowColumnDefinition>;
+
+export interface CacheMigrationProgress {
+    completed: number;
+    total: number;
+}
+
+const migrationProgress = shallowRef<CacheMigrationProgress | null>(null);
+export const cacheMigrationProgress = readonly(migrationProgress);
 
 /**
  * 前端缓存数据库维护说明：
@@ -60,7 +72,9 @@ export type CacheRowSchema = Record<string, CacheRowColumnDefinition>;
  *
  * 5. CACHE_STORE_DEFINITIONS.version 是兜底清空开关：
  *    - 当某个 store 的缓存无法或不值得迁移时，递增该 store 的 version。
- *    - getDatabase 会只清空 version 变化的 store，并保留其他 store。
+ *    - getDatabase 默认只清空 version 变化的 store，并保留其他 store。
+ *    - 配置 migrateRowOnVersionChange 时仅扫描一次，转换完整行并删除返回 undefined 的行。
+ *    - 非空扫描通过 cacheMigrationProgress 报告已处理条数；界面更新间隔至少 100ms，完成和失败均清理状态。
  *
  * 6. meta store 是内部 key-value 元信息表：
  *    - storeVersions 记录各 store 的兜底缓存版本。
@@ -74,12 +88,12 @@ export const CACHE_STORE_DEFINITIONS = {
         // Bumped when the public user fields gained verified; old rows lack the field.
         version: 2,
     },
-    // Video fields deliberately have no row schema: upgrades clear this store instead of reading/migrating all rows.
+    // Keep complete parsed entries during upgrades; never fabricate missing replay fields.
     [VIDEO_INFO_STORE_NAME]: {
         name: VIDEO_INFO_STORE_NAME,
         keyPath: ['scope', 'id'],
-        // Bump with frontend releases that change cached video field definitions or semantics.
-        version: 2,
+        version: 3,
+        migrateRowOnVersionChange: migrateVideoInfoCacheRow,
         indexes: [{ name: 'scope', keyPath: 'scope' }],
     },
 } as const;
@@ -181,20 +195,49 @@ function getStoreNames() {
     return Object.keys(CACHE_STORE_DEFINITIONS) as CacheStoreName[];
 }
 
-async function clearVersionChangedStores(
+async function migrateVersionChangedStores(
     db: IDBPDatabase<SaoleiCacheDB>,
     previousVersions: StoreVersionMap,
 ) {
-    const storesToClear = Object.entries(CACHE_STORE_SCHEMA_VERSIONS).filter(
+    const changedStores = Object.entries(CACHE_STORE_SCHEMA_VERSIONS).filter(
         ([storeName, version]) => previousVersions[storeName as CacheStoreName] !== version,
     );
 
-    await Promise.all(storesToClear.map(async ([storeName]) => {
+    await Promise.all(changedStores.map(async ([storeName]) => {
+        const definition: CacheStoreDefinition = CACHE_STORE_DEFINITIONS[storeName as CacheStoreName];
         const tx = db.transaction(storeName as CacheStoreName, 'readwrite');
         const { store } = tx;
 
-        await store.clear();
-        await tx.done;
+        if (definition.migrateRowOnVersionChange === undefined) {
+            await store.clear();
+            await tx.done;
+        } else {
+            // Handle the completion promise even when a cursor operation rejects first.
+            void tx.done.catch(() => undefined);
+            try {
+                const total = await store.count();
+                let completed = 0;
+                let lastUpdate = performance.now();
+                if (total > 0) migrationProgress.value = { completed, total };
+                let cursor = await store.openCursor();
+                while (cursor) {
+                    const previous: unknown = cursor.value;
+                    const migrated = definition.migrateRowOnVersionChange(previous);
+                    if (migrated === undefined) await cursor.delete();
+                    else if (migrated !== previous) await cursor.update(migrated);
+                    completed++;
+                    const now = performance.now();
+                    if (completed === total || now - lastUpdate >= 100) {
+                        migrationProgress.value = { completed, total };
+                        lastUpdate = now;
+                    }
+                    cursor = await cursor.continue();
+                }
+                await tx.done;
+            } finally {
+                migrationProgress.value = null;
+            }
+        }
     }));
     await db.put(META_STORE_NAME, CACHE_STORE_SCHEMA_VERSIONS, STORE_VERSIONS_KEY);
 }
@@ -337,7 +380,7 @@ async function ensureStoreVersions(db: IDBPDatabase<SaoleiCacheDB>) {
 
         if (!storeVersionsChecked) {
             const previousVersions = ((await db.get(META_STORE_NAME, STORE_VERSIONS_KEY)) as StoreVersionMap | undefined) ?? {};
-            await clearVersionChangedStores(db, previousVersions);
+            await migrateVersionChangedStores(db, previousVersions);
             storeVersionsChecked = true;
         }
 

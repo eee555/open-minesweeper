@@ -6,14 +6,23 @@ import { compileVideoExpression, createVideoExpressionContext, evaluateVideoExpr
 const makeVideo = (level = 'e') => new VideoAbstract({ id: 7, level, mode: '00', timems: 40000, bv: 100, software: 'a', right_ce: 0, upload_time: new Date('2026-01-01T00:00:00Z') });
 
 describe('video summary expressions', () => {
-    it('covers instance fields without exposing getters or methods', () => {
+    it('covers scalar instance fields without exposing the board, getters or methods', () => {
         const video = makeVideo();
-        const names = Object.keys(video);
+        const names = Object.keys(video).filter((name) => name !== 'board');
         expect([...videoExpressionFields].sort()).toEqual(names.sort());
         expect(compileVideoExpression('displayStat(timems)').expression).toBeUndefined();
+        expect(compileVideoExpression('board').expression).toBeUndefined();
         for (const field of Object.getOwnPropertyNames(VideoAbstract.prototype).filter((name) => name !== 'constructor')) {
             expect(compileVideoExpression(field).expression).toBeUndefined();
             expect(Object.hasOwn(createVideoExpressionContext(video), field)).toBe(false);
+        }
+    });
+
+    it('reads the new parser metrics and version, including valid zero values', () => {
+        const video = Object.assign(makeVideo(), { version: '1.6.4', cpath: 0, epath: 20, ebspw: 12.5, etpw: 3.25 });
+        const context = createVideoExpressionContext(video);
+        for (const field of ['version', 'cpath', 'epath', 'ebspw', 'etpw'] as const) {
+            expect(evaluateVideoExpression(compileVideoExpression(field), context)).toMatchObject({ value: video[field], missing: false });
         }
     });
 

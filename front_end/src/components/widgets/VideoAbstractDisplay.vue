@@ -24,6 +24,9 @@
             </div>
         </dl>
     </div>
+    <div v-if="board !== undefined" class="video-board-preview" :style="{ aspectRatio: `${board[0].length} / ${board.length}` }" role="img" :aria-label="t('local.board')" data-cy="video-board-preview">
+        <MinesweeperBoard class="video-board-preview__board" :board="board" size="auto" />
+    </div>
     <span v-if="loading" class="text-secondary">{{ t('local.loading') }}</span>
     <span v-else-if="failed" class="text-secondary">{{ t('local.unavailable') }}</span>
 </template>
@@ -32,7 +35,7 @@
 import '@/styles/descriptions.css';
 import '@/styles/layout.css';
 import type { PropType } from 'vue';
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import SoftwareIcon from './SoftwareIcon.vue';
@@ -49,6 +52,7 @@ import { CustomLevel } from '@/utils/customlevel';
 import { isStandardLevel, MS_Softwares, MS_State } from '@/utils/ms_const';
 import { VideoAbstract } from '@/utils/videoabstract';
 import type { VideoAbstractData } from '@/utils/videoabstract';
+import { decodeVideoBoard } from '@/utils/videoBoard';
 import { createVideoExpressionContext } from '@/utils/videoExpression';
 
 const props = defineProps({
@@ -60,11 +64,26 @@ const props = defineProps({
 });
 
 const loadedFields = shallowRef<VideoDisplayFields>();
+const MinesweeperBoard = defineAsyncComponent(async () => {
+    const [, boardModule] = await Promise.all([import('@putianyi888/vue3-minesweeper-board/style.css'), import('@putianyi888/vue3-minesweeper-board')]);
+    return boardModule.MinesweeperBoard;
+});
 const loading = ref(false);
 const failed = ref(false);
-const resolvedVideo = computed(() => (props.video instanceof VideoAbstract
-    ? props.video
-    : { ...loadedFields.value, ...props.video, bv: props.video?.bv ?? loadedFields.value?.bv ?? NaN }));
+const resolvedVideo = computed(() => {
+    if (props.video instanceof VideoAbstract) {
+        if (loadedFields.value === undefined) return props.video;
+        return new VideoAbstract({
+            ...loadedFields.value,
+            bv: loadedFields.value.bv ?? NaN,
+            upload_time: props.video.upload_time,
+            state: props.video.state,
+            player_id: props.video.player_id,
+            ongoing_tournament: props.video.ongoing_tournament,
+        });
+    }
+    return { ...loadedFields.value, ...props.video, bv: props.video?.bv ?? loadedFields.value?.bv ?? NaN };
+});
 
 watch(() => [props.id ?? props.video?.id, props.video] as const, ([id, video], _, onCleanup) => {
     let active = true;
@@ -74,7 +93,7 @@ watch(() => [props.id ?? props.video?.id, props.video] as const, ([id, video], _
     loadedFields.value = undefined;
     loading.value = false;
     failed.value = false;
-    if (id == null || id <= 0 || video instanceof VideoAbstract) return;
+    if (id == null || id <= 0 || (video instanceof VideoAbstract && video.board !== undefined)) return;
     loading.value = true;
     void fetchVideoInfo(id).then((row) => {
         if (active) loadedFields.value = videoDisplayFields(row);
@@ -97,6 +116,10 @@ const statistics = computed(() => (resolvedVideo.value instanceof VideoAbstract
         timems: resolvedVideo.value.timems ?? NaN,
         bv: resolvedVideo.value.bv,
     })));
+const board = computed(() => {
+    const video = statistics.value;
+    return video.board == null ? undefined : decodeVideoBoard(video.level, video.board);
+});
 
 const { columns: descriptionColumns } = videoDescriptionStore;
 const descriptionItems = computed(() => descriptionColumns.value.map((column) => ({ ...prepareVideoColumn(column), width: column.width })));
@@ -127,14 +150,17 @@ const levelLabel = computed(() => {
 
 const i18nMessages = {
     'zh-cn': { local: {
+        board: '录像雷盘预览',
         loading: '正在获取录像信息…',
         unavailable: '录像信息暂不可用',
     } },
     en: { local: {
+        board: 'Replay board preview',
         loading: 'Loading video information…',
         unavailable: 'Video information is unavailable',
     } },
     es: { local: {
+        board: 'Vista previa del tablero',
         loading: 'Cargando información del video…',
         unavailable: 'La información del video no está disponible',
     } },
@@ -143,6 +169,13 @@ const { t } = useI18n({ messages: i18nMessages });
 </script>
 
 <style scoped>
+.video-board-preview {
+    width: 100%;
+    margin-top: 5px;
+}
+.video-board-preview__board {
+    pointer-events: none;
+}
 .video-abstract-description-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }

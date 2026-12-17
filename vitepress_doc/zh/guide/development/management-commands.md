@@ -480,7 +480,7 @@ python manage.py backfill_video_hashes --start 10000 --end 20000 --step 10
 
 `VideoModel.cpath`、`epath` 分别保存 ms-toollib 的 `c_path`、`e_path`，均为可空浮点数，沿用每格 16 像素的归一化单位。新增录像直接写入，存量录像迁移后为 `NULL`，运行本命令可重新解析并回填；单纯添加字段不会自动回算。部署时先运行 `python manage.py makemigrations videomanager` 和 `python manage.py migrate`，再按需刷新指定 ID 区间。
 
-`VideoModel.ebspw`、`etpw` 分别保存 ms-toollib 的 `expected_bbbv_solved_per_win`、`expected_time_per_win`，后者单位为秒。它们复用 pLuck 分析，未计算或结果为非有限数、负数时保存为 `NULL`，有效的零值保留。新增录像直接写入；存量录像迁移后手动运行 `python manage.py refresh_videos` 全量回填，不依赖增量通知。这两个字段本身不触发增量更新；刷新过程中其他字段的通知规则不变。指定 `--skip-pluck` 时保留原有 `pluck`、`ebspw`、`etpw`，不会回填这三个字段。
+`VideoModel.ebspw`、`etpw` 分别保存 ms-toollib 的 `expected_bbbv_solved_per_win`、`expected_time_per_win`，后者单位为秒。它们复用 pLuck 分析，未计算或结果为非有限数、负数时保存为 `NULL`，有效的零值保留。新增录像直接写入；存量录像迁移后手动运行 `python manage.py refresh_videos` 全量回填。详情接口及浏览器缓存已包含这两个字段，字段实际变化时也发布增量通知。指定 `--skip-pluck` 时保留原有 `pluck`、`ebspw`、`etpw`，不会回填这三个字段。
 
 已知解析异常会报告 ID 并跳过；其他错误会停止命令，回滚当前条的数据库写入，此前完成的刷新和已写入 Redis 的内容不回滚。此命令不替代排行榜全量重建；需要重算录像计数时另行使用 `refresh_video_counts`。
 

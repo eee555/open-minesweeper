@@ -12,7 +12,7 @@ import { VideoAbstract } from '@/utils/videoabstract';
 import { mockVideoInfo } from '@cy/support/videoInfo';
 
 function mountLink(id: number | null | undefined, software?: MS_Software, showTooltip = true) {
-    const video = software !== undefined && id != null && id > 0 ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c' }) : undefined;
+    const video = software !== undefined && id != null && id > 0 ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c', board: null }) : undefined;
     cy.mount(defineComponent({
         expose: [],
         render: () => h(VideoPreviewLink, { id, software, video, showTooltip }, () => '12.345'),
@@ -20,7 +20,7 @@ function mountLink(id: number | null | undefined, software?: MS_Software, showTo
 }
 
 function mountLinkInText(id: number, software?: MS_Software) {
-    const video = software !== undefined ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c' }) : undefined;
+    const video = software !== undefined ? new VideoAbstract({ id, software, level: 'b', mode: '00', timems: 12345, bv: 4, state: 'c', board: null }) : undefined;
     cy.mount(defineComponent({
         expose: [],
         render: () => h('p', { 'data-cy': 'sentence' }, [
@@ -157,12 +157,15 @@ describe('<VideoPreviewLink />', () => {
 
     it('discards late data after the linked video changes', () => {
         mockVideoInfo([{ id: 42, software: 'a' }, { id: 43, software: 'r' }]);
+        const lateResponse = Promise.withResolvers<undefined>();
         let requested = false;
         cy.intercept('GET', '**/api/video/staticdetailbatch*', (request) => {
             requested = true;
-            const id = Number(String(request.query.ids).split(',')[0]);
-            request.reply({ delay: id === 42 ? 500 : 0, body: [{ id, software: id === 42 ? 'a' : 'r', ongoing_tournament: false }] });
-        }).as('parsedVideoInfo');
+            // Keep the shared fixture response intact and hold the old video until the link changes.
+            if (String(request.query.ids).split(',').includes('42')) {
+                request.on('before:response', () => lateResponse.promise);
+            }
+        });
         const Link = defineComponent({
             props: { id: { type: Number, default: 42 } },
             setup: (props) => () => h(VideoPreviewLink, { id: props.id }, () => '12.345'),
@@ -173,6 +176,9 @@ describe('<VideoPreviewLink />', () => {
         });
         cy.get<ComponentWrapper<typeof Link>>('@vue').then((wrapper) => wrapper.setProps({ id: 43 }));
         cy.get('.video-preview-link').should('have.attr', 'href', '#/video/43');
+        cy.then(() => {
+            lateResponse.resolve(undefined);
+        });
         cy.get('.video-preview-software').should('have.attr', 'title', i18n.global.t('software.r'));
         cy.get('@videoMetadata.all').should('have.length', 0);
     });
