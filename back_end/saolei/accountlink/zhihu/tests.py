@@ -1,14 +1,19 @@
-import io
+import errno
 import json
-from unittest.mock import patch
+import socket
+import ssl
+from unittest.mock import Mock, patch
+from urllib.error import URLError
 
 from django.tasks import TaskResultStatus
-from django.test import Client, override_settings, TestCase
+from django.test import Client, override_settings, SimpleTestCase, TestCase
 from django.utils import timezone
 from django_tasks_db.models import DBTaskResult
 from zhihu_api import ZhihuClient
 
 from userprofile.models import UserProfile
+from utils.exceptions import ExceptionToResponse
+from .client import fetch_profile
 from .services import refresh_profile
 from .tasks import enqueue_profile_refresh, task_refresh_zhihu_profile
 from ..models import AccountLinkQueue, AccountZhihu
@@ -19,25 +24,24 @@ IDENTIFIER = '000000000000000000000000000000ab'
 BASE = '/api/accountlink/zhihu'
 
 
-class ReaderResponse(io.BytesIO):
+class CurlResponse:
     def __init__(self, member, status=200):
-        body = {'code': status, 'data': {'content': json.dumps(member)}}
-        super().__init__(json.dumps(body).encode())
-        self.status = status
+        self.content = json.dumps(member).encode()
+        self.status_code = status
 
 
-class ReaderOpener:
+class CurlSession:
     def __init__(self, member, status=200, before_response=None):
         self.member = member
         self.status = status
         self.before_response = before_response
         self.requests = []
 
-    def open(self, request, timeout):
-        self.requests.append(request)
+    def get(self, url, headers, timeout):
+        self.requests.append((url, dict(headers), timeout))
         if self.before_response is not None:
             self.before_response()
-        return ReaderResponse(self.member, self.status)
+        return CurlResponse(self.member, self.status)
 
 
 @override_settings(RATELIMIT_ENABLE=False, SESSION_COOKIE_SECURE=False, TASKS={'default': {'BACKEND': 'django_tasks_db.DatabaseBackend', 'QUEUES': ['default']}})
@@ -47,8 +51,8 @@ class ZhihuAccountTests(TestCase):
         self.other = UserProfile.objects.create_user(username='zhihu-other', email='other@example.test')
         self.staff = UserProfile.objects.create_user(username='zhihu-staff', email='staff@example.test', is_staff=True)
         self.client = Client(enforce_csrf_checks=True)
-        self.opener = ReaderOpener({'id': IDENTIFIER, 'url_token': 'current-profile', 'name': '知乎昵称'})
-        sdk = ZhihuClient(opener=self.opener, retries=0, reader_min_interval=0)
+        self.session = CurlSession({'id': IDENTIFIER, 'url_token': 'current-profile', 'name': '知乎昵称'})
+        sdk = ZhihuClient(curl_session=self.session, reader_min_interval=0)
         factory = patch('accountlink.zhihu.client.zhihu_client', return_value=sdk)
         self.factory = factory.start()
         self.addCleanup(factory.stop)
@@ -154,7 +158,7 @@ class ZhihuAccountTests(TestCase):
         self.assertEqual(self.moderate(identifier=second).status_code, 409)
         self.assertEqual(list(AccountZhihu.objects.values_list('pk', flat=True)), [IDENTIFIER])
 
-    def test_profile_task_parses_real_sdk_reader_response_and_updates_optional_name(self):
+    def test_profile_task_parses_real_sdk_curl_response_and_updates_optional_name(self):
         self.bind()
         result = task_refresh_zhihu_profile.call(*self.task_args())
         self.assertEqual(result['status'], 'UPDATED')
@@ -162,9 +166,10 @@ class ZhihuAccountTests(TestCase):
         self.assertEqual(self.account.name, '知乎昵称')
         self.assertEqual(self.account.url_token, 'current-profile')
         self.assertIsNotNone(self.account.update_time)
-        request = self.opener.requests[0]
-        self.assertTrue(request.full_url.startswith('https://r.jina.ai/http://www.zhihu.com/api/v4/members/' + IDENTIFIER))
-        self.opener.member.update(name=None, url_token='renamed-profile')
+        url, headers, _ = self.session.requests[0]
+        self.assertEqual(url, f'https://www.zhihu.com/api/v4/members/{IDENTIFIER}?include=id,url_token,name')
+        self.assertNotIn('User-Agent', headers)
+        self.session.member.update(name=None, url_token='renamed-profile')
         refresh_profile(*self.task_args())
         self.account.refresh_from_db()
         self.assertEqual(self.account.name, '')
@@ -185,13 +190,17 @@ class ZhihuAccountTests(TestCase):
         ]
         for member, status, category in cases:
             with self.subTest(status=status, category=category):
-                self.opener.member, self.opener.status = member, status
+                self.session.member, self.session.status = member, status
                 result = task_refresh_zhihu_profile.call(*args)
                 self.assertEqual(result, {'type': 'error', 'object': 'zhihu', 'category': category})
                 self.account.refresh_from_db()
                 self.assertEqual((self.account.name, self.account.url_token, self.account.update_time), ('previous', 'previous-profile', previous_time))
-        with patch.object(self.opener, 'open', side_effect=TimeoutError):
+        with patch.object(self.session, 'get', side_effect=TimeoutError):
             self.assertEqual(task_refresh_zhihu_profile.call(*args)['category'], 'timeout')
+        with patch.object(self.session, 'get', side_effect=URLError(TimeoutError())):
+            self.assertEqual(task_refresh_zhihu_profile.call(*args)['category'], 'timeout')
+        self.account.refresh_from_db()
+        self.assertEqual((self.account.name, self.account.url_token, self.account.update_time), ('previous', 'previous-profile', previous_time))
 
     def test_old_task_cannot_write_after_unlink_or_same_owner_rebind(self):
         self.bind()
@@ -201,13 +210,13 @@ class ZhihuAccountTests(TestCase):
             unverify_account_link(self.user.pk, Platform.ZHIHU, IDENTIFIER)
             self.bind()
 
-        self.opener.before_response = rebind
+        self.session.before_response = rebind
         result = task_refresh_zhihu_profile.call(*args)
         self.assertEqual(result['category'], 'not_found')
         current = AccountZhihu.objects.get(pk=IDENTIFIER)
         self.assertEqual(current.name, '')
         self.assertIsNone(current.update_time)
-        self.opener.before_response = None
+        self.session.before_response = None
         new_task = enqueue_profile_refresh(IDENTIFIER, self.user.pk)
         self.assertNotEqual(new_task.args_kwargs['args'], args)
         unverify_account_link(self.user.pk, Platform.ZHIHU, IDENTIFIER)
@@ -250,3 +259,30 @@ class ZhihuAccountTests(TestCase):
         response = self.client.post(f'{BASE}/{IDENTIFIER}/refresh', HTTP_X_CSRFTOKEN=token)
         self.assertEqual(response.status_code, 202, response.content)
         self.assertEqual(self.client.get(f'{BASE}/tasks/{response.json()["id"]}').status_code, 200)
+
+
+class ZhihuConnectionTests(SimpleTestCase):
+    def test_real_sdk_connection_failures_log_safe_root_causes(self):
+        secret = 'https://proxy-user:proxy-password@example.test/private-response'
+        certificate_error = ssl.SSLCertVerificationError(ssl.SSL_ERROR_SSL, secret)
+        certificate_error.verify_code = 20
+        for reason in (
+            OSError(errno.ENETUNREACH, secret), socket.gaierror(socket.EAI_AGAIN, secret),
+            certificate_error, ConnectionRefusedError(errno.ECONNREFUSED, secret), TimeoutError(secret), secret,
+        ):
+            with self.subTest(reason_type=type(reason).__name__):
+                session = Mock()
+                session.get.side_effect = URLError(reason)
+                sdk = ZhihuClient(curl_session=session, reader_min_interval=0)
+                with patch('accountlink.zhihu.client.zhihu_client', return_value=sdk), self.assertLogs('accountlink', level='WARNING') as logs:
+                    with self.assertRaises(ExceptionToResponse) as caught:
+                        fetch_profile(IDENTIFIER)
+                category = 'timeout' if isinstance(reason, TimeoutError) else 'upstream'
+                self.assertEqual(caught.exception.body, {'type': 'error', 'object': 'zhihu', 'category': category})
+                message = logs.output[0]
+                self.assertIn('exception_type=ZhihuConnectionError cause_type=URLError', message)
+                self.assertIn(f'reason_type={type(reason).__name__}', message)
+                self.assertIn(f'errno={getattr(reason, "errno", None)}', message)
+                self.assertIn(f'verify_code={getattr(reason, "verify_code", None)}', message)
+                self.assertNotIn(secret, message)
+                session.get.assert_called_once()
