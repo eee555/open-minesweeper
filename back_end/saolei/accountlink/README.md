@@ -20,11 +20,15 @@ QQ 登录（QQ 互联）属于登录侧能力，配置、流程和部署见 [use
 
 新绑定提交后尝试入队 `accountlink.zhihu.tasks.task_refresh_zhihu_profile`，重复审核不重复入队；队列故障或上游失败不改变审核成功结果。本人可手动重试，管理员只能代纪念账号刷新。刷新 API 返回 202，前端查询任务结果；权限和管理员 CSRF 在 API 层处理。网络请求在事务外，写入及任务查询重新检查归属和申请行，防止解绑重绑后使用旧任务。失败保留旧快照，离开面板只停止浏览器等待。
 
-依赖固定为 [zhihu-api v0.2.1](https://github.com/putianyi889/zhihu-api/releases/tag/v0.2.1)，通过默认 Jina Reader 读取公开成员资料，无需新增必填 secret 或知乎 Cookie。SDK 会读取可选环境变量 `JINA_API_KEY`。worker 复用进程内客户端，沿用 SDK 默认 15 秒超时、两次重试和至少 3 秒的 Reader 间隔；此节流不跨进程。没有周期更新；若部署多个并行 worker，应先评估 Reader 额度及限流。
+依赖固定为 [zhihu-api v0.3.0](https://github.com/putianyi889/zhihu-api/releases/tag/v0.3.0)，默认通过 `curl-cffi` 的浏览器 TLS 指纹直连知乎公开成员接口，无需新增必填 secret 或知乎 Cookie；SDK 支持可选 Cookie，但当前代码未配置。`curl-cffi==0.17.1` 已固定在 `requirements.txt`。worker 复用进程内客户端，沿用 SDK 默认 15 秒超时和至少 3 秒请求间隔；curl 路径不重试，且节流不跨进程。没有周期更新；若部署多个并行 worker，应先评估知乎限流。
 
 保存前校验返回 ID 与绑定一致、主页片段合法及昵称长度；空昵称有效。已识别失败返回受控错误码，不记录原始异常文本或响应体，未知异常保留为 FAILED。
 
-部署沿用固定 wheel 校验和 `start.sh` 的自动迁移，需重启网站、worker 和读取清理配置的调度器，无新 OAuth 配置。离线测试 `accountlink.zhihu.tests` 通过 SDK 可注入的 opener 测试真实 Reader 解析；生产连通性和人工审核需部署后验收。双图 ID 指引与前端测试说明见[账号关联页面 README](../../../front_end/src/views/UserView/AccountLinks/README.md)。
+`ZhihuConnectionError` 表示请求在收到响应前失败；SDK 会把底层连接异常包装在该异常中。日志保留 `cause_type`、`reason_type`、系统 `errno` 和证书 `verify_code`，不输出 SDK 异常文本、请求 URL、代理凭据或响应体。底层 `TimeoutError` 返回 `zhihu/timeout`，DNS、证书及其他连接异常归为 `upstream`。资料失败保留已验证关联及旧快照。
+
+若 worker 出口被知乎拦截，SDK 可通过 `impersonate` 调整浏览器指纹，当前使用默认 `chrome`；必要时由部署方评估出口 IP 或有效 Cookie 方案，不在代码中固定 IP 或写入凭据。
+
+部署沿用固定 wheel 校验和 `start.sh` 的自动迁移，需重启网站、worker 和读取清理配置的调度器，无新 OAuth 配置。离线测试 `accountlink.zhihu.tests` 通过注入 SDK 的 `curl_session` 覆盖真实响应解析、错误分类与连接失败日志；生产连通性和人工审核需部署后验收。双图 ID 指引与前端测试说明见[账号关联页面 README](../../../front_end/src/views/UserView/AccountLinks/README.md)。
 
 ## GitHub
 
