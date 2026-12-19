@@ -3,6 +3,7 @@ import Header from './Header.vue';
 import i18n from '@/i18n';
 import { BBBvSummaryConfig } from '@/store';
 import { pinia } from '@/store/create';
+import { MS_Softwares } from '@/utils/ms_const';
 
 const mountHeader = () => {
     cy.mount(Header, {
@@ -45,12 +46,15 @@ describe('<BBBvSummary Header />', () => {
     it('updates the software selection while keeping all software icons available', () => {
         BBBvSummaryConfig.value.softwareFilter = ['e', 'a', 'r', 'm'];
         mountHeader();
-        cy.get('.checkbox-buttons--compact img').should('have.length', 5);
+        cy.get('.checkbox-buttons--compact img').should('have.length', MS_Softwares.length);
+        cy.get('.checkbox-buttons--compact img[src="/img/vibiter.ico"]').should('have.length', 1);
         cy.get('.checkbox-buttons--compact label').first().click();
         cy.wrap(BBBvSummaryConfig).its('value.softwareFilter').should('deep.equal', ['a', 'r', 'm']);
         cy.get('.checkbox-buttons--compact input[value=e]').should('not.be.checked').focus();
         cy.realPress('Space');
         cy.wrap(BBBvSummaryConfig).its('value.softwareFilter').should('deep.equal', ['a', 'r', 'm', 'e']);
+        cy.get('.checkbox-buttons--compact input[value=v]').should('not.be.checked').closest('label').click();
+        cy.wrap(BBBvSummaryConfig).its('value.softwareFilter').should('deep.equal', ['a', 'r', 'm', 'e', 'v']);
     });
 
     it('persists icon mode, new highlight settings, and zoom', () => {
