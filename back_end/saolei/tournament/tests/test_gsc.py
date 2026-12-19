@@ -108,6 +108,7 @@ class TestGsc(TournamentTestCaseBase):
     def test_creating_participant_adds_existing_videos_in_time_window(self):
         matched_video = self.create_video()
         other_software_video = self.create_video(software=MS_TextChoices.Software.MVF)
+        vibiter_video = self.create_video(software=MS_TextChoices.Software.VIBITER)
         outside_video = self.create_video()
         missing_identifier_video = self.create_video(tournament_identifier=[])
         avf_with_token_video = self.create_video(
@@ -128,15 +129,18 @@ class TestGsc(TournamentTestCaseBase):
 
         matched_video.refresh_from_db()
         other_software_video.refresh_from_db()
+        vibiter_video.refresh_from_db()
         outside_video.refresh_from_db()
         missing_identifier_video.refresh_from_db()
         self.assertTrue(self.tournament.videos.filter(pk=matched_video.pk).exists())
         self.assertTrue(self.tournament.videos.filter(pk=other_software_video.pk).exists())
+        self.assertTrue(self.tournament.videos.filter(pk=vibiter_video.pk).exists())
         self.assertFalse(self.tournament.videos.filter(pk=outside_video.pk).exists())
         self.assertFalse(self.tournament.videos.filter(pk=missing_identifier_video.pk).exists())
         self.assertFalse(self.tournament.videos.filter(pk=avf_with_token_video.pk).exists())
         self.assertFalse(matched_video.ongoing_tournament)
         self.assertFalse(other_software_video.ongoing_tournament)
+        self.assertFalse(vibiter_video.ongoing_tournament)
         self.assertFalse(outside_video.ongoing_tournament)
         self.assertFalse(missing_identifier_video.ongoing_tournament)
         self.assertFalse(avf_with_token_video.ongoing_tournament)

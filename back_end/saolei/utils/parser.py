@@ -181,6 +181,8 @@ class MSVideoParser:
         v, self.software = MSVideoParser.read_file(file)
 
         v.parse()
+        if self.software == MS_TextChoices.Software.EVF and v.software.startswith('Vibiter '):
+            self.software = MS_TextChoices.Software.VIBITER
         v.analyse()
         if not v.is_completed:
             raise ExceptionToResponse(obj='file', category='incomplete')
@@ -263,7 +265,7 @@ class MSVideoParser:
 
     @staticmethod
     def get_mode_from_BaseVideo(v: ms.BaseVideo, software: MS_TextChoices.Software):
-        if software != MS_TextChoices.Software.EVF:
+        if software not in (MS_TextChoices.Software.EVF, MS_TextChoices.Software.VIBITER):
             return MS_TextChoices.Mode.STD
         return str(v.mode).rjust(2, '0')
 
@@ -284,6 +286,8 @@ class MSVideoParser:
         v, software = create_video_from_data(file.name, data)
 
         v.parse()
+        if software == MS_TextChoices.Software.EVF and v.software.startswith('Vibiter '):
+            software = MS_TextChoices.Software.VIBITER
         v.analyse()
         if not v.is_completed:
             raise ExceptionToResponse(obj='file', category='incomplete')

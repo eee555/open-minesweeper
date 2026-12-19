@@ -5,6 +5,7 @@ import { presetColumn } from '@/components/VideoList/presets';
 import $axios from '@/http';
 import i18n from '@/i18n';
 import { pinia } from '@/store/create';
+import { MS_Softwares } from '@/utils/ms_const';
 
 const DEFAULT_COLUMNS = ['state', 'upload_time', 'time', 'bv', 'bvs', 'stnb', 'file_size'].map(presetColumn);
 
@@ -89,7 +90,8 @@ describe('<VideoView />', () => {
         cy.get('[data-cy=filter-tag]').first().find('[data-cy=enum-option]').should('have.length', 4);
         cy.get('[data-cy=filter-tag]').first().find('[data-cy=enum-option] .el-icon').should('have.length', 4);
         cy.get('[data-cy=filter-tag]').first().find('[data-cy=field-select]').select('software');
-        cy.get('[data-cy=filter-tag]').first().find('[data-cy=enum-option] img').should('have.length', 5);
+        cy.get('[data-cy=filter-tag]').first().find('[data-cy=enum-option] img').should('have.length', MS_Softwares.length);
+        cy.get('[data-cy=filter-tag]').first().find('[data-cy=enum-option] img[src="/img/vibiter.ico"]').should('have.length', 1);
         cy.get('[data-cy=filter-tag]').first().find('[data-cy=field-select]').select('mode');
         cy.get('[data-cy=filter-tag]').first().find('[data-cy=enum-option]').should('have.length', 4);
         cy.get('[data-cy=filter-tag]').first().find('[data-cy=enum-option]').first().should('contain.text', 'Standard').and('not.contain.text', '00');

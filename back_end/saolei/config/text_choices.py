@@ -36,6 +36,7 @@ class MS_TextChoices:
         MVF = 'm', ('mvf')
         RMV = 'r', ('rmv')
         CLASSIC = 'x', ('95 Classic')
+        VIBITER = 'v', ('Vibiter')
 
 
 class Medal_TextChoices:
