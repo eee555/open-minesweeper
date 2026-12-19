@@ -12,6 +12,41 @@ from .exceptions import ExceptionToResponse
 from .parser import MSVideoParser, pack_board_bitmap
 
 FIXTURES = Path(__file__).resolve().parents[1] / 'common/test_fixtures/video_upload_ranking'
+FRONTEND_FIXTURES = Path(__file__).resolve().parents[3] / 'front_end/cypress/fixtures'
+
+
+class VibiterParserTests(SimpleTestCase):
+    def test_real_versions_keep_their_software_mode_and_metadata_in_both_entry_points(self):
+        cases = [
+            ('0.1.1_E_49.236_174_Anonymous.evf', 'Vibiter 0.1.1', 'e', 49236, 174, 'Anonymous'),
+            ('0.2.0_B_1.149_5_Anonymous.evf', 'Vibiter 0.2.0', 'b', 1148, 5, 'Rudeus'),
+            ('0.2.1_E_43.325_151_Anonymous.evf', 'Vibiter 0.2.1', 'e', 43324, 151, 'Rudeus'),
+            ('0.2.2_E_47.483_154_Anonymous.evf', 'Vibiter 0.2.2', 'e', 47483, 154, 'Rudeus'),
+        ]
+        for name, version, level, timems, bv, identifier in cases:
+            for metadata_only in [False, True]:
+                with self.subTest(name=name, metadata_only=metadata_only):
+                    file = ContentFile((FRONTEND_FIXTURES / name).read_bytes(), name='renamed.evf')
+                    if metadata_only:
+                        result = MSVideoParser.parse_video_metadata(file, skip_pluck=True)
+                    else:
+                        result = vars(MSVideoParser(file, skip_pluck=True))
+                    self.assertEqual(result['software'], MS_TextChoices.Software.VIBITER)
+                    self.assertEqual(result['version'], version)
+                    self.assertEqual(result['mode'], '00')
+                    self.assertEqual(result['level'], level)
+                    self.assertEqual(result['timems'], timems)
+                    self.assertEqual(result['bv'], bv)
+                    self.assertEqual(result['identifier'], identifier)
+                    self.assertEqual(result['state'], MS_TextChoices.State.OFFICIAL)
+
+    def test_isolated_parser_preserves_vibiter_metadata(self):
+        name = '0.2.2_E_47.483_154_Anonymous.evf'
+        file = ContentFile((FRONTEND_FIXTURES / name).read_bytes(), name=name)
+        expected = MSVideoParser(file, skip_pluck=True)
+        actual = MSVideoParser(file, isolate=True, skip_pluck=True)
+        self.assertEqual(vars(actual), vars(expected))
+        self.assertEqual(actual.software, MS_TextChoices.Software.VIBITER)
 
 
 def abort_parser_process(command, **kwargs):
@@ -105,7 +140,11 @@ class IncompleteVideoParserTests(SimpleTestCase):
                     read_path = 'utils.parser.create_video_from_data' if metadata_only else 'utils.parser.MSVideoParser.read_file'
                     with patch(read_path, return_value=(video, software)), patch('utils.parser.calculate_pluck_from_video', return_value=None) as pluck:
                         result = parser_method(ContentFile(b'replay', name='replay'))
-                    expected = '10' if software == MS_TextChoices.Software.EVF else '00'
+                    expected = (
+                        '10'
+                        if software in (MS_TextChoices.Software.EVF, MS_TextChoices.Software.VIBITER)
+                        else '00'
+                    )
                     self.assertEqual(result['mode'] if metadata_only else result.mode, expected)
                     self.assertEqual(result['version'] if metadata_only else result.version, video.software)
                     pluck.assert_called_once_with(video, MS_TextChoices.Level.BEGINNER, expected)

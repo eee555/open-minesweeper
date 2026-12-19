@@ -4,6 +4,7 @@ import VideoSummary from './VideoSummary.vue';
 
 import $axios from '@/http';
 import i18n from '@/i18n';
+import { MS_Softwares } from '@/utils/ms_const';
 
 const global = {
     plugins: [i18n],
@@ -79,9 +80,10 @@ describe('Server statistics cards', () => {
         cy.mount(VideoSummary, { global, props: { section: videos } });
         cy.get('.statistics-total').should('contain.text', 'Total: 1,000');
         const activeLegend = '.video-panel[aria-hidden="false"] .vue-data-ui-legend-item';
-        cy.get(activeLegend).should('have.length', 5);
+        cy.get(activeLegend).should('have.length', MS_Softwares.length);
         cy.contains(activeLegend, 'Avf:').should('contain.text', '100');
         cy.contains(activeLegend, '95:').should('contain.text', '0');
+        cy.contains(activeLegend, 'Vibiter:').should('contain.text', '0');
         cy.contains('.video-dimensions button', 'Level').click();
         cy.contains('.video-dimensions button', 'Level').should('have.attr', 'aria-pressed', 'true');
         cy.contains(activeLegend, '8x8/40').should('contain.text', '400').invoke('text').should('match', /40(?:\.0)?%/);

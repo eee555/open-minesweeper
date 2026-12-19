@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import math
 from pathlib import PurePosixPath
@@ -12,10 +13,14 @@ from .config import PLUCK_TIMEOUT_SECONDS
 PARSED_VIDEO_FIELDS = [
     'software', 'version', 'level', 'mode', 'end_time', 'file_size', 'timems', 'bv',
     'left', 'right', 'double', 'left_ce', 'right_ce', 'double_ce',
-    'path', 'cpath', 'epath', 'pluck', 'flag', 'op', 'isl',
+    'path', 'cpath', 'epath', 'pluck', 'ebspw', 'etpw', 'board', 'flag', 'op', 'isl',
     'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8',
 ]
-VIDEO_UPDATE_FIELDS = frozenset({'player_id', 'video_id', 'file', 'upload_time', 'state', 'ongoing_tournament', 'board', *PARSED_VIDEO_FIELDS})
+VIDEO_UPDATE_FIELDS = frozenset({'player_id', 'video_id', 'file', 'upload_time', 'state', 'ongoing_tournament', *PARSED_VIDEO_FIELDS})
+
+
+def encode_board_bitmap(board):
+    return None if board is None else base64.b64encode(board).decode('ascii')
 
 
 def pack_compression_format(container_version, algorithm_id, algorithm_version):

@@ -5,48 +5,13 @@ import i18n from '@/i18n';
 import { installAdminCsrfInterceptor } from '@/services/adminCsrf';
 import { store } from '@/store';
 import { hashRouter, installHashHistoryCleanup } from '@cy/support/hashHistory';
+import { mockVideoInfo } from '@cy/support/videoInfo';
 
 const TABLE = '[data-cy=video-list-table] table';
 let csrfInterceptor: number | undefined;
 
 function metadata(id: number, state = 'a') {
     return { id, player: 42, state, ongoing_tournament: false, upload_time: '2026-12-01T00:00:00Z' };
-}
-
-function parsed(id: number) {
-    return {
-        id,
-        software: 'e',
-        level: 'b',
-        mode: '00',
-        end_time: null,
-        file_size: 100,
-        timems: 1000,
-        bv: 4,
-        left: 3,
-        right: 0,
-        double: 1,
-        left_ce: 3,
-        right_ce: 0,
-        double_ce: 1,
-        path: 16,
-        pluck: null,
-        flag: 0,
-        op: null,
-        isl: null,
-        cell0: null,
-        cell1: null,
-        cell2: null,
-        cell3: null,
-        cell4: null,
-        cell5: null,
-        cell6: null,
-        cell7: null,
-        cell8: null,
-        identifier: 'review',
-        tournament_identifier: [],
-        ongoing_tournament: false,
-    };
 }
 
 function mountReview(path = '/staff/video-review') {
@@ -68,9 +33,7 @@ describe('administrator video review', () => {
         cy.setCookie('csrftoken', 'review-csrf-token');
         cy.intercept('GET', '/api/userprofile/admin/csrf', { csrf_token: 'review-csrf-token' });
         csrfInterceptor = installAdminCsrfInterceptor($axios, () => store.user.is_staff);
-        cy.intercept({ method: 'GET', pathname: '/api/video/staticdetailbatch' }, (request) => {
-            request.reply(String(request.query.ids).split(',').map((id) => parsed(Number(id))));
-        });
+        mockVideoInfo([101, 126, 201, 301, 401, 402].map((id) => ({ id })));
     });
 
     afterEach(() => {
@@ -95,9 +58,8 @@ describe('administrator video review', () => {
         mountReview();
         cy.wait('@page');
         cy.get('[data-cy=review-pending]').should('have.attr', 'aria-pressed', 'true');
-        cy.get(`${TABLE} tbody`).extractTableData().should((rows) => {
-            expect(rows).to.have.length(1);
-        });
+        cy.get('[data-cy=video-row-actions][data-video-id=101]').should('exist');
+        cy.get('[data-cy=review-pagination] [data-cy=report]').should('have.text', '1-25 / 26');
         cy.get('[data-cy=review-pagination] [data-cy=next]').click();
         cy.wait('@page').its('request.query.start').should('equal', '26');
         cy.get('[data-cy=video-row-actions][data-video-id=126]').click();

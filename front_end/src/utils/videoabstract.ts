@@ -19,6 +19,12 @@ export interface VideoAbstractInfo {
     bv: number;
     state: string;
     software: string;
+    version?: string;
+    board?: Uint8Array | null;
+    cpath?: number | null;
+    epath?: number | null;
+    ebspw?: number | null;
+    etpw?: number | null;
     cl: number | null;
     ce: number | null;
     right_ce?: number | null;
@@ -54,6 +60,12 @@ export interface VideoAbstractData {
     bv: number;
     state?: string;
     software: string;
+    version?: string;
+    board?: Uint8Array | null;
+    cpath?: number | null;
+    epath?: number | null;
+    ebspw?: number | null;
+    etpw?: number | null;
     cl?: number | null;
     ce?: number | null;
     right_ce?: number | null;
@@ -79,6 +91,12 @@ export class VideoAbstract {
     public bv: number;
     public state: MS_State = MS_State.Plain;
     public software: MS_Software;
+    public version = '';
+    public board?: Uint8Array | null;
+    public cpath = NaN;
+    public epath = NaN;
+    public ebspw = NaN;
+    public etpw = NaN;
     public cl = NaN;
     public ce = NaN;
     public right_ce = NaN;
@@ -103,6 +121,12 @@ export class VideoAbstract {
         this.bv = info.bv;
         if (info.state !== undefined) this.state = info.state as MS_State;
         this.software = info.software as MS_Software;
+        this.version = info.version ?? '';
+        this.board = info.board;
+        this.cpath = info.cpath ?? NaN;
+        this.epath = info.epath ?? NaN;
+        this.ebspw = info.ebspw ?? NaN;
+        this.etpw = info.etpw ?? NaN;
 
         this.cl = info.cl ?? NaN;
         this.ce = info.ce ?? NaN;

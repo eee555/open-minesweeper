@@ -9,7 +9,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { local } from '@/store';
-import { ArbiterIcon, Classic95Icon, Clone07Icon, MetasweeperIcon, ViennaIconLegacy, ViennaIconNew } from '@/utils/assets';
+import { ArbiterIcon, Classic95Icon, Clone07Icon, MetasweeperIcon, VibiterIcon, ViennaIconLegacy, ViennaIconNew } from '@/utils/assets';
 import type { MS_Software } from '@/utils/ms_const';
 
 const props = defineProps({
@@ -28,6 +28,7 @@ const iconSrc = computed(() => {
         case 'r': return local.value.vienna_logo_legacy ? ViennaIconLegacy : ViennaIconNew;
         case 'm': return Clone07Icon;
         case 'x': return Classic95Icon;
+        case 'v': return VibiterIcon;
     }
 });
 </script>

@@ -84,7 +84,7 @@ class VideoModel(models.Model):
     state = models.CharField(
         max_length=1, choices=MS_TextChoices.State.choices, default=MS_TextChoices.State.PLAIN)
     ongoing_tournament = models.BooleanField(default=False)
-    # 软件: "a"->avf; "e"->evf; "u" ->url(未下载);
+    # 软件类别，Vibiter 使用 v，录像文件仍为 EVF。
     software = models.CharField(max_length=MaxSizes.SOFTWARE, choices=MS_TextChoices.Software.choices)
     # ms-toollib 的 software 原始字符串，包含软件名及版本信息。
     version = models.CharField(max_length=128, null=False, blank=True, default='')

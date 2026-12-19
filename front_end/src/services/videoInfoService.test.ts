@@ -26,6 +26,12 @@ function parsed(id: number): ParsedVideoInfo {
     return {
         id,
         software: 'e',
+        version: 'test 1.0',
+        board: null,
+        cpath: 10,
+        epath: 5,
+        ebspw: 4,
+        etpw: 1,
         level: 'b',
         mode: '00',
         end_time: null,
@@ -80,6 +86,22 @@ afterAll(async () => {
 });
 
 describe('parsed video cache', () => {
+    it('preserves boards and new parser fields through download, storage and VideoAbstract construction', async () => {
+        const row = { ...parsed(7), level: 'c2_3_2', board: Uint8Array.of(0x21), cpath: 0, epath: 0, ebspw: 0, etpw: 0 };
+        get.mockImplementation((url: string) => Promise.resolve({ data: url === '/api/userprofile/videolist' ? [publicRow(7)] : [{ ...row, board: 'IQ==', ongoing_tournament: false }] }));
+        const expected = { version: row.version, board: row.board, cpath: 0, epath: 0, ebspw: 0, etpw: 0 };
+        const decode = vi.spyOn(globalThis, 'atob');
+        try {
+            expect(await fetchVideoList('/api/userprofile/videolist')).toMatchObject([expected]);
+            expect(await (await getDatabase()).get(VIDEO_INFO_STORE_NAME, ['public', 7])).toEqual({ id: 7, scope: 'public', data: row });
+            expect(await fetchVideoList('/api/userprofile/videolist')).toMatchObject([expected]);
+            expect(get.mock.calls.filter(([url]) => url === '/api/video/staticdetailbatch')).toHaveLength(1);
+            expect(decode).toHaveBeenCalledOnce();
+        } finally {
+            decode.mockRestore();
+        }
+    });
+
     it('batches ID-only lookups and shares their complete in-flight requests', async () => {
         const first = fetchVideoInfo(2);
         const duplicate = fetchVideoInfo(2);

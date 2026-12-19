@@ -26,12 +26,12 @@ from .cache import video_updates_cache
 from .config import SHARE_PREVIEW_SITE_URL, SHARE_PREVIEW_VERSION
 from .files import original_file
 from .models import ExpandVideoModel, VideoModel
-from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoBoardOut, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
+from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoBoardOut, VideoBoardResolvers, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
 from .services import approve_video_by_id, delete_video_by_id, freeze_video_by_id, query_videos, VideoApprovalError
 from .share_preview import ensure_preview, preview_board
 from .share_preview_text import parse_preview_stats, preview_text
 from .tasks import enqueue_share_preview_cleanup
-from .utils import replay_filename, unpack_compression_format, VIDEO_QUERY_ALLOWED_PARAMS, VideoQueryError
+from .utils import encode_board_bitmap, replay_filename, unpack_compression_format, VIDEO_QUERY_ALLOWED_PARAMS, VideoQueryError
 
 router = Router()
 share_page_api = NinjaAPI(title='Video share previews', urls_namespace='video-share', openapi_url=None, docs_url=None)
@@ -391,10 +391,13 @@ def video_query_by_id(request, user_id: int = Query(..., alias='id')):  # noqa: 
     if request.user != user:
         videos = videos.filter(ongoing_tournament=False)
     # Self-contained export endpoint, also used outside the website.
-    return list(videos.values(
+    rows = list(videos.values(
         'id', 'upload_time', 'end_time', 'level', 'mode', 'timems', 'bv', 'bvs', 'state', 'video__identifier',
-        'software', 'version', 'right_ce', 'flag', 'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8', 'left', 'right', 'double', 'op', 'isl', 'path', 'cpath', 'epath', 'pluck',
+        'software', 'version', 'right_ce', 'flag', 'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8', 'left', 'right', 'double', 'op', 'isl', 'path', 'cpath', 'epath', 'pluck', 'ebspw', 'etpw', 'board',
     ))
+    for row in rows:
+        row['board'] = encode_board_bitmap(row['board'])
+    return rows
 
 
 def _can_request_video(request: HttpRequest, video: VideoModel):
@@ -437,16 +440,19 @@ VideoFullOut = create_schema(
         'id', 'player',
         'software', 'level', 'mode', 'state',
         'timems', 'bv', 'path', 'flag', 'op', 'isl',
+        'board', 'version', 'cpath', 'epath', 'ebspw', 'etpw',
         'upload_time', 'end_time', 'file_size',
         'left', 'right', 'double', 'cl',
         'left_ce', 'right_ce', 'double_ce', 'ce',
         'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8',
     ],
     custom_fields=[
+        ('board', str | None, None),
         ('video__identifier', str, ''),
         ('cl', int | None, None),
         ('ce', int | None, None),
     ],
+    base_class=VideoBoardResolvers,
 )
 
 

@@ -1,10 +1,8 @@
-import base64
-
 from ninja import Schema
 from ninja.orm import create_schema
 
 from .models import VideoModel
-from .utils import PARSED_VIDEO_FIELDS
+from .utils import encode_board_bitmap, PARSED_VIDEO_FIELDS
 
 VIDEO_INFO_BATCH_LIMIT = 100
 PUBLIC_VIDEO_METADATA_FIELDS = ['id', 'player', 'upload_time', 'state']
@@ -14,7 +12,7 @@ VIDEO_METADATA_FIELDS = [*PUBLIC_VIDEO_METADATA_FIELDS, 'ongoing_tournament']
 class VideoBoardResolvers(Schema):
     @staticmethod
     def resolve_board(video):
-        return None if video.board is None else base64.b64encode(video.board).decode('ascii')
+        return encode_board_bitmap(video.board)
 
 
 VideoBoardOut = create_schema(
@@ -23,7 +21,7 @@ VideoBoardOut = create_schema(
 )
 
 
-class ParsedVideoResolvers(Schema):
+class ParsedVideoResolvers(VideoBoardResolvers):
     @staticmethod
     def resolve_identifier(video):
         return video.video.identifier
@@ -37,7 +35,7 @@ ParsedVideoOut = create_schema(
     VideoModel,
     name='ParsedVideoOut',
     fields=['id', 'ongoing_tournament', *PARSED_VIDEO_FIELDS],
-    custom_fields=[('identifier', str, ''), ('tournament_identifier', list[str], [])],
+    custom_fields=[('board', str | None, None), ('identifier', str, ''), ('tournament_identifier', list[str], [])],
     base_class=ParsedVideoResolvers,
 )
 VideoMetadataOut = create_schema(VideoModel, name='VideoMetadataOut', fields=VIDEO_METADATA_FIELDS)
