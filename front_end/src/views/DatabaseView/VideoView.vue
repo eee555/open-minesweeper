@@ -155,6 +155,7 @@ import { fetchVideoQuery } from '@/services/videoService';
 import type { VideoQueryFilter, VideoQuerySort } from '@/services/videoService';
 import { databaseVideoQuery } from '@/store';
 import type { MS_Software, MS_State } from '@/utils/ms_const';
+import { MS_Softwares } from '@/utils/ms_const';
 import type { VideoAbstract } from '@/utils/videoabstract';
 
 const route = useRoute();
@@ -214,13 +215,7 @@ const enumOptions: Record<string, EnumOption[]> = {
         { value: 'c', label: 'state.c' },
         { value: 'd', label: 'state.d' },
     ],
-    software: [
-        { value: 'e', label: 'software.e' },
-        { value: 'a', label: 'software.a' },
-        { value: 'r', label: 'software.r' },
-        { value: 'm', label: 'software.m' },
-        { value: 'x', label: 'software.x' },
-    ],
+    software: MS_Softwares.map((software) => ({ value: software, label: `software.${software}` })),
     level: [
         { value: 'b', label: 'level.b' },
         { value: 'i', label: 'level.i' },

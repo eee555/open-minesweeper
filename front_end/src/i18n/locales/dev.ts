@@ -71,11 +71,13 @@ export default {
         r: 'Rmv',
         m: 'Mvf',
         x: '95',
+        v: 'Vibiter',
     },
     softwareName: {
         a: 'Minesweeper Arbiter',
         r: 'Viennasweeper',
         m: 'Clone 2007',
         x: '95 Classic',
+        v: 'Vibiter',
     },
 };
