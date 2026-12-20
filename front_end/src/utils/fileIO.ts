@@ -7,7 +7,7 @@ import { VideoAbstract } from './videoabstract';
 
 export type AnyVideo = AvfVideo | EvfVideo | RmvVideo | MvfVideo;
 
-export function get_software(video: AnyVideo): MS_Software {
+function get_software(video: AnyVideo): MS_Software {
     if (video instanceof AvfVideo) return 'a';
     else if (video instanceof EvfVideo) return video.software.startsWith('Vibiter ') ? 'v' : 'e';
     else if (video instanceof RmvVideo) return 'r';

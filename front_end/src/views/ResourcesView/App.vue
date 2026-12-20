@@ -34,6 +34,7 @@ import type { MS_Software } from '@/utils/ms_const';
 // 每个资源单独成块，配合标签页的 lazy 渲染，只有切到该项时才加载对应内容。
 const sections: { id: string; label: string; software?: MS_Software; icon?: string; component: Component }[] = [
     { id: 'metasweeper', label: 'Metasweeper', software: 'e', component: defineAsyncComponent(() => import('@/components/resources/MetasweeperHelper.vue')) },
+    { id: 'vibiter', label: 'Vibiter', software: 'v', component: defineAsyncComponent(() => import('./VibiterHelper.vue')) },
     { id: 'arbiter', label: 'Minesweeper Arbiter', software: 'a', component: defineAsyncComponent(() => import('@/components/resources/ArbiterHelper.vue')) },
     { id: 'vienna', label: 'ViennaSweeper', software: 'r', component: defineAsyncComponent(() => import('./ViennaSweeperHelper.vue')) },
     { id: 'classic95', label: '95 Classic', software: 'x', component: defineAsyncComponent(() => import('./ClassicMinesweeper95.vue')) },
@@ -60,6 +61,7 @@ function openTab(tab: TabsPaneContext) {
 const i18nMessages = {
     'zh-cn': { local: {
         metasweeper: '元扫雷',
+        vibiter: 'Vibiter',
         arbiter: '阿比特',
         vienna: '维也纳扫雷',
         classic95: '95经典扫雷',
@@ -69,6 +71,7 @@ const i18nMessages = {
     } },
     en: { local: {
         metasweeper: 'Metasweeper',
+        vibiter: 'Vibiter',
         arbiter: 'Arbiter',
         vienna: 'ViennaSweeper',
         classic95: '95 Classic',
@@ -78,6 +81,7 @@ const i18nMessages = {
     } },
     es: { local: {
         metasweeper: 'Metasweeper',
+        vibiter: 'Vibiter',
         arbiter: 'Arbiter',
         vienna: 'ViennaSweeper',
         classic95: '95 Classic',
@@ -97,16 +101,6 @@ const { t } = useI18n({ messages: i18nMessages });
     display: grid;
     gap: 10px;
     min-width: 0;
-}
-
-.resources-header {
-    display: grid;
-    gap: 4px;
-}
-
-.resources-header h1,
-.resources-header p {
-    margin: 0;
 }
 
 .resources-tab-label {

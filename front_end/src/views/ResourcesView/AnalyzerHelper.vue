@@ -33,7 +33,7 @@
             <tr v-for="row in tableData" :key="row.version">
                 <td>v{{ row.version }}</td>
                 <td><time :datetime="row.date">{{ row.date }}</time></td>
-                <td><a class="link" :href="`${downloadBaseUrl}${row.filename}`" :download="row.filename">OpenMS</a></td>
+                <td><a class="link" :href="row.url" :download="row.filename">OpenMS</a></td>
             </tr>
         </BaseTable>
     </section>
@@ -47,13 +47,12 @@ import { useI18n } from 'vue-i18n';
 import BaseTable from '@/components/common/BaseTable.vue';
 import { BaseFlagCN, BaseFlagUK } from '@/components/common/flag';
 
-const downloadBaseUrl = `${import.meta.env.BASE_URL}assets/`;
 // 发布历史手动维护：新版本提供下载后，添加版本、日期及实际 ZIP 文件名；不读取 version.json 自动更新。
 const tableData = [
-    { version: '0.2.1', date: '2026-11-01', filename: 'OpenMinesweeperVideoAnalyzer-0.2.1.zip' },
-    { version: '0.2.0', date: '2026-10-19', filename: 'OpenMinesweeperVideoAnalyzer-0.2.0.zip' },
-    { version: '0.1.3', date: '2026-10-18', filename: 'OpenMinesweeperVideoAnalyzer-0.1.3.zip' },
-    { version: '0.1.2', date: '2026-10-13', filename: 'OpenMinesweeperVideoAnalyzer-0.1.2.zip' },
+    { version: '0.2.1', date: '2026-11-01', filename: 'OpenMinesweeperVideoAnalyzer-0.2.1.zip', url: 'https://openms.top/assets/OpenMinesweeperVideoAnalyzer-0.2.1.zip' },
+    { version: '0.2.0', date: '2026-10-19', filename: 'OpenMinesweeperVideoAnalyzer-0.2.0.zip', url: 'https://openms.top/assets/OpenMinesweeperVideoAnalyzer-0.2.0.zip' },
+    { version: '0.1.3', date: '2026-10-18', filename: 'OpenMinesweeperVideoAnalyzer-0.1.3.zip', url: 'https://openms.top/assets/OpenMinesweeperVideoAnalyzer-0.1.3.zip' },
+    { version: '0.1.2', date: '2026-10-13', filename: 'OpenMinesweeperVideoAnalyzer-0.1.2.zip', url: 'https://openms.top/assets/OpenMinesweeperVideoAnalyzer-0.1.2.zip' },
 ];
 
 const i18nMessages = {

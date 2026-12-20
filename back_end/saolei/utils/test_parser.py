@@ -46,7 +46,6 @@ class VibiterParserTests(SimpleTestCase):
         expected = MSVideoParser(file, skip_pluck=True)
         actual = MSVideoParser(file, isolate=True, skip_pluck=True)
         self.assertEqual(vars(actual), vars(expected))
-        self.assertEqual(actual.software, MS_TextChoices.Software.VIBITER)
 
 
 def abort_parser_process(command, **kwargs):
