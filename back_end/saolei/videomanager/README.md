@@ -10,6 +10,14 @@
 
 `VideoModel` 是多个 app 的事实事件源。任何保存 `VideoModel` 的代码都应尽量使用 `save(update_fields=[...])`，让信号接收器能判断本次修改的影响范围。
 
+## Vibiter 录像支持
+
+Vibiter 使用 EVF 容器及 `.evf` 扩展名，本站软件编码为 `v`。前后端根据解析所得软件名的 `Vibiter ` 前缀识别它，不依赖文件名或固定版本白名单；其他 EVF 沿用 `e`。普通解析、元数据解析、隔离解析和前端 Analyzer 均保留实际 `mode`。
+
+当前解析依赖固定为 ms-toollib 1.6.6，支持版本见[扫雷软件说明](../../../vitepress_doc/zh/guide/software.md)。审核继续使用解析库的 `is_valid()` 结果；本项目尚未检测 `translated` 标记，也没有转换录像专用拦截。
+
+Vibiter 与其他非 AVF 录像一样，通过比赛 token 归入比赛，沿用现有报名、时间窗口和计分规则。历史误记为 `e` 的录像不自动回填；已有 BBBvSummary 软件筛选设置不迁移，新默认值包含 `v`。资源页 `/resources/vibiter` 提供介绍及四版本站下载链接。
+
 ## 录像最近变更与首页列表
 
 `GET /api/video/updates?since=<Unix 毫秒时间戳>` 匿名可用，返回 `{next_since, items}`。`items` 包含录像 ID 及仍可用的玩家、上传时间、审核状态、`ongoing_tournament=false`；已删除或缺少动态快照的条目仅含 `id`。按更新时间升序，每个 ID 只保留最新一次变更，不逐条返回 `updated_at`。`next_since` 为本次读取的最大更新时间，在权限过滤前计算；未读取到记录时沿用传入的 `since`。下次请求直接使用 `next_since`，`since` 包含边界；调用方先移除变化 ID 的本地条目和解析缓存，再通过元信息及 `staticdetailbatch` 重建仍可获取的录像，正常缺失直接跳过，不追加重复行。不分页或静默截断；动态字段直接由缓存提供。接口对每个 IP 限流为每 2 秒 1 次，禁止 HTTP 缓存。

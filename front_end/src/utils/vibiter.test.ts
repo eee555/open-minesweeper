@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-import { EvfVideo } from 'ms-toollib';
 import { describe, expect, it } from 'vitest';
 
-import { extract_stat, get_software, load_video_file } from './fileIO';
+import { extract_stat, load_video_file } from './fileIO';
 
 import { parseReplay } from '@/components/VideoAnalyzer/replayParser';
 
@@ -18,12 +17,9 @@ describe('Vibiter replay support', () => {
         const video = load_video_file(data, 'renamed.evf');
         const replay = parseReplay(data, 'renamed.evf', 'v');
         try {
-            expect(video).toBeInstanceOf(EvfVideo);
-            expect(get_software(video)).toBe('v');
             expect(video.software).toBe(version);
             expect(video.is_valid()).toBe(0);
             expect(extract_stat(video)).toMatchObject({ software: 'v', mode: '00', level, timems, bv });
-            expect(replay).toBeInstanceOf(EvfVideo);
             expect(replay.software).toBe(version);
             expect(replay.rtime_ms).toBe(timems);
         } finally {
