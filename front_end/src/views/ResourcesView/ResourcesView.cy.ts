@@ -109,9 +109,9 @@ describe('<ResourcesView /> routing', () => {
         mountResources('/resources/analyzer');
         cy.get('[data-cy=resource-analyzer]').should('not.have.class', 'card');
         cy.get('[data-cy=resource-analyzer] h2').should('not.exist');
-        cy.get('[data-cy=resource-analyzer] a[download]').first()
-            .should('have.attr', 'href', 'https://openms.top/assets/OpenMinesweeperVideoAnalyzer-0.2.1.zip')
-            .and('have.attr', 'download', 'OpenMinesweeperVideoAnalyzer-0.2.1.zip');
+        cy.get('[data-cy=resource-analyzer] a[download]').first().
+            should('have.attr', 'href', 'https://openms.top/assets/OpenMinesweeperVideoAnalyzer-0.2.1.zip').
+            and('have.attr', 'download', 'OpenMinesweeperVideoAnalyzer-0.2.1.zip');
 
         tabOf('Arbiter').click();
         cy.get('[data-cy=resource-arbiter]').should('contain.text', 'Arbiter').and('contain.text', 'Windows');
