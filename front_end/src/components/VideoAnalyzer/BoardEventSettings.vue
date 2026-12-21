@@ -40,7 +40,7 @@ import type { BoardEventSettings } from './boardEvents';
 import type { CustomEventDefinition } from './customEvents';
 
 defineProps({ definitions: { type: Array as PropType<CustomEventDefinition[]>, required: true } });
-const settings = defineModel<BoardEventSettings>({ required: true });
+const settings = defineModel({ type: Object as PropType<BoardEventSettings>, required: true });
 const i18nMessages = {
     'zh-cn': { local: {
         timeRange: '时间范围',

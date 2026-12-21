@@ -16,7 +16,7 @@ class TestCheckinCache(TournamentTestCaseBase):
 
     def test_non_avf_video_create_checkin_uses_tournament_identifier(self):
         self.create_cached_gsc_participant()
-        for software in (MS_TextChoices.Software.EVF, MS_TextChoices.Software.MVF):
+        for software in (MS_TextChoices.Software.EVF, MS_TextChoices.Software.MVF, MS_TextChoices.Software.VIBITER):
             with self.subTest(software=software):
                 video = self.create_video(software=software)
                 video.refresh_from_db()

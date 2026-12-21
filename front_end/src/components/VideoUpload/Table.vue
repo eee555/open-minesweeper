@@ -191,9 +191,9 @@ const props = defineProps({
     },
 });
 
-const selectedRows = defineModel<UploadEntry[]>(
+const selectedRows = defineModel(
     'selected-rows',
-    { default: () => [] },
+    { type: Array as PropType<UploadEntry[]>, default: () => [] },
 );
 
 const appendToBody = () => document.body;

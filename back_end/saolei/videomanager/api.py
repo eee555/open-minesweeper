@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote, urlencode
 
 from django.conf import settings
@@ -26,12 +26,12 @@ from .cache import video_updates_cache
 from .config import SHARE_PREVIEW_SITE_URL, SHARE_PREVIEW_VERSION
 from .files import original_file
 from .models import ExpandVideoModel, VideoModel
-from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
-from .services import delete_video_by_id, freeze_video_by_id, query_videos, unfreeze_video_by_id, VideoUnfreezeError
+from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoBoardOut, VideoBoardResolvers, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
+from .services import approve_video_by_id, delete_video_by_id, freeze_video_by_id, query_videos, VideoApprovalError
 from .share_preview import ensure_preview, preview_board
 from .share_preview_text import parse_preview_stats, preview_text
 from .tasks import enqueue_share_preview_cleanup
-from .utils import replay_filename, unpack_compression_format, VIDEO_QUERY_ALLOWED_PARAMS, VideoQueryError
+from .utils import encode_board_bitmap, replay_filename, unpack_compression_format, VIDEO_QUERY_ALLOWED_PARAMS, VideoQueryError
 
 router = Router()
 share_page_api = NinjaAPI(title='Video share previews', urls_namespace='video-share', openapi_url=None, docs_url=None)
@@ -42,13 +42,17 @@ VideoFreezeIn = create_schema(
     VideoModel, name='VideoFreezeIn', fields=['id'],
     custom_fields=[('id', Annotated[StrictInt, Field(gt=0, le=2**63 - 1)], ...), ('freeze_reason', Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, strict=True)], ...)],
 )
-VideoFreezeOut = create_schema(VideoModel, name='VideoFreezeOut', fields=['id', 'state'], custom_fields=[('freeze_reason', str, ...)])
-VideoUnfreezeIn = create_schema(VideoModel, name='VideoUnfreezeIn', fields=['id'], custom_fields=[('id', Annotated[StrictInt, Field(gt=0, le=2**63 - 1)], ...)])
-VideoUnfreezeOut = create_schema(VideoModel, name='VideoUnfreezeOut', fields=['id', 'state'], custom_fields=[('freeze_reason', str, ...)])
+VideoReviewIn = create_schema(VideoModel, name='VideoReviewIn', fields=['id'], custom_fields=[('id', Annotated[StrictInt, Field(gt=0, le=2**63 - 1)], ...)])
+VideoReviewOut = create_schema(VideoModel, name='VideoReviewOut', fields=['id', 'state'], custom_fields=[('freeze_reason', str, ...)])
 
 
 class VideoAdminAccessOut(Schema):
     csrf_token: str
+
+
+class VideoReviewPageOut(Schema):
+    items: list[VideoMetadataOut]
+    total: int
 
 
 class VideoDeleteOut(Schema):
@@ -136,6 +140,25 @@ def _visible_video_info(request, videos):
     if request.user.is_authenticated:
         return videos.filter(Q(ongoing_tournament=False) | Q(player_id=request.user.pk))
     return videos.filter(ongoing_tournament=False)
+
+
+@router.get('/{video_id}/board', response=VideoBoardOut)
+@decorate_view(ratelimit(group='video-board', key='ip', rate='5/s'), cache_control(no_store=True))
+def get_video_board(request: HttpRequest, video_id: Annotated[int, Field(gt=0, le=2**63 - 1)]):
+    """
+    - ratelimit(group='video-board', key='ip', rate='5/s')
+    - cache_control(no_store=True)
+
+    Return only level and the Base64 mine bitmap, or board=null when it has not been parsed.
+    The bitmap is row-major, least-significant bit first, with 1 marking a mine.
+    Public replays are readable anonymously; unpublished replays are only readable by their owner.
+    Missing replays return 404; permission failures return 403.
+    Production Nginx enables anonymous cross-origin GET and its OPTIONS preflight for this route.
+    """
+    video = get_object_or_404(VideoModel.objects.only('level', 'board', 'ongoing_tournament', 'player_id'), pk=video_id)
+    if not _can_request_video(request, video):
+        raise HttpError(403, 'Forbidden.')
+    return video
 
 
 # Explicit groups keep Ninja's shared Operation.run wrapper from sharing endpoint quotas.
@@ -251,6 +274,38 @@ def video_query(request, filters: str = '[]', sorts: str = '[]'):
     return {'videos': rows}
 
 
+@router.get('/admin/review', response=VideoReviewPageOut)
+@decorate_view(staff_required, cache_control(no_store=True))
+def get_video_review_page(request, state: Literal['a', 'b'] = 'a', start: Annotated[int, Query(ge=1)] = 1, count: Annotated[int, Query(ge=1, le=100)] = 25):
+    """
+    - staff_required
+    - cache_control(no_store=True)
+
+    Public pending videos, oldest upload first, or frozen videos, newest upload first.
+    start is 1-based. Pages can cover the entire queue; unpublished tournament videos are excluded.
+    """
+    videos = VideoModel.objects.filter(state=state, ongoing_tournament=False)
+    order = ('upload_time', 'id') if state == MS_TextChoices.State.PLAIN else ('-upload_time', '-id')
+    return {'total': videos.count(), 'items': videos.order_by(*order).only(*VIDEO_METADATA_FIELDS)[start - 1:start - 1 + count]}
+
+
+@router.post('/admin/approve', response=VideoReviewOut)
+@decorate_view(staff_required)
+def approve_video_admin(request: HttpRequest, data: VideoReviewIn):
+    """
+    - staff_required (Django session, CSRF required)
+
+    Approve one PLAIN or FROZEN video. Derive OFFICIAL or IDENTIFIER from the player's identifiers,
+    preserve the freeze reason and refresh rankings through the existing state-change signals.
+    """
+    try:
+        return approve_video_by_id(data.id, actor_id=request.user.pk)
+    except VideoModel.DoesNotExist:
+        raise HttpError(404, 'Video not found.') from None
+    except VideoApprovalError as exc:
+        raise HttpError(409, str(exc)) from exc
+
+
 @router.get('/admin/detail/{video_id}')
 @decorate_view(staff_required)
 def get_video_admin(request, video_id: int):
@@ -279,7 +334,7 @@ def get_video_freeze_access(request: HttpRequest):
     return {'csrf_token': get_token(request)}
 
 
-@router.post('/admin/freeze', auth=django_auth, response=VideoFreezeOut)
+@router.post('/admin/freeze', auth=django_auth, response=VideoReviewOut)
 @decorate_view(staff_required)
 def freeze_video_admin(request: HttpRequest, data: VideoFreezeIn):
     """
@@ -293,39 +348,6 @@ def freeze_video_admin(request: HttpRequest, data: VideoFreezeIn):
         return freeze_video_by_id(data.id, data.freeze_reason, actor_id=request.user.pk)
     except VideoModel.DoesNotExist:
         raise HttpError(404, 'Video not found.')
-
-
-@router.get('/admin/unfreeze', auth=django_auth, response=VideoAdminAccessOut)
-@decorate_view(staff_required, ensure_csrf_cookie, cache_control(no_store=True))
-def get_video_unfreeze_access(request: HttpRequest):
-    """
-    - auth=django_auth (Django session)
-    - staff_required
-    - ensure_csrf_cookie
-    - cache_control(no_store=True)
-
-    Check staff access and initialize the CSRF cookie and request token for unfreezing a video.
-    """
-    return {'csrf_token': get_token(request)}
-
-
-@router.post('/admin/unfreeze', auth=django_auth, response=VideoUnfreezeOut)
-@decorate_view(staff_required)
-def unfreeze_video_admin(request: HttpRequest, data: VideoUnfreezeIn):
-    """
-    - auth=django_auth (Django session, CSRF required)
-    - staff_required
-
-    Unfreeze one frozen video and clear its freeze reason. The service derives OFFICIAL ('c')
-    or IDENTIFIER ('d') from whether the replay identifier belongs to the player.
-    State-change signals update queues and rankings; the file and upload time are preserved.
-    """
-    try:
-        return unfreeze_video_by_id(data.id, actor_id=request.user.pk)
-    except VideoModel.DoesNotExist:
-        raise HttpError(404, 'Video not found.')
-    except VideoUnfreezeError as exc:
-        raise HttpError(409, str(exc)) from exc
 
 
 @router.post('/admin/delete', auth=django_auth_superuser, response=VideoDeleteOut)
@@ -369,10 +391,13 @@ def video_query_by_id(request, user_id: int = Query(..., alias='id')):  # noqa: 
     if request.user != user:
         videos = videos.filter(ongoing_tournament=False)
     # Self-contained export endpoint, also used outside the website.
-    return list(videos.values(
+    rows = list(videos.values(
         'id', 'upload_time', 'end_time', 'level', 'mode', 'timems', 'bv', 'bvs', 'state', 'video__identifier',
-        'software', 'version', 'right_ce', 'flag', 'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8', 'left', 'right', 'double', 'op', 'isl', 'path', 'cpath', 'epath', 'pluck',
+        'software', 'version', 'right_ce', 'flag', 'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8', 'left', 'right', 'double', 'op', 'isl', 'path', 'cpath', 'epath', 'pluck', 'ebspw', 'etpw', 'board',
     ))
+    for row in rows:
+        row['board'] = encode_board_bitmap(row['board'])
+    return rows
 
 
 def _can_request_video(request: HttpRequest, video: VideoModel):
@@ -415,16 +440,19 @@ VideoFullOut = create_schema(
         'id', 'player',
         'software', 'level', 'mode', 'state',
         'timems', 'bv', 'path', 'flag', 'op', 'isl',
+        'board', 'version', 'cpath', 'epath', 'ebspw', 'etpw',
         'upload_time', 'end_time', 'file_size',
         'left', 'right', 'double', 'cl',
         'left_ce', 'right_ce', 'double_ce', 'ce',
         'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8',
     ],
     custom_fields=[
+        ('board', str | None, None),
         ('video__identifier', str, ''),
         ('cl', int | None, None),
         ('ce', int | None, None),
     ],
+    base_class=VideoBoardResolvers,
 )
 
 

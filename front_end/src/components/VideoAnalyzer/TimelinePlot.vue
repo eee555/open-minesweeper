@@ -78,8 +78,8 @@ const props = defineProps({
     eventData: { type: Object as PropType<PreparedCustomEvent | null>, default: null },
 });
 const emit = defineEmits<{ eventEnter: [event: HoveredCustomEvent, pointer: PointerEvent]; eventMove: [pointer: PointerEvent]; eventLeave: [] }>();
-const timeWindow = defineModel<TimeWindow>('window', { required: true });
-const hoverMs = defineModel<number | null>('hoverMs', { default: null });
+const timeWindow = defineModel('window', { type: Object as PropType<TimeWindow>, required: true });
+const hoverMs = defineModel('hoverMs', { type: Number as PropType<number | null>, default: null });
 const plot = useTemplateRef<HTMLDivElement>('plot');
 const { width, height } = useElementSize(plot);
 const size = computed(() => ({ width: width.value, height: height.value }));

@@ -30,7 +30,7 @@ const props = defineProps({
 
 const emit = defineEmits(['upload', 'remove']);
 
-const stopping = defineModel<boolean>('stopping');
+const stopping = defineModel('stopping', { type: Boolean });
 
 const selectedNone = computed(() => props.selected === 0);
 

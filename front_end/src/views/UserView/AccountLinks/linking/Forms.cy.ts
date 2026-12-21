@@ -6,6 +6,7 @@ import MsgamesLink from './MsgamesLink.vue';
 import QQLink from './QQLink.vue';
 import SaoleiLink from './SaoleiLink.vue';
 import WomLink from './WomLink.vue';
+import ZhihuLink from './ZhihuLink.vue';
 
 import { mountAccountLink } from '@/components/accountlinks/testUtils';
 
@@ -16,10 +17,11 @@ const forms = [
     { name: 'Bilibili', component: BilibiliLink, validId: '123', label: 'Bilibili ID' },
     { name: 'QQ', component: QQLink, validId: '123', label: 'Tencent QQ ID' },
     { name: 'Discord', component: DiscordLink, validId: '18446744073709551615', label: 'Discord ID' },
+    { name: 'Zhihu', component: ZhihuLink, validId: '000000000000000000000000000000ab', inputId: ' 000000000000000000000000000000AB ', retryId: '000000000000000000000000000000cd', label: 'Zhihu user ID (32 hexadecimal characters)' },
 ];
 
 describe('platform linking forms', () => {
-    for (const { name, component, validId, label } of forms) {
+    for (const { name, component, validId, inputId = validId, retryId = '456', label } of forms) {
         it(`${name} validates IDs, submits on Enter, blocks submission while sending and remains editable after failure`, () => {
             const identifier = ref('');
             const sending = ref(false);
@@ -47,7 +49,7 @@ describe('platform linking forms', () => {
             }
             cy.get('@submit').should('not.have.been.called');
             cy.get('input').clear();
-            cy.get('input').type(`${validId}{enter}`);
+            cy.get('input').type(`${inputId}{enter}`);
             cy.get('@submit').should('have.been.calledOnce');
             cy.get('input').should('have.value', validId);
             cy.then(() => {
@@ -63,7 +65,7 @@ describe('platform linking forms', () => {
             });
             cy.get('[role=alert]').should('contain', 'Link failed. Retry.');
             cy.get('input').should('be.enabled').and('have.value', validId).clear();
-            cy.get('input').type('456');
+            cy.get('input').type(retryId);
             cy.get('button[type=submit]').should('be.enabled').click();
             cy.get('@submit').should('have.been.calledTwice');
         });

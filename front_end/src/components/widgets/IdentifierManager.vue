@@ -45,6 +45,7 @@
 import '@/styles/vendors/element-plus-table.css';
 import { ElInput, ElNotification, ElTable, ElTableColumn } from 'element-plus';
 import { computed, ref, watch } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import IconCopy from './IconCopy.vue';
@@ -68,8 +69,8 @@ const { proxy } = useCurrentInstance();
 const new_identifiers = ref('');
 const loading = ref(false);
 
-const user = defineModel<UserProfile>('user', {
-    type: UserProfile, default: () => new UserProfile(),
+const user = defineModel('user', {
+    type: Object as PropType<UserProfile>, default: () => new UserProfile(),
 });
 
 async function refresh() {

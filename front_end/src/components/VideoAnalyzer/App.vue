@@ -81,8 +81,8 @@ const props = defineProps({
     filename: { type: String, default: '' },
 });
 const slots = defineSlots<{ info?: () => VNode[] }>();
-const analyzerConfig = defineModel<AnalyzerConfig>('config', { default: defaultAnalyzerConfig, get: (value) => reactive(value), set: (value) => reactive(value) });
-const probabilityColorScheme = defineModel<PiecewiseColorSchemeInterface>('probabilityColorScheme', { required: true });
+const analyzerConfig = defineModel('config', { type: Object as PropType<AnalyzerConfig>, default: defaultAnalyzerConfig, get: (value) => reactive(value), set: (value) => reactive(value) });
+const probabilityColorScheme = defineModel('probabilityColorScheme', { type: Object as PropType<PiecewiseColorSchemeInterface>, required: true });
 const exporting = defineModel('exporting', { type: Boolean, default: false });
 const replay = useReplaySource(() => props.source);
 const { video, durationMs, globalBoard, createExportVideo } = replay;

@@ -75,7 +75,7 @@ const i18nMessages = {
 
 const { t } = useI18n({ messages: i18nMessages });
 
-const currentMs = defineModel<number>({ required: true });
+const currentMs = defineModel({ type: Number, required: true });
 const isPlaying = ref(false);
 const playbackRate = ref(1);
 const minRate = 0.5;

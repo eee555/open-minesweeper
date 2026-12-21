@@ -13,6 +13,7 @@
 import '@/styles/vendors/element-plus-tabs.less';
 import { ElTabPane, ElTabs } from 'element-plus';
 import { computed, ref, watch } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { httpErrorNotification } from '@/components/Notifications';
@@ -24,7 +25,7 @@ import { VideoAbstract } from '@/utils/videoabstract';
 
 const props = defineProps({ refreshDisabled: { type: Boolean, default: false } });
 const emit = defineEmits<{ loading: [value: boolean, participantId: number] }>();
-const participant = defineModel<TParticipant>({ required: true });
+const participant = defineModel({ type: Object as PropType<TParticipant>, required: true });
 const loading = ref(false);
 
 defineSlots<{

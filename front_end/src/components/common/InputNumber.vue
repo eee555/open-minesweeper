@@ -24,7 +24,7 @@ const props = defineProps({
 
 defineOptions({ inheritAttrs: false });
 
-const model = defineModel<number>({ required: true });
+const model = defineModel({ type: Number, required: true });
 
 const attrs = useAttrs();
 const displayValue = ref(String(model.value));

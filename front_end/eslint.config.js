@@ -247,9 +247,11 @@ export default defineConfig({
         'vue/slot-name-casing': 'error',
         'vue/sort-keys': 'off',
         'vue/static-class-names-order': 'error',
+        // 保留旧列表规则及其弃用提示；list-style 会重排项目允许的混合换行。
         '@stylistic/array-bracket-newline': ['error', 'consistent'],
         '@stylistic/array-element-newline': 'off',
         '@stylistic/comma-dangle': ['error', 'always-multiline'],
+        '@stylistic/dot-location': ['error', 'object'],
         '@stylistic/function-call-argument-newline': ['error', 'consistent'],
         '@stylistic/function-paren-newline': ['error', 'consistent'],
         '@stylistic/indent-binary-ops': ['error', 4],
@@ -266,6 +268,12 @@ export default defineConfig({
                 { blankLine: 'always', prev: 'method', next: 'method' },
             ],
         }],
+        '@stylistic/list-style': ['error', {
+            overrides: {
+                '()': 'off', '[]': 'off', '{}': 'off', '<>': 'off',
+            },
+        }],
+        '@stylistic/max-statements-per-line': 'off',
         '@stylistic/multiline-comment-style': 'off',
         '@stylistic/multiline-ternary': ['error', 'always-multiline'],
         '@stylistic/newline-per-chained-call': 'off',

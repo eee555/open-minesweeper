@@ -84,7 +84,7 @@ class VideoModel(models.Model):
     state = models.CharField(
         max_length=1, choices=MS_TextChoices.State.choices, default=MS_TextChoices.State.PLAIN)
     ongoing_tournament = models.BooleanField(default=False)
-    # 软件: "a"->avf; "e"->evf; "u" ->url(未下载);
+    # 软件类别，Vibiter 使用 v，录像文件仍为 EVF。
     software = models.CharField(max_length=MaxSizes.SOFTWARE, choices=MS_TextChoices.Software.choices)
     # ms-toollib 的 software 原始字符串，包含软件名及版本信息。
     version = models.CharField(max_length=128, null=False, blank=True, default='')
@@ -143,6 +143,9 @@ class VideoModel(models.Model):
     cpath = models.FloatField(null=True)
     epath = models.FloatField(null=True)
     pluck = models.FloatField(null=True, default=None)
+    # ms-toollib expected_bbbv_solved_per_win and expected_time_per_win (seconds).
+    ebspw = models.FloatField(null=True, default=None)
+    etpw = models.FloatField(null=True, default=None)
     flag = models.PositiveSmallIntegerField(null=True)
     op = models.PositiveSmallIntegerField(null=True)
     isl = models.PositiveSmallIntegerField(null=True)
@@ -194,6 +197,7 @@ class VideoModel(models.Model):
             models.Index(fields=['thrp'], name='thrp_idx'),
             models.Index(fields=['timems'], name='timems_idx'),
             models.Index(fields=['state'], name='state_idx'),
+            models.Index(fields=['state', 'ongoing_tournament', 'upload_time', 'id'], name='video_review_queue_idx'),
             models.Index(fields=['software'], name='software_idx'),
             # state 放在首列，避免 InnoDB 用此索引校验 player 外键，更新录像状态时等待玩家行锁。
             models.Index(fields=['state', 'player', 'level'], name='video_state_player_level_idx'),
@@ -246,6 +250,7 @@ class VideoModel(models.Model):
             left=parser.left, right=parser.right, double=parser.double,
             left_ce=parser.left_ce, right_ce=parser.right_ce, double_ce=parser.double_ce,
             path=parser.path, cpath=parser.cpath, epath=parser.epath, pluck=parser.pluck, flag=parser.flag,
+            ebspw=parser.ebspw, etpw=parser.etpw,
             op=parser.op, isl=parser.isl,
             cell0=parser.cell0, cell1=parser.cell1, cell2=parser.cell2,
             cell3=parser.cell3, cell4=parser.cell4, cell5=parser.cell5,

@@ -1,6 +1,7 @@
 <template>
     <ElConfigProvider :locale="locale === 'es' ? es : undefined">
         <NotificationHost />
+        <CacheMigrationProgress v-if="cacheMigrationProgress !== null" :progress="cacheMigrationProgress" />
         <Menu>
             <main class="common-layout" :class="{ 'common-layout--home': route.name === 'home' }">
                 <VideoPlayer />
@@ -35,10 +36,12 @@ import { onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
+import CacheMigrationProgress from './components/CacheMigrationProgress.vue';
 import BaseButtonConfirm from './components/common/BaseButtonConfirm.vue';
 import Footer from './components/Footer.vue';
 import NotificationHost from './components/NotificationHost.vue';
 import VideoPlayer from './components/VideoPlayer/App.vue';
+import { cacheMigrationProgress } from './services/database';
 import { local } from './store';
 import Menu from './views/Menu.vue';
 

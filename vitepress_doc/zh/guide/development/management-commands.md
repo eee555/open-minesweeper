@@ -480,6 +480,8 @@ python manage.py backfill_video_hashes --start 10000 --end 20000 --step 10
 
 `VideoModel.cpath`、`epath` 分别保存 ms-toollib 的 `c_path`、`e_path`，均为可空浮点数，沿用每格 16 像素的归一化单位。新增录像直接写入，存量录像迁移后为 `NULL`，运行本命令可重新解析并回填；单纯添加字段不会自动回算。部署时先运行 `python manage.py makemigrations videomanager` 和 `python manage.py migrate`，再按需刷新指定 ID 区间。
 
+`VideoModel.ebspw`、`etpw` 分别保存 ms-toollib 的 `expected_bbbv_solved_per_win`、`expected_time_per_win`，后者单位为秒。它们复用 pLuck 分析，未计算或结果为非有限数、负数时保存为 `NULL`，有效的零值保留。新增录像直接写入；存量录像迁移后手动运行 `python manage.py refresh_videos` 全量回填。详情接口及浏览器缓存已包含这两个字段，字段实际变化时也发布增量通知。指定 `--skip-pluck` 时保留原有 `pluck`、`ebspw`、`etpw`，不会回填这三个字段。
+
 已知解析异常会报告 ID 并跳过；其他错误会停止命令，回滚当前条的数据库写入，此前完成的刷新和已写入 Redis 的内容不回滚。此命令不替代排行榜全量重建；需要重算录像计数时另行使用 `refresh_video_counts`。
 
 | 参数 | 默认值 | 说明 |
@@ -487,6 +489,7 @@ python manage.py backfill_video_hashes --start 10000 --end 20000 --step 10
 | `--start` | `0` | 起始录像 ID，包含，必须非负 |
 | `--end` | 不限制 | 结束录像 ID，不包含，不能小于 `start` |
 | `--step` | `100` | 每处理多少条录像输出一次进度，必须为正整数 |
+| `--skip-pluck` | 关闭 | 跳过 pLuck 及期望值计算，保留原有 `pluck`、`ebspw`、`etpw` |
 
 区间为 `[start, end)`，可仅指定一个边界；`step` 按实际处理条数计数。
 
@@ -627,6 +630,8 @@ python manage.py db_worker_robust --queue-name default --interval 2
 ```
 
 扫雷网手动目录刷新使用 `accountlink.saolei.tasks.task_sync_saolei_catalogue`，需要 worker 正常运行；API 只入队及查询，前端每两秒轮询。关闭页面不取消任务；成功任务由既有清理流程保留七天，失败任务保留排查。定时目录同步仍由 APScheduler 直接执行，文件导入另走每小时任务。详见[录像与账号数据](./cache.md#录像与账号数据)。
+
+知乎资料更新使用 `accountlink.zhihu.tasks.task_refresh_zhihu_profile`，审核后或手动刷新时入队，需 worker 正常运行，没有周期更新任务。去重与清理规则见[知乎关联资料](./cache.md#知乎关联资料)，SDK 配置及部署见 [accountlink README](https://github.com/eee555/open-minesweeper/blob/dev/back_end/saolei/accountlink/README.md#知乎)。
 
 ### `refresh_monitor_snapshot` {#refresh-monitor-snapshot}
 

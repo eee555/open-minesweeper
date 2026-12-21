@@ -63,7 +63,7 @@ const props = defineProps({
 });
 const { config, exporting, playback, filename } = useAnalyzerState();
 const { videoExport: settings } = toRefs(config, { replaceRef: false });
-const pinnedSize = defineModel<number | null>('pinnedSize', { default: null });
+const pinnedSize = defineModel('pinnedSize', { type: Number as PropType<number | null>, default: null });
 const dialog = useTemplateRef('dialog');
 const scope = ref<'all' | 'range'>('all');
 const crop = ref<BoardCrop>({ top: 0, bottom: 0, left: 0, right: 0 });

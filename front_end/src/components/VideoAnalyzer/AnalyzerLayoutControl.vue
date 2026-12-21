@@ -15,13 +15,14 @@
 
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import BoardSettingsControl from './BoardSettingsControl.vue';
 import { layouts } from './config';
 import type { AnalyzerLayout } from './config';
 
-const selectedLayout = defineModel<AnalyzerLayout | 'auto'>({ required: true });
+const selectedLayout = defineModel({ type: String as PropType<AnalyzerLayout | 'auto'>, required: true });
 const control = useTemplateRef<{ close: () => void }>('control');
 const i18nMessages = {
     'zh-cn': { local: {

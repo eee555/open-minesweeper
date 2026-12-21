@@ -1,10 +1,13 @@
 <template>
-    <Tippy v-if="id != null && id > 0" ref="tooltip" tag="a" :href="`#/video/${id}`" class="link video-preview-link" :duration="0" sticky :on-show="showSummary" :on-hidden="hideSummary" @click="handleClick" @auxclick.stop>
+    <Tippy v-if="id != null && id > 0" ref="tooltip" tag="a" :href="`#/video/${id}`" class="link video-preview-link" :duration="0" :arrow="false" theme="video-preview" :append-to="appendToBody" :popper-options="popperOptions" sticky :on-show="showSummary" :on-mount="scheduleLayout" :on-hide="hideSummary" @click="handleClick" @auxclick.stop>
         <SoftwareIcon v-if="showSoftware && resolvedSoftware" :software="resolvedSoftware" class="video-preview-software" />
         <slot />
+        <div v-if="summaryVisible" hidden>
+            <div ref="boardContent" class="card card-small video-preview-board" />
+        </div>
         <template #content>
-            <div v-if="summaryVisible" class="card card-small">
-                <VideoAbstractDisplay :id="id" :video="suppliedVideo" />
+            <div v-if="summaryVisible" ref="summaryContent" class="card card-small video-preview-data">
+                <VideoAbstractDisplay :id="id" :video="suppliedVideo" :board-target="boardContent" :board-cell-size="cellSize" />
             </div>
         </template>
     </Tippy>
@@ -18,6 +21,8 @@ import type { PropType } from 'vue';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { Tippy } from 'vue-tippy';
 import type { TippyComponent } from 'vue-tippy';
+
+import { useVideoPreviewLayout } from './useVideoPreviewLayout';
 
 import SoftwareIcon from '@/components/widgets/SoftwareIcon.vue';
 import VideoAbstractDisplay from '@/components/widgets/VideoAbstractDisplay.vue';
@@ -35,8 +40,12 @@ const props = defineProps({
 });
 
 const loadedSoftware = shallowRef<MS_Software>();
+const appendToBody = () => document.body;
 const tooltip = useTemplateRef<TippyComponent>('tooltip');
 const summaryVisible = ref(false);
+const summaryContent = useTemplateRef<HTMLElement>('summaryContent');
+const boardContent = useTemplateRef<HTMLElement>('boardContent');
+const { cellSize, popperOptions, scheduleLayout, hideBoard } = useVideoPreviewLayout(tooltip, summaryContent, boardContent);
 const suppliedVideo = computed(() => (props.video?.id === props.id ? props.video : undefined));
 const suppliedSoftware = computed(() => props.software ?? suppliedVideo.value?.software);
 const resolvedSoftware = computed(() => suppliedSoftware.value ?? loadedSoftware.value);
@@ -48,7 +57,7 @@ watch(() => [props.id, suppliedSoftware.value, props.showSoftware] as const, ([i
     });
     tooltip.value?.hide();
     loadedSoftware.value = undefined;
-    summaryVisible.value = false;
+    hideSummary();
     if (id == null || id <= 0 || software !== undefined || !showSoftware) return;
     void fetchVideoInfo(id).then((row) => {
         if (active) loadedSoftware.value = row.software;
@@ -63,6 +72,7 @@ function showSummary() {
 }
 
 function hideSummary() {
+    hideBoard();
     summaryVisible.value = false;
 }
 
@@ -97,5 +107,22 @@ function handleClick(event: MouseEvent) {
 
 .video-preview-placeholder {
     vertical-align: baseline;
+}
+
+.video-preview-data,
+.video-preview-board {
+    max-width: calc(100vw - 16px);
+}
+
+.video-preview-board {
+    width: max-content;
+}
+
+:global(.tippy-box[data-theme~="video-preview"]) {
+    background: transparent;
+}
+
+:global(.tippy-box[data-theme~="video-preview"] > .tippy-content) {
+    padding: 0;
 }
 </style>

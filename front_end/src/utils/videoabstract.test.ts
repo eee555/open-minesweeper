@@ -15,6 +15,17 @@ function makeVideo(overrides: Partial<VideoAbstractData> = {}) {
 }
 
 describe('VideoAbstract', () => {
+    it('preserves new parsed fields, zero expectations and the difference between absent and null boards', () => {
+        const board = Uint8Array.of(0x21);
+        const video = makeVideo({ version: '元3.3.4', board, cpath: 10.5, epath: 0, ebspw: 0, etpw: 0 });
+        expect(video).toMatchObject({ version: '元3.3.4', board, cpath: 10.5, epath: 0, ebspw: 0, etpw: 0 });
+        expect(video.board).toBe(board);
+        expect(makeVideo().board).toBeUndefined();
+        const missing = makeVideo({ board: null, cpath: null, epath: null, ebspw: null, etpw: null });
+        expect(missing.board).toBeNull();
+        expect([missing.cpath, missing.epath, missing.ebspw, missing.etpw].every(Number.isNaN)).toBe(true);
+    });
+
     it('preserves right_ce from Redis records independently of mode', () => {
         const video = VideoAbstract.fromVideoRedisInfo(1, {
             state: 'c',

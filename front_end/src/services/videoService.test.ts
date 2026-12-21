@@ -16,7 +16,7 @@ vi.mock('./videoInfoService', () => ({
     videoDisplayFields: (row: Record<string, unknown>) => ({ ...row, stnb: 8 }),
 }));
 
-type FetchVideoInfosCall = [{ id: number }[], unknown, { refresh?: boolean; skipMissing?: boolean; firstBatchSize?: number }];
+type FetchVideoInfosCall = [{ id: number }[], unknown, { refresh?: boolean; skipMissing?: boolean; getBatchSize?: (loaded: number) => number }];
 
 const storage = new Map<string, string>();
 const localStorageStub = {
@@ -93,7 +93,7 @@ describe('fetchVideoQuery', () => {
         const videos = await fetchVideoList('/api/userprofile/videolist', { user_id: 1 }, { onBatch });
         expect(videos.map((row) => row.id)).toEqual([15, 12]);
         expect(onBatch.mock.calls[0][0].map((row) => row.id)).toEqual([15, 12]);
-        expect(fetchVideoInfos).toHaveBeenCalledWith(expect.any(Array), expect.any(Function), expect.objectContaining({ firstBatchSize: 25 }));
+        expect(fetchVideoInfos).toHaveBeenCalledWith(expect.any(Array), expect.any(Function), expect.objectContaining({ getBatchSize: expect.any(Function) }));
     });
 
     it('publishes partial latest rows but retains the previous cursor when the tail fails', async () => {
@@ -131,7 +131,7 @@ describe('fetchVideoQuery', () => {
         get.mockResolvedValue({ data: { next_since: 300, since_index: 3, items: latest } });
         const videos = await new LatestVideoList().refresh();
         expect(get).toHaveBeenCalledWith('/api/video/updates/latest', { params: { since: 0 } });
-        expect(fetchVideoInfos).toHaveBeenCalledWith(latest.map((video) => ({ ...video, ongoing_tournament: false })), expect.any(Function), expect.objectContaining({ refresh: true, skipMissing: true, firstBatchSize: 25 }));
+        expect(fetchVideoInfos).toHaveBeenCalledWith(latest.map((video) => ({ ...video, ongoing_tournament: false })), expect.any(Function), expect.objectContaining({ refresh: true, skipMissing: true, getBatchSize: expect.any(Function) }));
         expect(videos.map((video) => video.id)).toEqual([12, 15]);
     });
 
@@ -143,7 +143,7 @@ describe('fetchVideoQuery', () => {
         get.mockResolvedValueOnce({ data: { next_since: 100, since_index: 1, items: [newest, second, first] } });
         expect((await list.refresh()).map((video) => video.id)).toEqual([21, 15, 12]);
         expect(callsFrom(0).map((call) => call[0].map((row) => row.id))).toEqual([[21], [15, 12]]);
-        expect(callsFrom(0).map((call) => call[2])).toMatchObject([{ refresh: true, skipMissing: true, firstBatchSize: 25 }, { skipMissing: true }]);
+        expect(callsFrom(0).map((call) => call[2])).toMatchObject([{ refresh: true, skipMissing: true, getBatchSize: expect.any(Function) }, { skipMissing: true, getBatchSize: expect.any(Function) }]);
 
         const changed = { ...first, state: 'a', player_id: 999 };
         get.mockResolvedValueOnce({ data: { next_since: 200, since_index: 2, items: [newest, changed, second] } });
@@ -181,6 +181,20 @@ describe('fetchVideoQuery', () => {
         const videos = await new LatestVideoList().refresh();
         expect(videos).toHaveLength(999);
         expect(videos[0].id).toBe(1999);
+    });
+
+    it('counts rows from both latest segments when sizing the next table batch', async () => {
+        const items = Array.from({ length: 601 }, (_, index) => ({ ...queryRow, id: index + 1 }));
+        get.mockResolvedValueOnce({ data: { next_since: 100, since_index: 600, items } });
+        const batchSizes: number[] = [];
+        fetchVideoInfos.mockImplementation((rows: Record<string, unknown>[], onBatch: (batch: Record<string, unknown>[]) => void, options: FetchVideoInfosCall[2]) => {
+            batchSizes.push(options.getBatchSize?.(0) ?? 0);
+            const batch = rows.map((row) => ({ ...parsedFields, ...row }));
+            onBatch(batch);
+            return Promise.resolve(batch);
+        });
+        expect(await new LatestVideoList().refresh()).toHaveLength(601);
+        expect(batchSizes).toEqual([100, 120]);
     });
 
     it('does not restore an old displayed row when an unchanged detail disappears', async () => {

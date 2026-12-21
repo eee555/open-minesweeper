@@ -168,6 +168,8 @@ class MSVideoParser:
     board: bytes
 
     pluck: float | None
+    ebspw: float | None
+    etpw: float | None
 
     def __init__(self, file: File, *, isolate=False, skip_pluck=False):
         self.file = file
@@ -179,6 +181,8 @@ class MSVideoParser:
         v, self.software = MSVideoParser.read_file(file)
 
         v.parse()
+        if self.software == MS_TextChoices.Software.EVF and v.software.startswith('Vibiter '):
+            self.software = MS_TextChoices.Software.VIBITER
         v.analyse()
         if not v.is_completed:
             raise ExceptionToResponse(obj='file', category='incomplete')
@@ -188,6 +192,8 @@ class MSVideoParser:
         self.level = MSVideoParser.get_level_from_BaseVideo(v)
         self.mode = MSVideoParser.get_mode_from_BaseVideo(v, self.software)
         self.pluck = None if skip_pluck else calculate_pluck_from_video(v, self.level, self.mode)
+        self.ebspw = None if self.pluck is None else normalize_pluck(v.expected_bbbv_solved_per_win)
+        self.etpw = None if self.pluck is None else normalize_pluck(v.expected_time_per_win)
 
         try:
             self.state = MSVideoParser.get_state_from_review_code(v.is_valid())
@@ -259,7 +265,7 @@ class MSVideoParser:
 
     @staticmethod
     def get_mode_from_BaseVideo(v: ms.BaseVideo, software: MS_TextChoices.Software):
-        if software != MS_TextChoices.Software.EVF:
+        if software not in (MS_TextChoices.Software.EVF, MS_TextChoices.Software.VIBITER):
             return MS_TextChoices.Mode.STD
         return str(v.mode).rjust(2, '0')
 
@@ -280,6 +286,8 @@ class MSVideoParser:
         v, software = create_video_from_data(file.name, data)
 
         v.parse()
+        if software == MS_TextChoices.Software.EVF and v.software.startswith('Vibiter '):
+            software = MS_TextChoices.Software.VIBITER
         v.analyse()
         if not v.is_completed:
             raise ExceptionToResponse(obj='file', category='incomplete')
@@ -288,6 +296,8 @@ class MSVideoParser:
         level = MSVideoParser.get_level_from_BaseVideo(v)
         mode = MSVideoParser.get_mode_from_BaseVideo(v, software)
         pluck = None if skip_pluck else calculate_pluck_from_video(v, level, mode)
+        ebspw = None if pluck is None else normalize_pluck(v.expected_bbbv_solved_per_win)
+        etpw = None if pluck is None else normalize_pluck(v.expected_time_per_win)
 
         review_code = v.is_valid()
         state = MSVideoParser.get_state_from_review_code(review_code)
@@ -320,6 +330,8 @@ class MSVideoParser:
             'cpath': v.c_path,
             'epath': v.e_path,
             'pluck': pluck,
+            'ebspw': ebspw,
+            'etpw': etpw,
             'flag': v.flag,
             'op': v.op,
             'isl': v.isl,

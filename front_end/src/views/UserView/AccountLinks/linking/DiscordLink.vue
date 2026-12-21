@@ -38,7 +38,7 @@ const props = defineProps({
     error: { type: String, default: '' },
 });
 const emit = defineEmits<{ submit: [] }>();
-const identifier = defineModel<string>({ required: true });
+const identifier = defineModel({ type: String, required: true });
 const valid = computed(() => isDiscordUserId(identifier.value));
 function submit() {
     if (valid.value && !props.sending) emit('submit');

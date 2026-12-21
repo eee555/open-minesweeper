@@ -35,6 +35,15 @@ describe('<LocalVideoAnalyzerView />', () => {
         });
     });
 
+    it('loads a Vibiter replay', () => {
+        const filename = '0.2.2_E_47.483_154_Anonymous.evf';
+        mountLocalAnalyzer();
+        cy.get('.local-analyzer__file input').selectFile(`cypress/fixtures/${filename}`, { force: true });
+        cy.get('.analyzer-progress-bar__slider', { timeout: 10000 }).should('have.attr', 'max', '47483').and('not.be.disabled');
+        cy.get('.local-analyzer__filename').should('have.text', filename);
+        cy.get('.video-analyzer-board__error').should('not.exist');
+    });
+
     it('switches the whole interface language, persists the choice and retains the loaded replay position', () => {
         mountLocalAnalyzer();
         cy.get('.local-analyzer__file input').selectFile('cypress/fixtures/52200.evf', { force: true });

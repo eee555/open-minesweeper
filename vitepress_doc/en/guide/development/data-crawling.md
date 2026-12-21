@@ -16,22 +16,33 @@ Use the following workflows to build and maintain a local dataset:
 
 ### Endpoints and Request Conventions
 
-All data endpoints return JSON and have no trailing slash. `updates` returns an object containing `{next_since, items}`; `updates/latest` also includes the `since_index` boundary; the other data endpoints in the table return arrays.
+All data endpoints return JSON and have no trailing slash. `updates` returns an object containing `{next_since, items}`; `updates/latest` also includes the `since_index` boundary; the single-replay board endpoint returns `{level, board}`. The other data endpoints in the table return arrays.
 
 Browsers can read these public endpoints from any origin using anonymous GET requests without cross-origin credentials. Production CORS permits GET and its OPTIONS preflight for the public API allowlist; it does not open other APIs.
 
 | Endpoint | Parameters | Request limit | Response | Approximate full-batch size (JSON / gzip) | Rate limit per IP |
 | --- | --- | --- | --- | --- | --- |
 | `GET /api/video/infobulk` | `first`, `count` | 2000 consecutive IDs | Replay summaries, including player, state, upload time and main performance fields | 453 KiB / 62 KiB | 1 request per second |
-| `GET /api/video/detailbulk` | `first`, `count` | 500 consecutive IDs | Detailed replay data, including clicks, board statistics and file size | 252 KiB / 40 KiB | 1 request per second |
+| `GET /api/video/detailbulk` | `first`, `count` | 500 consecutive IDs | Detailed replay data, including clicks, board statistics, the mine bitmap and file size | See examples by difficulty below | 1 request per second |
 | `GET /api/video/abstractbulk` | `first`, `count` | 10000 consecutive IDs | `id`, `player`, `upload_time`, `state` | 825 KiB / 86 KiB | 1 request per 2 seconds |
-| `GET /api/video/staticdetailbatch` | `ids`, comma-separated positive integer IDs | 100 IDs | File-derived fields, including software, difficulty, time, clicks, board statistics and replay identifiers | 48 KiB / 7.2 KiB | 5 requests per second |
+| `GET /api/video/staticdetailbatch` | `ids`, comma-separated positive integer IDs | 100 IDs | File-derived fields, including software and version, difficulty, time, clicks, board statistics, the mine bitmap and replay identifiers | See examples by difficulty below | 5 requests per second |
+| `GET /api/video/{id}/board` | Replay ID in the path | 1 replay | `{level, board}`; `board` is a Base64 mine bitmap, or `null` before backfilling | See examples by difficulty below | 5 requests per second |
 | `GET /api/video/updates` (recommended for incremental updates) | `since`, a Unix timestamp in milliseconds | All retained changes, without pagination or truncation | `{next_since, items}`; each item contains `id` and available `player`, `upload_time`, `state` and `ongoing_tournament` metadata; deleted replays or missing metadata produce ID-only items | Depends on the number of changes | 1 request per 2 seconds |
 | `GET /api/video/updates/latest` | `since` (optional, default 0) | The latest 1000 modified IDs, including deletions | `{next_since, items, since_index}`, newest first; the first `since_index` items have `updated_at >= since`, the rest are older | Depends on the number of items | 5 requests per second |
 
-The numeric size estimates use a local public-data snapshot, current response fields and Django gzip level 6, assuming full batches and excluding HTTP headers. `1 KiB = 1024` bytes. Send `Accept-Encoding: gzip`; actual compression depends on the data.
+Summary endpoint sizes use local public-data samples. For endpoints that return boards, see the difficulty-specific examples below. Each cell shows **JSON / gzip** size, excluding HTTP headers. Batches assume full responses of a single difficulty with complete boards; `1 KiB = 1024` bytes.
 
-The range and parsed-field endpoint limits were chosen for sequential crawling at roughly **0.5 Mb/s** of gzip traffic per IP: 62.5 KB/s, or about 61 KiB/s. At the sampled full-batch sizes, continuously calling `abstractbulk`, `infobulk`, `detailbulk` or `staticdetailbatch` uses approximately 0.35, 0.51, 0.33 or 0.29 Mb/s, respectively. The size of an `updates` response depends on the retained changes. Each endpoint enforces the request frequency in the table; these are not fixed bandwidth caps.
+| Endpoint and returned replays | Beginner, 8×8 / 10 mines | Intermediate, 16×16 / 40 mines | Expert, 16×30 / 99 mines |
+| --- | --- | --- | --- |
+| `detailbulk`, 500 replays | 311.1 KiB / 46.6 KiB | 329.8 KiB / 62.0 KiB | 349.9 KiB / 79.4 KiB |
+| `staticdetailbatch`, 100 replays | 61.9 KiB / 10.3 KiB | 65.8 KiB / 13.6 KiB | 70.0 KiB / 17.2 KiB |
+| `{id}/board`, 1 replay | 39 B / uncompressed | 71 B / uncompressed | 107 B / uncompressed |
+
+Batch examples use the first 500 public local-database records per difficulty, ordered by ID and serialized through the current API schemas. Their `board` fields are filled with fixed-seed random boards of the matching dimensions; `ebspw` and `etpw` are `null` in these samples. Gzip uses level 6 without random gzip-header padding. These are size references, not upper bounds or production measurements: identifier lengths, non-null statistics and data distribution affect the result. Send `Accept-Encoding: gzip`; the three single-board responses above are below 200 bytes, so Django does not gzip them.
+
+The range and parsed-field endpoints keep their request limits, originally chosen for sequential crawling at roughly **0.5 Mb/s** of gzip traffic per IP. Actual bandwidth depends on the data; these are not fixed bandwidth caps. The size of an `updates` response depends on the retained changes.
+
+Both `detailbulk` and `staticdetailbatch` include `board, version, cpath, epath, ebspw, etpw`. `board` uses the same Base64 mine bitmap as the single-replay endpoint below, or `null` when unavailable. `ebspw` and `etpw` are the expected 3BV solved per win and expected time per win (seconds); changes to either field also publish incremental updates.
 
 The first three endpoints scan the ID range `[first, first + count)`:
 
@@ -110,6 +121,18 @@ This is a temporary, best-effort index. It cannot guarantee recovery of changes 
 For reconciliation, scan `abstractbulk` in ranges of up to 10000 IDs and refresh parsed fields as needed. Only mark previously stored IDs as no longer public after successfully scanning their range and finding them absent. Unpublished replay changes are excluded from the update index, so incremental responses alone cannot verify the entire public set. Scanning only beyond the local maximum ID also misses historical changes in review state, ownership and visibility.
 
 If parsed-field definitions or calculations change, rebuild the affected local data. Do not assume that every historical replay will receive a new change notification.
+
+### Getting a Single Replay's Board
+
+Request `GET /api/video/123/board` to receive only `level` and `board`, without downloading or parsing the replay file. Anonymous cross-origin GET is supported. Missing replays return 404; permission failures return 403. Historical replays without a stored board return `board: null`.
+
+`board` uses standard padded Base64. After decoding, it is a row-major bitmap with the least-significant bit first in each byte: 1 means a mine. Cell `(r, c)` has bit index `r * columns + c`; unused bits in the last byte are zero. Dimensions come from `level`: `b` is 8×8, `i` is 16×16, `e` is 16×30, and custom levels use `c{rows}_{columns}_{mines}`.
+
+For example, this 2×3 board has mines in the top-left and bottom-right cells:
+
+```json
+{"level": "c2_3_2", "board": "IQ=="}
+```
 
 ### Downloading Replay Files
 

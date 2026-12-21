@@ -1,8 +1,8 @@
 # 录像 board 存储、传输与缓存计划
 
-更新：2026-11-20。
+更新：2026-12-16。
 
-状态：已选定方案 B-lite（board 随批量元数据响应返回，保留全部衍生指标）。尚未修改模型、API 或前端缓存。
+状态：模型、解析、批量 JSON 传输、浏览器缓存及摘要预览已落地。独立 JSON 接口 `GET /api/video/{id}/board` 返回 `{level, board}`，其中 board 为 Base64 或 null，支持匿名跨域 GET。批量详情同步包含 `version, cpath, epath, ebspw, etpw`；这些字段实际变化时也会发布增量通知。下文保留最初的传输方案对比及合成样本测算。
 
 ## 1. 目标与已知条件
 
@@ -12,7 +12,7 @@
 - 单 board 请求本身很快，但延迟主要受地域往返影响，按需逐盘请求无法保证 hover 的即时性。
 - "独立 API 每次只返回一个 board"的初衷是减少打包与转码的设计成本。B-lite 在现有批量响应中增加一个标准 Base64 字段，不新增接口，也不需要自定义二进制 framing。
 - 前端需要缓存 board。
-- 本文讨论存储与数据获取方式；棋盘预览的渲染 UI 不在范围内。
+- 摘要在 description 下方直接内联 `vue3-minesweeper-board` 显示静态棋盘，宽度占满容器，配合雷盘宽高比和 `size="auto"` 自动适配格子尺寸；渲染组件及样式按需加载。
 
 ## 2. 共同基础
 
@@ -52,21 +52,20 @@
 
 ```text
 BinaryField → staticdetailbatch 中的 Base64 board（同时保留全部指标）
-            → 前端解码、还原棋盘
-            → 现有 ParsedVideoInfo 与 IndexedDB 缓存
-            → hover 时从缓存直接渲染棋盘
+            → service 解码一次，ParsedVideoInfo 与 IndexedDB 缓存保存 Uint8Array
+            → 摘要打开时从位图计算邻雷数字并渲染棋盘
 ```
 
 在 `/api/video/staticdetailbatch` 的记录中增加 `board` 字段，类型为 `str | None`，由 `ParsedVideoResolvers` 的 resolver 将模型 bytes 编码为 Base64。继续携带原有的 `bv`、`op`、`isl`、`cell0–8` 等全部指标，不改动 `ParsedVideoOut` 的现有字段。
 
-只改变批量详情响应，不影响排行榜、Redis 摘要或其他列表接口。
+`detailbulk` 和 `query_by_id` 导出也返回 Base64 board；排行榜和 Redis 动态快照不增加雷盘载荷。
 
 ### 前端与缓存
 
-- 在 `videoInfoService` 的数据边界统一解码 Base64，缓存前转换为 `Uint8Array` 或 `ArrayBuffer`，不把 Base64 字符串写入 IndexedDB。
-- `ParsedVideoInfo` 增加可选的 board 字段，UI 调用方式保持兼容；不引入 ms-toollib WASM，也不重算任何指标。
+- `videoInfoService` 在接收 API 响应时解码一次，内存与 IndexedDB 保存二进制；列表补齐时不还原棋盘数字。
+- `ParsedVideoInfo` 增加必有的 `board: Uint8Array | null` 及其他新增字段；不引入 ms-toollib WASM，也不重算任何指标。
 - 对 UI 继续提供补齐后的 `ParsedVideoInfo`，表格、tooltip、导出、排序继续读取后端返回的指标，不依赖 hover 操作才补齐数据。
-- 新增 board 字段直接复用现有缓存的版本与公开/用户作用域规则。缓存中的旧记录缺少 board 时视为"未缓存预览"，不必强制清理缓存。
+- 录像表缓存版本升级至 3，数据库结构版本仍为 2。升级时用游标扫描一次全部公开/用户作用域，删除缺少 `board, version, cpath, epath, ebspw, etpw` 任一字段或值为 undefined 的行；保留齐全行（包括 null、0 和空版本字符串），其中 Base64 board 原地转为 Uint8Array，无法转换的行删除。用户资料表保留，缺失项按需重新下载，不填造默认数据。
 - 历史录像缺少 board 时返回 `null`，前端不显示棋盘预览；指标全部保持原值，因此不需要双轨回退逻辑。
 
 ### 选择依据
@@ -125,7 +124,7 @@ B-lite 在指标之外增加 board，单条增量约 31–191 字节，批量 gz
 
 - 移除 `staticdetailbatch` 响应中的衍生指标字段。
 - 前端使用 ms-toollib WASM 重建 `bv`、`op`、`isl`、`cell0–8`。
-- 独立 board API、批量 board API 及自定义二进制打包格式。
+- 批量 board API 及自定义二进制打包格式；独立 JSON board API 已按后续需求单独实现。
 - 算法语义变化引起的衍生指标缓存失效机制。
 
 上述内容是原始 B 方案的组成部分，与 B-lite 的选取无关；如未来需求变化，单独评估。
@@ -149,16 +148,16 @@ B-lite 在指标之外增加 board，单条增量约 31–191 字节，批量 gz
 
 ### 阶段二：接口与前端
 
-在阶段一完成后单独实施。
+阶段一生产全量刷新完成后实施；本轮已接入以下功能，生产与浏览器验收由部署后确认。
 
 1. 在 `ParsedVideoOut` 增加 Base64 board 字段及其 resolver，接入 `staticdetailbatch`。
-2. 在 `videoInfoService` 的数据边界解码 board、写入 IndexedDB，处理旧缓存缺少字段与历史录像 `null` 的情况。
-3. 用真实录像验证生产压缩响应体积、缓存命中与 hover 时的读取成本，再确认棋盘预览的接入方式。
+2. 在 `videoInfoService` 的响应边界解码，IndexedDB 保存 Uint8Array。升级时扫描并删除缺字段的旧记录，保留完整二进制及 `null` 记录，完整 Base64 记录原地转换。
+3. 摘要中直接内联并按需加载 `vue3-minesweeper-board`，在 description 下方按容器宽度显示静态棋盘。容器按雷盘比例确定高度，组件用 `size="auto"` 自动适配。生产压缩响应体积和浏览器 hover 成本待实际部署后测量。
 
 阶段二验收：
 
 - Base64 编解码正确，`board: null` 不显示预览且不影响指标。
-- 缓存中的旧记录缺少 board 时表格与指标正常显示，登录状态变化后公开/用户作用域的缓存隔离保持现有行为。
+- 缓存升级仅删除缺字段记录，随后按需重新补齐；登录状态变化后公开/用户作用域的缓存隔离保持现有行为。
 - `staticdetailbatch` 的 12 个指标字段与取值保持不变，表格、排序、tooltip、散点图和导出语义一致。
 - hover 时从缓存读取棋盘，不产生额外的 board 请求。
 

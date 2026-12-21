@@ -16,22 +16,33 @@ description: 录像公开数据的全量爬取与增量同步策略，以及录�
 
 ### 接口与请求约定
 
-以下接口均返回 JSON，路径没有结尾斜杠。`updates` 返回 `{next_since, items}` 对象，`updates/latest` 另含 `since_index` 分段索引，其余数据接口返回数组。
+以下接口均返回 JSON，路径没有结尾斜杠。`updates` 返回 `{next_since, items}` 对象，`updates/latest` 另含 `since_index` 分段索引，单录像雷盘接口返回 `{level, board}`，其余数据接口返回数组。
 
 浏览器可从任意源通过 GET 匿名跨域读取这些公开接口，不携带跨域凭据。生产 CORS 由 Nginx 维护既有公开 API 白名单，只允许跨域 GET，GET 的预检仍使用 OPTIONS；其他 API 不因此开放。
 
 | 接口 | 参数 | 单次上限 | 返回内容 | 满批响应约值（JSON / gzip） | 当前限流 |
 | --- | --- | --- | --- | --- | --- |
 | `GET /api/video/infobulk` | `first`、`count` | 2000 个连续 ID | 录像摘要，包含玩家、状态、上传时间和主要成绩字段 | 453 KiB / 62 KiB | 每 IP 每秒 1 次 |
-| `GET /api/video/detailbulk` | `first`、`count` | 500 个连续 ID | 更详细的录像数据，包括点击、局面统计和文件大小等 | 252 KiB / 40 KiB | 每 IP 每秒 1 次 |
+| `GET /api/video/detailbulk` | `first`、`count` | 500 个连续 ID | 更详细的录像数据，包括点击、局面统计、雷盘和文件大小等 | 见下方分难度参考 | 每 IP 每秒 1 次 |
 | `GET /api/video/abstractbulk` | `first`、`count` | 10000 个连续 ID | `id`、`player`、`upload_time`、`state` | 825 KiB / 86 KiB | 每 IP 每 2 秒 1 次 |
-| `GET /api/video/staticdetailbatch` | `ids`，逗号分隔的正整数 ID | 100 个 ID | 从录像文件解析得到的稳定字段，包括软件、难度、用时、点击、局面统计和录像内标识等 | 48 KiB / 7.2 KiB | 每 IP 每秒 5 次 |
+| `GET /api/video/staticdetailbatch` | `ids`，逗号分隔的正整数 ID | 100 个 ID | 从录像文件解析得到的稳定字段，包括软件及版本、难度、用时、点击、局面统计、雷盘和录像内标识等 | 见下方分难度参考 | 每 IP 每秒 5 次 |
+| `GET /api/video/{id}/board` | 路径中的录像 ID | 1 个录像 | `{level, board}`；`board` 为 Base64 雷盘位图，未回填时为 `null` | 见下方分难度参考 | 每 IP 每秒 5 次 |
 | `GET /api/video/updates`（增量推荐） | `since`，Unix 毫秒时间戳 | 全部保留的变化项，不分页或截断 | `{next_since, items}`；每项含 `id` 及仍可用的 `player`、`upload_time`、`state`、`ongoing_tournament`，已删除或缺少元信息时仅含 `id` | 随变化项数量变化 | 每 IP 每 2 秒 1 次 |
 | `GET /api/video/updates/latest` | `since`（可选，默认 0） | 最近修改的 1000 条，含删除 | `{next_since, items, since_index}`；按修改时间降序，前 `since_index` 条为 `updated_at >= since` 的新变更，其余为旧条目 | 随返回条数变化 | 每 IP 每秒 5 次 |
 
-响应大小按本地公开数据快照、当前响应字段和 Django 的 gzip 等级 6 测算，假设实际返回满批条目，不包含 HTTP 头；`1 KiB = 1024` 字节。客户端需发送 `Accept-Encoding: gzip`，数据分布会影响实际压缩率。
+摘要接口的大小来自本地公开数据样本；雷盘相关接口按难度参考下表。每格为 **JSON / gzip** 大小，批量响应假设全部录像为同一难度且雷盘完整，不包含 HTTP 头；`1 KiB = 1024` 字节。
 
-区间与解析字段接口的限流按串行爬取、每 IP 平均约 **0.5 Mb/s** 的 gzip 带宽确定，即 62.5 KB/s，约 61 KiB/s。按表中满批样本，持续调用 `abstractbulk`、`infobulk`、`detailbulk`、`staticdetailbatch` 的带宽分别约为 0.35、0.51、0.33、0.29 Mb/s，其中 `infobulk` 按整秒取值，略高于目标。`updates` 的响应大小取决于保留的变化项数量；各接口按表中的请求频率限流，实际带宽随响应大小波动。
+| 接口与返回条数 | 初级 8×8 / 10 雷 | 中级 16×16 / 40 雷 | 高级 16×30 / 99 雷 |
+| --- | --- | --- | --- |
+| `detailbulk`，500 条 | 311.1 KiB / 46.6 KiB | 329.8 KiB / 62.0 KiB | 349.9 KiB / 79.4 KiB |
+| `staticdetailbatch`，100 条 | 61.9 KiB / 10.3 KiB | 65.8 KiB / 13.6 KiB | 70.0 KiB / 17.2 KiB |
+| `{id}/board`，1 条 | 39 B / 不压缩 | 71 B / 不压缩 | 107 B / 不压缩 |
+
+批量参考取本地数据库各难度按 ID 排序的前 500 条公开记录，使用当前 API Schema 序列化，并用固定种子随机生成的同尺寸雷盘补充 `board`；样本的 `ebspw`、`etpw` 均为 `null`。gzip 使用等级 6，不计随机 gzip 头填充。以上是体积参考样本，不是上限或生产实测；标识长度、非空指标及数据分布会影响结果。客户端需发送 `Accept-Encoding: gzip`；上表三种单录像雷盘响应均不足 200 字节，Django 不对其 gzip 压缩。
+
+区间与解析字段接口沿用按串行爬取、每 IP 平均约 **0.5 Mb/s** 的 gzip 带宽评估的请求频率限制。实际带宽随数据变化，并非固定带宽上限。`updates` 的响应大小取决于保留的变化项数量。
+
+`detailbulk` 与 `staticdetailbatch` 均包含 `board, version, cpath, epath, ebspw, etpw`。`board` 使用下文单录像接口相同的 Base64 雷位图格式，缺失时为 `null`；`ebspw`、`etpw` 分别为每次胜利的期望解出 3BV、期望用时（秒），它们变化时也会发布增量通知。
 
 前三个接口的 ID 范围为 `[first, first + count)`：
 
@@ -110,6 +121,18 @@ GET /api/video/staticdetailbatch?ids=42,105
 全量核对可按最多 10000 个 ID 的跨度扫描 `abstractbulk`，按需补全解析数据。仅对成功扫描的区间，以返回 ID 为准，将不再出现的本地条目标记为当前不可见；未公开录像的变化不会返回，不能只靠增量响应判断整个公开集合。只扫描本地最大 ID 之后的范围，也无法核对旧录像的审核、归属和公开状态。
 
 解析字段定义或计算方式调整后，应按新的字段定义重新构建受影响的本地数据，不能假设全站旧录像都会产生一条新的变更通知。
+
+### 获取单个录像的雷盘
+
+请求 `GET /api/video/123/board`，只返回 `level` 和 `board`，无需下载或解析录像文件。支持匿名跨域 GET；录像不存在时返回 404，无权访问时返回 403。历史录像尚未回填雷盘时返回 `board: null`。
+
+`board` 使用带补位的标准 Base64。解码后为行主序位图，每个字节从最低位开始，1 表示雷；第 `r` 行第 `c` 列的位索引为 `r * columns + c`，末字节的多余位为 0。尺寸由 `level` 确定：`b` 为 8×8，`i` 为 16×16，`e` 为 16×30，自定义难度为 `c{行数}_{列数}_{雷数}`。
+
+例如，下面的 2×3 棋盘在左上角和右下角各有一颗雷：
+
+```json
+{"level": "c2_3_2", "board": "IQ=="}
+```
 
 ### 下载录像文件
 

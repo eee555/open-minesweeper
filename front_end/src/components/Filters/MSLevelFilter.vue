@@ -19,7 +19,7 @@ const emit = defineEmits<{ change: [value: MS_Level[]] }>();
 
 const { t } = useI18n();
 
-const level = defineModel<MS_Level[]>({
+const level = defineModel({
     type: Array as PropType<MS_Level[]>,
     default: () => [...MS_Levels],
 });

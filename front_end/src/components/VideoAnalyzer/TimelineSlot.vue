@@ -85,9 +85,9 @@ defineProps({
     playback: { type: Object as PropType<PlaybackController>, required: true },
 });
 const emit = defineEmits<{ addTrack: [key: string]; removeTrack: [index: number]; removeSlot: [] }>();
-const settings = defineModel<TimelineSlotSettings>('settings', { required: true });
-const timeWindow = defineModel<TimeWindow>('window', { required: true });
-const hoverMs = defineModel<number | null>('hoverMs', { default: null });
+const settings = defineModel('settings', { type: Object as PropType<TimelineSlotSettings>, required: true });
+const timeWindow = defineModel('window', { type: Object as PropType<TimeWindow>, required: true });
+const hoverMs = defineModel('hoverMs', { type: Number as PropType<number | null>, default: null });
 const slotElement = useTemplateRef('slotElement');
 const dialog = ref<'rename' | 'deleteSlot' | null>(null);
 const nameDraft = ref('');

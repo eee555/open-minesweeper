@@ -39,7 +39,7 @@ describe('video list filters', () => {
     it('starts from all states, softwares and modes with no level restriction', () => {
         const filters = createVideoListFilters();
         expect(filters.state).toContain(MS_State.Local);
-        expect(filters.software).toHaveLength(5);
+        expect(filters.software).toEqual(['e', 'a', 'r', 'm', 'x', 'v']);
         expect(filters.level).toBeNull();
         expect(filters.mode).toHaveLength(5);
     });

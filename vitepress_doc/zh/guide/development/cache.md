@@ -5,6 +5,12 @@ description: 开源扫雷网Redis/Django缓存结构详解，包括录像队列�
 
 # 缓存结构
 
+## 知乎关联资料
+
+知乎关联不新增 Redis 或浏览器缓存。`accountlink.AccountZhihu` 保存 32 位字符串 ID、本站归属、昵称、`url_token` 和上次成功更新日期；未取得资料时日期为空，不保存头像、统计或原始响应。SDK 客户端仅在 worker 进程内复用以沿用其默认请求间隔，不缓存资料。
+
+资料任务保存在既有 `DBTaskResult` 中，参数为知乎 ID、本站用户 ID 和申请行 ID；三者相同的 READY/RUNNING 任务复用。成功任务（含受控业务失败结果）保留七天，FAILED 保留排查；不使用 Redis 进度键。业务规则与部署见 [accountlink README](https://github.com/eee555/open-minesweeper/blob/dev/back_end/saolei/accountlink/README.md#知乎)。
+
 ## 录像分享预览
 
 首版只上线后端，不展示分享 UI。维护者通过 `/video/<id>` 手动验证 QQ 卡片；当前图片接口为 `/api/video/share/v2/<id>.png`。两个端点都只允许 `ongoing_tournament=False` 的录像，不限制审核状态，与播放、下载的匿名可见性一致。缓存命中也校验可见性，本人及管理员也不能通过分享端点取得未公开比赛录像。
@@ -62,7 +68,13 @@ GitHub 使用默认 Django cache（当前 Redis DB 1），所有键 TTL 为 600 
 
 MSGames 手动列表同步使用 `accountlink.msgames.tasks.task_sync_msgames`，复用 Django Tasks 的 `DBTaskResult` 保存状态和业务结果，不增加 Redis 进度缓存。列表 API 仅入队／查询，前端每两秒轮询；单条录像保持同步导入和五秒超时，批量逐条等待响应。列表重复提交复用同一关联的 `READY/RUNNING` 任务。任务参数包含当时的账号归属，执行与查询均防止解绑重绑后误用旧任务。成功完成的任务保留七天，由既有任务清理流程分批删除；返回业务错误的任务同样适用，框架标记 `FAILED` 的任务保留用于人工排查。
 
-录像解析字段现在由前端 IndexedDB 按 ID 缓存。普通查询返回 ID 和网站动态字段，再批量补全；字段定义变化时随前端更新递增 `CACHE_STORE_DEFINITIONS['video-info'].version`，加载新前端后清空整张录像表，接口无需携带版本。接口和 Redis 改动前后字段表见仓库 `front_end/src/services/videoService.md`。部署后运行 [compact_video_cache](./management-commands.md#compact-video-cache) 压缩存量载荷。
+录像解析字段现在由前端 IndexedDB 按 ID 缓存。普通查询返回 ID 和网站动态字段，再批量补全；`staticdetailbatch` 同时返回 `board, version, cpath, epath, ebspw, etpw`。API 的 `board` 是标准 Base64 雷位图或 `null`，service 在收到响应后解码一次，内存及 IndexedDB 保存 `Uint8Array | null`，预览直接读取二进制。录像表缓存版本为 3（数据库结构版本仍为 2）：升级时用游标扫描一次公开及用户作用域，删除缺少上述任一字段或值为 `undefined` 的记录，保留完整记录并将其中的 Base64 board 原地转为 `Uint8Array`；无法转换的记录删除。字段齐全且值为 `null`、`0` 或空版本字符串的记录保留，用户资料表不受影响。接口无需携带缓存版本。接口和 Redis 改动前后字段表见仓库 `front_end/src/services/videoService.md`。部署后运行 [compact_video_cache](./management-commands.md#compact-video-cache) 压缩存量载荷。
+
+`VideoModel.ebspw`、`etpw` 是可空数据库字段，分别对应 ms-toollib 的 `expected_bbbv_solved_per_win`、`expected_time_per_win`（秒），由详情接口返回并进入浏览器缓存。这两个字段实际变化时也发布录像增量通知，Redis 变更快照仍只保存动态元信息。历史数据使用现有 [refresh_videos](./management-commands.md#refresh-videos) 手动全量刷新。
+
+录像缓存首次升级扫描非空表时显示全局进度弹窗，包含删除项在内，按实际扫描记录数报告 `已处理 / 总数`；每 100ms 至多刷新一次，末条完成立即更新。弹窗在事务提交后关闭，失败时也清除进度状态，后续读取可重试。空表及已完成迁移的版本不显示弹窗，普通录像下载仍使用菜单栏和表格的窄条；数据库结构版本 2、录像缓存版本 3 均不因进度展示而递增。
+
+`GET /api/video/{id}/board` 独立返回 `{level, board}`，其中 `board` 是现有数据库位图的标准 Base64，历史缺失数据为 `null`。接口按主键读取雷盘及权限字段，不读取录像文件、不写入 Redis 或浏览器缓存，响应使用 `Cache-Control: no-store`。可见性沿用录像详情接口：公开录像匿名可读，未公开录像仅本人可读。生产 Nginx 将该路径加入公开 GET 的 CORS 白名单，并处理 OPTIONS 预检；部署时需同步配置并重载 Nginx。格式及用法见[数据爬取指南](./data-crawling.md#获取单个录像的雷盘)。
 
 旧竞速排行榜及新闻的读写逻辑已移除，可运行`python manage.py delete_legacy_speedranking_cache`清理旧个人纪录hash、排行zset及`news_queue`。支持`--dry-run`预览，具体范围见[管理命令文档](./management-commands.md#delete-legacy-speedranking-cache)。
 
@@ -176,6 +188,8 @@ top 由 `speedranking.top.cache.TopRankingCache` 管理，包含用户前五明�
 PB 只读接口不自动回源，初始化和修复用法见 [PB 重建命令](./management-commands.md#rebuild-pb-ranks)。前端 PB 排行页面已实现，分页上传时间直接由 zset score 解码，不增加查询或 hash 字段。
 
 PB 另使用 `speedranking:pb:counts` hash 汇总各小榜人数，可通过 `GET /api/speedranking/pb/counts` 一次读取，随 rank 刷新同步更新；前端用于筛选网格的人数显示。已有缓存通过 PB 重建命令补齐。具体 field 及空榜约定见 app README。
+
+中高级 BV 频率表使用完整精确分布，后端保留整数、前端保留对应 Number 副本。更新频率表会改变收集概率、战力与典型时的缓存；暂停相关读写并重启加载新常量的进程后，执行 `python manage.py rebuild_pb_derived_ranks` 整榜重建，再恢复服务。PB 原榜本身正确时无需运行 `rebuild_pb_ranks`，也不能只等待有新 PB 的用户逐个刷新。
 
 PB 衍生榜由 `speedranking.pb_derived.cache.PBDerivedCache` 管理：三个 `speedranking:pb_derived:{collection|skill|typical_time}:records` hash 保存用户全部衍生成绩，132 个 `speedranking:pb_derived:{ranking}:{field}` zset 各自保存一个用户排序索引；前后端分段配置分别硬编码，不设置 version，Redis 也没有版本 key。它与 PB 原榜共用同一次 `sync_video` / `_update_videos` 的共享读写 pipeline（单条与批量路径同样适用）：三次 HMGET 中 `skill` hash 的分段战力是计算分段典型时及其差量的必要输入，缺失时该次变更回退全量重算；日常变更以旧成绩为基准，直接加减变化 PB 桶的贡献——收集三列与分段/级别战力按 `ΔW = p_l[v] * ΔBvs` 线性累加，分段典型时由分段战力反推 `W_I` 重算后把变化量累加到合计——只写入发生变化的成绩 hash 与 zset，不额外维护中间量、不重算全部 132 项；反复加减的 double 累计误差按约定忽略，但分段贡献归零是例外：必须精确置零并把分段典型时直接复位为 `999.999` 秒、用对应差量累加合计，否则 `H_I / 浮点残差` 会被放大到天文数字并污染后续合计。录像 id 或上传时间变化但 BV、用时不变时不刷新索引；成绩 hash 缺失或类别不一致时该次变更回退全量重算，但没有 PB 变更的用户不会自愈。刷新 PB rank、新闻快照与 top 锚点不递归触发衍生重算。只读 API 不扫描数据库、不自动重建；分段或频率表变更后成绩按旧口径计算，必须执行 `rebuild_pb_derived_ranks` 整榜重建，缓存未命中只由管理员单项修复或整榜重建补齐。数学口径与键名见 `back_end/saolei/speedranking/pb_derived/README.md`。
 

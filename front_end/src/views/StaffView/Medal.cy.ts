@@ -105,7 +105,7 @@ describe('staff medal management', () => {
         cy.get('.override-form button[type=submit]').should('be.enabled');
     });
 
-    it('hides both restore controls for an annual award with a manual override', () => {
+    it('keeps the scope empty and hides both restore controls for an annual award', () => {
         const annual = { ...definition, code: 'weekly.2026.total', series: MedalSeries.WEEKLY_ANNUAL_TOTAL, kind: MedalKind.EVENT_PLACE, manual_only: true, thresholds: [1] };
         const data = player();
         data.overrides = [{ id: 1, definition_code: annual.code, scope_key: '', mode: 'grant', stage: 1, reason: 'Annual award', actor_id: 7, updated_at: '2027-01-05' }];
@@ -114,6 +114,7 @@ describe('staff medal management', () => {
         mountMedals();
         loadPlayer();
         selectMedal(annual.code);
+        cy.get('.override-form input[aria-label="Edition / scope key (optional)"]').should('be.disabled').and('have.value', '');
         cy.get('select[aria-label="Action"]').should('have.value', 'grant').find('option[value=auto]').should('not.exist');
         cy.get('[data-cy=overrides]').should('contain', annual.code).find('button').should('not.exist');
     });

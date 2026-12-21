@@ -12,6 +12,28 @@ QQ 登录（QQ 互联）属于登录侧能力，配置、流程和部署见 [use
 
 `POST /api/accountlink/unverify/` 以表单接收 `id`、`platform`、`identifier`。管理员解绑时同事务删除关联账号和申请队列行，待验证申请也可取消；用户随后可以用正确 ID 重新申请。已有隐藏资格与选择保留，Mineracer 仍禁止人工解绑。旧 `/accountlink/unverify/` 已移除。
 
+## 知乎
+
+平台码为 `z`。用户仅提交 32 位十六进制用户 ID，前后端去除首尾空白并转小写，始终保留为字符串。申请、管理员审核、取消和解绑复用通用关联流程；提交与审核均不请求第三方，账号存在性与归属由管理员核验。审核不改变本站身份认证或实名隐藏资格。待审核申请仅本人和管理员可见，已验证的 ID、昵称和可用主页链接公开展示。
+
+`AccountZhihu` 保存公开资料快照，主页由前端用安全的 `url_token` 构造；尚未取得资料时保留已验证 ID，昵称为空时回退到 ID，不猜测主页地址。字段、任务去重及保留期限见[知乎关联资料](../../../vitepress_doc/zh/guide/development/cache.md#知乎关联资料)。
+
+新绑定提交后尝试入队 `accountlink.zhihu.tasks.task_refresh_zhihu_profile`，重复审核不重复入队；队列故障或上游失败不改变审核成功结果。本人可手动重试，管理员只能代纪念账号刷新。刷新 API 返回 202，前端查询任务结果；权限和管理员 CSRF 在 API 层处理。网络请求在事务外，写入及任务查询重新检查归属和申请行，防止解绑重绑后使用旧任务。失败保留旧快照，离开面板只停止浏览器等待。
+
+依赖固定为 [zhihu-api v0.3.0](https://github.com/putianyi889/zhihu-api/releases/tag/v0.3.0)，通过 `curl-cffi` 的浏览器 TLS 指纹直连知乎公开成员接口，无需新增必填 secret 或知乎 Cookie。`curl-cffi==0.17.1` 已固定在 `requirements.txt`。worker 复用进程内客户端，沿用 SDK 默认 15 秒超时和至少 3 秒请求间隔；curl 路径不重试，且节流不跨进程。没有周期更新；若部署多个并行 worker，应先评估知乎限流。
+
+生产与本地对照发现，SDK 0.3.0 附加请求头的成员查询返回 `403/40353`，同版本 `curl-cffi` 仅用浏览器默认头时返回 200。本站通过 SDK 公开的 `curl_session` 参数注入 `ZhihuProfileSession`，匿名 GET 使用 `chrome` 默认头，不传递 SDK 的附加头，并禁止重定向；SDK 继续负责解析、错误分类和节流。不注入 Cookie 或登录凭据。此结果依赖知乎当前行为，不能视为长期可用保证。
+
+保存前校验返回 ID 与绑定一致、主页片段合法及昵称长度；空昵称有效。已识别失败返回受控错误码，不记录原始异常文本或响应体，未知异常保留为 FAILED。
+
+`ZhihuAPIError` 表示知乎已返回错误响应；日志记录 HTTP `status` 和数字 `code`，用于区分服务端拒绝、限流与账号不存在。非数字错误码不写入日志。`403/40353` 属于上游拒绝，不能仅凭该码断定需要登录或出口 IP 已被封禁。
+
+`ZhihuConnectionError` 表示请求在收到响应前失败；SDK 会把底层连接异常包装在该异常中。日志保留 `cause_type`、`reason_type`、系统 `errno` 和证书 `verify_code`，不输出 SDK 异常文本、请求 URL、代理凭据或响应体。底层 `TimeoutError` 返回 `zhihu/timeout`，DNS、证书及其他连接异常归为 `upstream`。资料失败保留已验证关联及旧快照。
+
+若 worker 出口被知乎拦截，SDK 可通过 `impersonate` 调整浏览器指纹，当前使用默认 `chrome`；必要时由部署方评估出口 IP 或有效 Cookie 方案，不在代码中固定 IP 或写入凭据。
+
+部署沿用固定 wheel 校验和 `start.sh` 的自动迁移，需重启网站、worker 和读取清理配置的调度器，无新 OAuth 配置。离线测试 `accountlink.zhihu.tests` 通过注入 SDK 的 `curl_session` 覆盖真实响应解析、错误分类与连接失败日志；生产连通性和人工审核需部署后验收。双图 ID 指引与前端测试说明见[账号关联页面 README](../../../front_end/src/views/UserView/AccountLinks/README.md)。
+
 ## GitHub
 
 ### 业务规则与公开资料

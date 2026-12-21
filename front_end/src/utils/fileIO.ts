@@ -2,14 +2,14 @@ import { AvfVideo, EvfVideo, MvfVideo, RmvVideo } from 'ms-toollib';
 
 import { CustomLevel } from './customlevel';
 import { arbiterTimeStampToDate, generalTimeStampToDate } from './datetime';
-import type { MS_Level, MS_Mode } from './ms_const';
+import type { MS_Level, MS_Mode, MS_Software } from './ms_const';
 import { VideoAbstract } from './videoabstract';
 
 export type AnyVideo = AvfVideo | EvfVideo | RmvVideo | MvfVideo;
 
-export function get_software(video: AnyVideo): 'e' | 'a' | 'r' | 'm' {
+function get_software(video: AnyVideo): MS_Software {
     if (video instanceof AvfVideo) return 'a';
-    else if (video instanceof EvfVideo) return 'e';
+    else if (video instanceof EvfVideo) return video.software.startsWith('Vibiter ') ? 'v' : 'e';
     else if (video instanceof RmvVideo) return 'r';
     else return 'm';
 }

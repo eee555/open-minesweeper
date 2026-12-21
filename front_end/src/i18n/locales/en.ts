@@ -144,6 +144,7 @@ export default {
     new: 'New',
     old: 'Old',
     platform: {
+        z: 'Zhihu',
         g: 'GitHub',
         a: '@:website.msgames',
         B: '@:website.bilibili',
@@ -296,6 +297,16 @@ export default {
         bbbvInTotal: '{0} @:prop.bv in total',
     },
     errorMsg: {
+        zhihu: {
+            title: 'Zhihu profile update failed',
+            invalid_id: 'Enter a 32-character hexadecimal Zhihu user ID.',
+            not_found: 'The public Zhihu profile could not be found. Your verified link is preserved.',
+            rate_limit: 'Zhihu or Reader is temporarily rate limiting requests. Try again later.',
+            timeout: 'The Zhihu profile request timed out. Try again later.',
+            upstream: 'Zhihu or Reader is temporarily unavailable. Try again later.',
+            response: 'The Zhihu profile response was invalid. Your previous profile is preserved.',
+            update_not_supported: 'Refresh your profile from the Zhihu account panel.',
+        },
         file: {
             title: 'Error while parsing file',
             collision: 'File already exists',

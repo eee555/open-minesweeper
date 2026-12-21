@@ -11,6 +11,8 @@ If you want Open Minesweeper to support more Minesweeper software, you can choos
 
 See the [MetaSweeper User Guide](./minesweeper/metasweeper.md) for installation, settings, and keyboard shortcuts.
 
+Vibiter uses the `EVF` replay format. Replays from versions 0.1.1, 0.2.0, 0.2.1 and 0.2.2 are supported.
+
 ## Replay Eligibility
 
 For fairness, Open Minesweeper only accepts Minesweeper replays played under specific rules.

@@ -7,7 +7,7 @@ description: 开源扫雷网后端Django信号触发关系详解，包括录像�
 
 ## 录像增量爬取索引
 
-`videomanager.signals.publish_video_updates_on_save` 监听 `VideoModel.post_save`：新建或公开字段实际变化时，注册 `transaction.on_commit(..., robust=True)`。旧值复用 `capture_video_update`；解析字段与输出 Schema 共享 `PARSED_VIDEO_FIELDS`，还覆盖玩家、扩展记录引用、上传时间、审核状态、比赛标记和 board。相同值保存、内部压缩维护及 fixture 的 `raw` 保存不发布。`capture_expansion_update` / `publish_expansion_update` 处理 `ExpandVideoModel` 的录像标识、比赛标识实际变化，不处理仅管理员可见的冻结原因。
+`videomanager.signals.publish_video_updates_on_save` 监听 `VideoModel.post_save`：新建或公开字段实际变化时，注册 `transaction.on_commit(..., robust=True)`。旧值复用 `capture_video_update`；解析字段与输出 Schema 共享 `PARSED_VIDEO_FIELDS`，包含 `board, version, cpath, epath, ebspw, etpw`，还覆盖玩家、扩展记录引用、上传时间、审核状态和比赛标记。相同值保存、内部压缩维护及 fixture 的 `raw` 保存不发布。`capture_expansion_update` / `publish_expansion_update` 处理 `ExpandVideoModel` 的录像标识、比赛标识实际变化，不处理仅管理员可见的冻结原因。
 
 `publish_bulk_video_updates` 复用 `videos_bulk_changed` 的固定 `video_ids`，覆盖标识绑定、解绑及比赛公开。提交后重新查询这批录像的当前公开状态，原子批量写入 `video:recent-updates` 及动态快照 Hash；发布时间不倒退，不逐条往返 Redis。批量入口不传 ID 就无法记录该批变更，后续新增入口须遵守这个事件契约。
 

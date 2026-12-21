@@ -134,7 +134,7 @@ interface formStatusSingle {
     errorMsg: string;
 }
 
-const user = defineModel<UserProfile>('user', { type: UserProfile, default: () => new UserProfile() });
+const user = defineModel('user', { type: Object as PropType<UserProfile>, default: () => new UserProfile() });
 
 const updating = ref(false);
 const hideRealname = ref(false);

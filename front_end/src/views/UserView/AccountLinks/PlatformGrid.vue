@@ -23,6 +23,6 @@ defineProps({
     panelId: { type: String, required: true },
     unlinkedPlatforms: { type: Array as PropType<readonly AccountLinkPlatform[]>, required: true },
 });
-const model = defineModel<AccountLinkPlatform>({ required: true });
+const model = defineModel({ type: String as PropType<AccountLinkPlatform>, required: true });
 const { t } = useI18n();
 </script>

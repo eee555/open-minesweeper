@@ -23,9 +23,9 @@
 | bytes | 非负有限数值，复用 formatBytes 显示字节数（B、KB、MB 等），文件大小预设采用此类型 | 按原始字节数排序 |
 | bool | 严格的 true/false，绿勾/红叉 | 全部/true/false 筛选，不排序 |
 
-表格表达式要求相应结果类型；tooltip 的裸 data 还可展示字符串、布尔值、数组和普通对象。字符串预设（state、software、level、mode、rowKey）仅出现在 tooltip 的预设菜单，使用裸 data；表格仍可通过类型选择固定模板。预设菜单统一创建表达式配置，布尔字段使用 bool。名称 key 直接显示，不作为翻译键；默认配置和预设创建时写入当前语言的名称，保存后不随语言切换改变。固定模板沿用模板本地化。
+表格表达式要求相应结果类型；tooltip 的裸 data 还可展示字符串、布尔值、数组和普通对象。字符串预设（state、software、version、level、mode、rowKey）仅出现在 tooltip 的预设菜单，使用裸 data；表格仍可通过类型选择固定模板。预设菜单统一创建表达式配置，布尔字段使用 bool。名称 key 直接显示，不作为翻译键；默认配置和预设创建时写入当前语言的名称，保存后不随语言切换改变。固定模板沿用模板本地化。
 
-表达式只开放 VideoAbstract 的基本实例字段，不暴露 getter、方法或对象成员。level 为 b/i/e 或自定义等级代码字符串，日期为 Unix 毫秒。不允许赋值及函数定义。衍生指标保留为预设公式，例如 time 使用 timems / 1000；timems 是合法变量，但不单独列入预设菜单。rowKey 预设的本地分支依赖 end_time。修改字段支持后，不自动改写已保存的表达式。
+表达式开放 VideoAbstract 的基本标量实例字段（包括 `version, cpath, epath, ebspw, etpw`），不开放 board 位图、getter、方法或对象成员。level 为 b/i/e 或自定义等级代码字符串，日期为 Unix 毫秒。不允许赋值及函数定义。衍生指标保留为预设公式，例如 time 使用 timems / 1000；timems 是合法变量，但不单独列入预设菜单。rowKey 预设的本地分支依赖 end_time。修改字段支持后，不自动改写已保存的表达式。摘要的静态雷盘预览固定放在 description 下方，独立于描述项配置。
 
 错误、非预期类型及非法日期显示 NaN；tooltip 的真实缺失输入显示 —，保留有效的 0 和 false。部分摘要使用原始字段是否存在判断缺失，不能用 VideoAbstract 构造默认值伪造数据。
 

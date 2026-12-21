@@ -121,6 +121,7 @@ describe('strings', () => {
             expect(getSoftwareExtension('r')).toBe('.rmv');
             expect(getSoftwareExtension('m')).toBe('.mvf');
             expect(getSoftwareExtension('x')).toBe('.evf');
+            expect(getSoftwareExtension('v')).toBe('.evf');
         });
     });
 });
