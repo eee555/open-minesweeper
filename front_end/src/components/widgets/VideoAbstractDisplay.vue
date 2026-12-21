@@ -24,9 +24,11 @@
             </div>
         </dl>
     </div>
-    <div v-if="board !== undefined" class="video-board-preview" :style="{ aspectRatio: `${board[0].length} / ${board.length}` }" role="img" :aria-label="t('local.board')" data-cy="video-board-preview">
-        <MinesweeperBoard class="video-board-preview__board" :board="board" size="auto" />
-    </div>
+    <Teleport v-if="board !== undefined" :to="boardTarget ?? 'body'" :disabled="boardTarget == null">
+        <div class="video-board-preview" :class="{ 'video-board-preview--inline': boardTarget == null }" :style="{ aspectRatio: `${board[0].length} / ${board.length}`, width: boardCellSize === undefined ? '100%' : `${board[0].length * boardCellSize}px` }" role="img" :aria-label="t('local.board')" data-cy="video-board-preview">
+            <MinesweeperBoard class="video-board-preview__board" :board="board" :size="boardCellSize ?? 'auto'" />
+        </div>
+    </Teleport>
     <span v-if="loading" class="text-secondary">{{ t('local.loading') }}</span>
     <span v-else-if="failed" class="text-secondary">{{ t('local.unavailable') }}</span>
 </template>
@@ -57,6 +59,8 @@ import { createVideoExpressionContext } from '@/utils/videoExpression';
 
 const props = defineProps({
     id: { type: Number as PropType<number | null>, default: undefined },
+    boardTarget: { type: Object as PropType<HTMLElement | null>, default: undefined },
+    boardCellSize: { type: Number, default: undefined },
     video: {
         type: Object as PropType<VideoAbstract | Partial<VideoAbstractData> | null>,
         default: undefined,
@@ -150,12 +154,12 @@ const levelLabel = computed(() => {
 
 const i18nMessages = {
     'zh-cn': { local: {
-        board: '录像雷盘预览',
+        board: '雷图预览',
         loading: '正在获取录像信息…',
         unavailable: '录像信息暂不可用',
     } },
     en: { local: {
-        board: 'Replay board preview',
+        board: 'Board preview',
         loading: 'Loading video information…',
         unavailable: 'Video information is unavailable',
     } },
@@ -171,6 +175,8 @@ const { t } = useI18n({ messages: i18nMessages });
 <style scoped>
 .video-board-preview {
     width: 100%;
+}
+.video-board-preview--inline {
     margin-top: 5px;
 }
 .video-board-preview__board {

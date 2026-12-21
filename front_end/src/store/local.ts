@@ -7,6 +7,7 @@ const localDefaultSettings = {
     language: navigator.language.toLocaleLowerCase(),
     navigation_layout: 'top' as 'top' | 'sidebar',
     notification_duration: 4500,
+    videoPreviewCellSize: 8,
     vienna_logo_legacy: false,
     autoUploadAfterParse: false,
     autoRemoveAfterUpload: false,

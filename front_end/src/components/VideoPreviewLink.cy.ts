@@ -59,14 +59,18 @@ function expectLinkOnTextBaseline() {
 }
 
 describe('<VideoPreviewLink />', () => {
+    const originalPreviewCellSize = local.value.videoPreviewCellSize;
+
     beforeEach(() => {
         videoplayerstore.visible = false;
         videoDescriptionStore.columns.value = defaultVideoDescription();
+        local.value.videoPreviewCellSize = 8;
     });
 
     afterEach(() => {
         videoplayerstore.visible = false;
         Reflect.deleteProperty(local.value, 'tooltip_show');
+        local.value.videoPreviewCellSize = originalPreviewCellSize;
     });
 
     it('aligns with surrounding text on the same baseline', () => {
@@ -153,6 +157,78 @@ describe('<VideoPreviewLink />', () => {
         cy.get('.video-preview-link').trigger('mouseenter');
         cy.get('[role=tooltip]:visible').should('not.exist');
         cy.get('.descriptions').should('not.exist');
+    });
+
+    for (const [layout, top, height] of [['above', 820, 900], ['split', 450, 900], ['split', 700, 1400], ['below', 40, 900]] as const) {
+        it(`places both preview panels ${layout} without overflowing a ${height}px viewport`, () => {
+            cy.viewport(900, height);
+            local.value.videoPreviewCellSize = 16;
+            const board = new Uint8Array(32);
+            board.fill(255, 0, 5);
+            const video = new VideoAbstract({ id: 901, software: 'e', level: 'i', mode: '00', timems: 12345, bv: 40, board });
+            cy.mount(defineComponent({
+                expose: [],
+                render: () => h('div', { style: { position: 'fixed', top: `${top}px`, left: '400px' } }, [h(VideoPreviewLink, { id: video.id, video }, () => '12.345')]),
+            }), { global: { plugins: [i18n] } });
+            cy.get('.video-preview-link').realHover();
+            cy.get('.video-preview-board [data-cy=video-board-preview]').should('be.visible');
+            cy.get('.video-preview-data').should(($data) => {
+                const [data] = $data;
+                const boardPanel = data.ownerDocument.querySelector('.video-preview-board');
+                const link = data.ownerDocument.querySelector('.video-preview-link');
+                if (!boardPanel || !link) throw new Error('Missing preview panel or link');
+                const dataBounds = data.getBoundingClientRect();
+                const boardBounds = boardPanel.getBoundingClientRect();
+                const linkBounds = link.getBoundingClientRect();
+                for (const bounds of [dataBounds, boardBounds]) {
+                    expect(bounds.top).to.be.at.least(7.5);
+                    expect(bounds.bottom).to.be.at.most(height - 7.5);
+                    expect(bounds.left).to.be.at.least(7.5);
+                    expect(bounds.right).to.be.at.most(892.5);
+                }
+                if (layout === 'above') expect(boardBounds.bottom).to.be.closeTo(linkBounds.top - 8, 1);
+                if (layout === 'below') expect(dataBounds.top).to.be.closeTo(linkBounds.bottom + 8, 1);
+                if (layout === 'split') {
+                    expect(dataBounds.bottom).to.be.closeTo(linkBounds.top - 8, 1);
+                    expect(boardBounds.top).to.be.closeTo(linkBounds.bottom + 8, 1);
+                    if (height === 1400) {
+                        const combined = dataBounds.height + boardBounds.height + 16;
+                        expect(linkBounds.top).to.be.greaterThan(combined);
+                        expect(height - linkBounds.bottom).to.be.greaterThan(combined);
+                    }
+                } else expect(boardBounds.top).to.be.closeTo(dataBounds.bottom + 8, 1);
+            });
+            cy.get('.descriptions').should('have.length', 1);
+            cy.get(layout === 'split' ? '.video-preview-board' : '.video-preview-data').realHover();
+            cy.get('.tippy-box[data-theme~=video-preview]:visible').should('not.exist');
+            cy.get('.video-preview-data, .video-preview-board').should('not.exist');
+        });
+    }
+
+    it('opens late board data and destroys both panels when the cursor moves from the link onto the board', () => {
+        const board = new Uint8Array(32);
+        board.fill(255, 0, 5);
+        mockVideoInfo([{ id: 902, software: 'e', level: 'i', timems: 12345, bv: 40, board: btoa(String.fromCharCode(...board)) }]);
+        const responseReady = Promise.withResolvers<undefined>();
+        cy.intercept('GET', '**/api/video/staticdetailbatch*', (request) => {
+            request.on('before:response', () => responseReady.promise);
+        });
+        const video = new VideoAbstract({ id: 902, software: 'e', level: 'i', mode: '00', timems: 12345, bv: 40 });
+        cy.mount(defineComponent({
+            expose: [],
+            render: () => h(VideoPreviewLink, { id: video.id, video }, () => '12.345'),
+        }), { global: { plugins: [i18n] } });
+        cy.get('.video-preview-link').realHover();
+        cy.get('.video-preview-data').should('be.visible');
+        cy.get('.video-preview-board [data-cy=video-board-preview]').should('not.exist');
+        cy.then(() => {
+            responseReady.resolve(undefined);
+        });
+        cy.get('.video-preview-board [data-cy=video-board-preview]').should('be.visible');
+        cy.get('@parsedVideoInfo.all').should('have.length', 1);
+        cy.get('.video-preview-board').realHover();
+        cy.get('.tippy-box[data-theme~=video-preview]:visible').should('not.exist');
+        cy.get('.video-preview-data, .video-preview-board').should('not.exist');
     });
 
     it('discards late data after the linked video changes', () => {
