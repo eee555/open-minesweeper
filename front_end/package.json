@@ -80,7 +80,7 @@
     "@types/papaparse": "5.5.3",
     "@types/tinycolor2": "1.4.6",
     "@types/validator": "13.15.11",
-    "@vitejs/plugin-vue": "6.1.1",
+    "@vitejs/plugin-vue": "6.1.2",
     "@vue/test-utils": "2.6.0",
     "cypress": "16.5.1",
     "cypress-if": "1.17.1",
