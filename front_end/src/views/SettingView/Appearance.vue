@@ -4,7 +4,7 @@
             {{ t('local.appearance') }}
         </h2>
         <div class="description-layout">
-            <dl class="descriptions">
+            <dl class="appearance-settings descriptions">
                 <div class="description-item">
                     <dt>{{ t('local.viennaLogo') }}</dt>
                     <dd>
@@ -44,7 +44,14 @@
                         </BaseTooltip>
                     </dd>
                 </div>
-                <div class="description-item description-wide">
+                <div class="description-item">
+                    <dt><label for="video-preview-cell-size">{{ t('local.videoPreviewCellSize') }}</label></dt>
+                    <dd>
+                        <InputNumber id="video-preview-cell-size" v-model="local.videoPreviewCellSize" :min="1" :max="32" integer style="width: 5em;" data-cy="video-preview-cell-size" />
+                        <span class="text-small">px</span>
+                    </dd>
+                </div>
+                <div class="description-item">
                     <dt>{{ t('local.experimentalFeature') }}</dt>
                     <dd>
                         <label class="switch" data-cy="experimental-switch">
@@ -67,6 +74,7 @@ import { ElInputNumber } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 
 import BaseTooltip from '@/components/common/BaseTooltip.vue';
+import InputNumber from '@/components/common/InputNumber.vue';
 import MedalPaletteSettings from '@/components/MedalPaletteSettings.vue';
 import { local } from '@/store';
 import { ViennaIconLegacy, ViennaIconNew } from '@/utils/assets';
@@ -79,6 +87,7 @@ const i18nMessages = {
         navigationTop: '顶栏',
         navigationSidebar: '侧栏',
         notificationDuration: '通知时长',
+        videoPreviewCellSize: '雷图预览格子大小',
         notificationDurationTooltip1: '显示的时间，单位毫秒。',
         notificationDurationTooltip2: '值为0则不会自动关闭。',
         viennaLogo: 'RMV图标',
@@ -90,6 +99,7 @@ const i18nMessages = {
         navigationTop: 'Top bar',
         navigationSidebar: 'Side bar',
         notificationDuration: 'Notification Duration',
+        videoPreviewCellSize: 'Board preview cell size',
         notificationDurationTooltip1: 'Duration before close. ',
         notificationDurationTooltip2: 'It will not automatically close if set 0. ',
         viennaLogo: 'RMV logo',
@@ -101,6 +111,7 @@ const i18nMessages = {
         navigationTop: 'Barra superior',
         navigationSidebar: 'Barra lateral',
         notificationDuration: 'Duración de notificación',
+        videoPreviewCellSize: 'Tamaño de celda de la vista previa del tablero',
         notificationDurationTooltip1: 'Duración antes de cerrar. ',
         notificationDurationTooltip2: 'No se cerrará automáticamente si se establece en 0. ',
         viennaLogo: 'Logo de RMV',
@@ -113,6 +124,14 @@ const { t } = useI18n({
 </script>
 
 <style scoped>
+.descriptions.appearance-settings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.appearance-settings :deep(.el-input-number) {
+    max-width: 100%;
+}
+
 .navigation-position-setting {
     min-height: 28px;
     max-width: 100%;

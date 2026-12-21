@@ -78,7 +78,7 @@ describe('<VideoAbstractDisplay />', () => {
         const data = { id: 43, software: 'e', level: 'c2_3_2', mode: '00' as const, timems: 12345, bv: 4, board: Uint8Array.of(0x21) };
         const video = new VideoAbstract(data);
         cy.mount(VideoAbstractDisplay, { props: { video }, global: { plugins: [i18n] } });
-        cy.get('[data-cy=video-board-preview]').should('have.attr', 'aria-label', 'Replay board preview');
+        cy.get('[data-cy=video-board-preview]').should('have.attr', 'aria-label', 'Board preview');
         cy.get('.description-layout').next().should('have.attr', 'data-cy', 'video-board-preview');
         cy.get('.video-board-preview__board').should('have.css', 'pointer-events', 'none');
         cy.get<ComponentWrapper<typeof VideoAbstractDisplay>>('@vue').should((wrapper) => {
