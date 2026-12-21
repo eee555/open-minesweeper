@@ -47,7 +47,7 @@
 
 ## 3. 频率数据与静态配置
 
-[config/bv_frequencies.py](../config/bv_frequencies.py) 的 `BV_FREQUENCIES` 含 b、i、e 三个频数数组，长度分别为 55、217、382；下标即 BV，下标 0 为 0 且只作占位。缺失的前后 BV 补 0，保留原始频数，不在定义时归一化。数组直接硬编码在代码中，没有原始数据源与生成脚本，前后端各一份，变更时人工同步。
+[config/bv_frequencies.py](../config/bv_frequencies.py) 的 `BV_FREQUENCIES` 含 b、i、e 三个频数数组，长度分别为 55、217、382；下标即 BV，下标 0 为 0 且只作占位。保留整数频数，不在定义时归一化。中级、高级分别来自 `intermediate_full_exact.csv`、`expert_full_exact.csv` 的完整精确分布，频数总和分别为 `C(256, 40)`、`C(480, 99)`；源 CSV 完成转换校验后删除，后端整数数组是保留的精确数据。初级维持原表。两个等级的极低概率 BV 不再因旧采样未命中而记为 0，真正的零频数仍保留为 0。
 
 ```text
 f_l[v] = 等级 l 的 BV=v 的频率
@@ -59,7 +59,7 @@ p_l[v] = f_l[v] / Z_l
 
 分段、归一化概率、field 列表与 `ZERO_TT` 均为后端静态常量；前端的 `derivedSegments` 是另一份静态配置。两端都硬编码在代码中，不计算配置摘要、不设置 version，Redis 也没有版本 key；读接口不返回 `meta` 或任何配置元数据。因此配置变更后没有运行时信号能提示缓存已过期或前端副本已漂移，必须按 §11 同步两份并整榜重建，接口不会自动回源重算。
 
-[front_end/src/utils/bvFrequencies.ts](../../../front_end/src/utils/bvFrequencies.ts) 是同一份频数数据的前端副本，与后端数组一起人工维护；当前页面渲染不读取该数组。分段边界另有一份前端静态配置 `derivedSegments`（§8.1），后端响应不再下发配置元数据，见 §7 与 §12.13。
+[front_end/src/utils/bvFrequencies.ts](../../../front_end/src/utils/bvFrequencies.ts) 是频数数据的前端副本。中高级整数超过 JavaScript 安全整数范围，因此使用 Number 科学计数法保存对应的双精度近似，不截断、缩放或改成 BigInt；后端计算概率时也先转成双精度。更新时从后端精确整数机械导出前端数组并核对，仓库不保留常驻生成命令。当前页面渲染不读取该数组。分段边界另有一份前端静态配置 `derivedSegments`（§8.1），后端响应不再下发配置元数据，见 §7 与 §12.13。
 
 ## 4. 数学定义与口径锁定项
 
@@ -219,7 +219,7 @@ python manage.py rebuild_pb_derived_ranks --batch-size 100  # 仅频率表/分�
 
 ## 11. 变更与维护作业
 
-1. **频率表或分段变更**：改 `config/bv_frequencies.py` 的 `BV_FREQUENCIES` 并同步 [前端数组](../../../front_end/src/utils/bvFrequencies.ts)（两端数组都硬编码，没有生成脚本或校验命令，必须人工核对），或改 `pb_derived/utils.py` 的 `SEGMENTS` → **同步改前端 `services/pbDerivedService.ts` 的 `derivedSegments`（端点与 `sN` 编号）** → 暂停相关读写 → 执行 `rebuild_pb_ranks`（自动含衍生）或仅 `rebuild_pb_derived_ranks`。前后端配置都硬编码且不设置 version，没有配置摘要可自动发现差异：`pbDerivedService.test.ts` 只校验前端边界连续、编号与末端 BV，不会与后端比对，改分段必须人工核对两份，也不能依据接口响应判断缓存是否需要重建。`derivedSkillTTSortKeys` 由 `derivedSegments` 自动生成，旧 URL 中已不存在的 `sN` 会在解析期回退到默认排序。不能只更新有新 PB 的用户，不能让新旧口径的成绩混排；分段数量变化时 `FIELDS` 的 132 项强校验会拦住后端遗漏。
+1. **频率表或分段变更**：暂停相关读写 → 改 `config/bv_frequencies.py` 的 `BV_FREQUENCIES` 并从精确整数同步导出 [前端 Number 数组](../../../front_end/src/utils/bvFrequencies.ts)，或改 `pb_derived/utils.py` 的 `SEGMENTS` 并**同步改前端 `services/pbDerivedService.ts` 的 `derivedSegments`（端点与 `sN` 编号）** → 重启使用这些导入期常量的 Web/worker 进程 → 执行 `rebuild_pb_ranks`（自动含衍生）或仅 `rebuild_pb_derived_ranks` → 恢复读写。只改频率表且 PB 原榜完整时，仅重建衍生榜即可，不必重建 PB 原榜。前后端配置都硬编码且不设置 version，没有配置摘要可自动发现差异：`pbDerivedService.test.ts` 只校验前端边界连续、编号与末端 BV，不会与后端比对，改分段必须核对两份，也不能依据接口响应判断缓存是否需要重建。`derivedSkillTTSortKeys` 由 `derivedSegments` 自动生成，旧 URL 中已不存在的 `sN` 会在解析期回退到默认排序。不能只更新有新 PB 的用户，不能让新旧口径的成绩混排；分段数量变化时 `FIELDS` 的 132 项强校验会拦住后端遗漏。
 2. **新增或调整 field / 子页**：改 `utils.FIELDS`，同步前端 `derivedCollectionKeys`、`derivedOverviewKeys`、`derivedPages`、`derivedSegments` 及列定义；`PBDerivedCache.keys()` 自动枚举新 key，监控列表无需手工补；随后整榜重建。
 3. **缓存丢失或错乱**：运行 `rebuild_pb_ranks`（末尾自动整榜重建衍生数据）；不设版本标记，配置是否一致只由维护流程保证。成绩 hash 缺失或与 PB 快照的类别不一致时，该次 PB 变更会回退全量 `compute()`，但没有 PB 变更的用户会一直保留旧成绩，因此不能靠等待自愈。单个用户异常用管理员单项修复；用户删除由信号自动清理。原 PB 缓存缺少用户删除清理是既有缺口，不在衍生模块内静默补写。
 4. **部署顺序**：固定「先 PB、后衍生」；`rebuild_pb_ranks` 末尾已自动重建衍生榜，无需重复执行。上线后用真实数据量实测差量更新开销、132 项 ZRANK 成本、个人响应体大小与 Redis 内存，再决定是否需要 rank 缓存，不先引入后台调度和复杂并发协议。

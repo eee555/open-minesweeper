@@ -1,9 +1,11 @@
 from io import StringIO
+from math import comb
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import override_settings, SimpleTestCase, TestCase
 
+from config.bv_frequencies import BV_FREQUENCIES
 from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
 from userprofile.models import UserProfile
@@ -19,6 +21,21 @@ from ..services import add_videos_to_speed_ranks
 
 
 class DerivedComputationTests(SimpleTestCase):
+    def test_complete_intermediate_and_expert_counts(self):
+        cases = (
+            ('i', 256, 40, 23109777895048859978513592166),
+            ('e', 480, 99, 153402156021504037673844811255780578702243108555244137292),
+        )
+        for level, cells, mines, first_count in cases:
+            with self.subTest(level=level):
+                frequencies = BV_FREQUENCIES[level]
+                total = comb(cells, mines)
+                self.assertTrue(all(isinstance(value, int) for value in frequencies))
+                self.assertEqual(sum(frequencies), total)
+                self.assertEqual(frequencies[1], first_count)
+                self.assertGreater(frequencies[-1], 0)
+                self.assertAlmostEqual(PROBABILITIES[level][1] / (first_count / total), 1.0, places=14)
+
     def test_segments_cover_each_level_without_gaps_or_overlaps(self):
         self.assertEqual({level: len(bounds) for level, bounds in SEGMENTS.items()}, {'b': 4, 'i': 8, 'e': 11})
         self.assertEqual(sum(len(bounds) for bounds in SEGMENTS.values()), 23)
