@@ -51,10 +51,7 @@ jobs:
     # 运行构建命令
     - name: Build project 1
       run: |
-        python -m pip install -c back_end/saolei/requirements.txt Pillow
         cd front_end
-        python scripts/build_medal_art.py
-        python -m unittest discover -s scripts -p test_medal_art.py
         npm run build:openms
         cd dist
         # 打包完后，克隆录像播放器并构建

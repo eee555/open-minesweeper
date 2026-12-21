@@ -17,12 +17,12 @@ describe('medal palette settings', () => {
         cy.get('.medal-colors select option').should('have.length', 24);
         cy.get('.medal-colors select').select('ability.stnb.nf.e');
         cy.get('.medal-colors .medal-graphic').should('have.length', 5);
-        cy.get('.medal-colors .medal-body').first().should('have.css', 'mask-image').and('contain', '/assets/medal-marks/mastery-nf.webp?v=1');
+        cy.get('.medal-colors .medal-body').first().should('have.css', 'mask-image').and('contain', '/assets/medal-marks/mastery-nf.webp?v=');
         cy.get('.medal-colors .medal-body').should(($marks) => {
             const colors = $marks.toArray().map((mark) => Cypress.$(mark).css('background-color'));
             expect(new Set(colors).size).to.equal(5);
         });
-        cy.get('.medal-colors .difficulty').first().should('have.css', 'mask-image').and('contain', '/difficulty/e.webp?v=1');
+        cy.get('.medal-colors .difficulty').first().should('have.css', 'mask-image').and('contain', '/difficulty/e.webp?v=');
     });
     it('applies a complete HEX value without waiting for blur', () => {
         cy.mount(MedalPaletteSettings, { global: { plugins: [i18n] } });

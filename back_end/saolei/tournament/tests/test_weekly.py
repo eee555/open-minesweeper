@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from .base import _task_award_tournament_impl, _task_weekly_finish_impl, _task_weekly_refresh_best_impl, MS_TextChoices, refresh_tournament_ranks, refresh_weekly_scores, timedelta, timezone, Tournament_TextChoices, TournamentTestCaseBase, TournamentUser, weekly_encode_best, WeeklyParticipant
+from .base import _task_award_tournament_impl, _task_weekly_finish_impl, _task_weekly_refresh_best_impl, award_tournament_rank_scores, MS_TextChoices, refresh_tournament_ranks, refresh_weekly_scores, timedelta, timezone, Tournament, Tournament_TextChoices, TournamentTestCaseBase, TournamentUser, weekly_encode_best, WeeklyParticipant
 
 
 class TestWeekly(TournamentTestCaseBase):
@@ -194,3 +194,39 @@ class TestWeekly(TournamentTestCaseBase):
             tournament_user.weekly_classic_best,
             weekly_encode_best(participant.classic_score, 2026, 1),
         )
+
+    def test_rank_score_rolls_back_when_summary_write_fails(self):
+        event = self.create_weekly_tournament(state=Tournament_TextChoices.State.AWARDED)
+        participant = WeeklyParticipant.objects.create(tournament=event, user=self.user, classic_score=100_000, rank=1)
+        with patch.object(TournamentUser.objects, 'bulk_update', side_effect=RuntimeError('rollback')):
+            with self.assertRaisesRegex(RuntimeError, 'rollback'):
+                award_tournament_rank_scores(event)
+        participant.refresh_from_db()
+        self.assertEqual(participant.rank_score, 0)
+
+    def test_cancelled_weekly_skips_stale_score_and_finish_requests(self):
+        event = self.create_weekly_tournament(state=Tournament_TextChoices.State.AWARDED)
+        participant = WeeklyParticipant.objects.create(tournament=event, user=self.user, classic_score=100_000, rank=1)
+        Tournament.objects.filter(pk=event.pk).update(state=Tournament_TextChoices.State.CANCELLED)
+
+        self.assertEqual(award_tournament_rank_scores(event), 0)
+        self.assertEqual(_task_weekly_finish_impl(event.pk), {'skipped': 'cancelled'})
+        participant.refresh_from_db()
+        self.assertEqual(participant.rank_score, 0)
+
+    def test_cancellation_during_weekly_finish_prevents_publishing_results(self):
+        event = self.create_weekly_tournament()
+
+        def cancel_during_ranking(tournament):
+            record = Tournament.objects.get(pk=tournament.pk)
+            record.state = Tournament_TextChoices.State.CANCELLED
+            record.save(update_fields=['state'])
+            return 0
+
+        with patch('tournament.weekly.tasks.refresh_tournament_ranks', side_effect=cancel_during_ranking):
+            with patch('tournament.weekly.tasks.reveal_videos_for_tournament') as reveal, patch('tournament.weekly.tasks.task_award_tournament') as award:
+                self.assertEqual(_task_weekly_finish_impl(event.pk), {'skipped': 'cancelled'})
+                reveal.assert_not_called()
+                award.enqueue.assert_not_called()
+        event.refresh_from_db()
+        self.assertEqual(event.state, Tournament_TextChoices.State.CANCELLED)

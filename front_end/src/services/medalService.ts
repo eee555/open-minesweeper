@@ -1,4 +1,5 @@
 
+import manifest from '@jasonweng03/minesweeper-medals/dist/manifest.json';
 import { shallowReactive } from 'vue';
 
 import { serviceConfig } from './store';
@@ -457,9 +458,16 @@ export function medalMarkFamily(series: string): 'ability' | 'novice' | 'commemo
     return 'ability';
 }
 
+const medalImageHashes: Readonly<Record<string, string>> = manifest;
+
+export function medalImageUrl(path: string): string | undefined {
+    if (!Object.hasOwn(medalImageHashes, path)) return undefined;
+    return `${import.meta.env.BASE_URL}assets/${path}?v=${medalImageHashes[path].slice(0, 12)}`;
+}
+
 export function medalArtUrl(series: string, code: string, stage: number | null): string | undefined {
     const annual = isWeeklyAnnualSeries(series);
     const file = annual ? weeklyArtForStage(series, code, stage)?.file : medalArtFolder[series];
     if (typeof file !== 'string' || stage == null || !code) return undefined;
-    return `${import.meta.env.BASE_URL}assets/medal-marks/${file}.webp?v=${annual ? 2 : 1}`;
+    return medalImageUrl(`medal-marks/${file}.webp`);
 }

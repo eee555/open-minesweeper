@@ -132,7 +132,7 @@ describe('player medal subscriptions', () => {
             cy.get('.stage-track').should('not.exist');
             cy.contains('.medal-row', 'Best Single Event Time').within(() => {
                 cy.get('.medal-graphic').should('have.class', 'is-locked');
-                cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/weekly-speed-2026-best.webp?v=2');
+                cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/weekly-speed-2026-best.webp?v=');
                 cy.get('.annual-year').should('have.text', '2026');
                 cy.contains('Awarded by administrators').should('be.visible');
             });
@@ -146,7 +146,7 @@ describe('player medal subscriptions', () => {
         cy.wrap(put).should('have.been.calledOnceWithExactly', '/api/medal/pins', JSON.stringify({ grant_ids: pinIds }));
         cy.contains('button', 'Manage pins').should('be.visible');
         cy.contains('.pins .pin', 'Highest Total Points').within(() => {
-            cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/weekly-speed-2026-total.webp?v=2');
+            cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/weekly-speed-2026-total.webp?v=');
             cy.get('.annual-year').should('have.text', '2026');
         });
 

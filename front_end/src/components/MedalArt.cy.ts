@@ -19,10 +19,10 @@ describe('medal marks', () => {
     it('colors the mark and stars by score tier in each theme and leaves the threshold unlined', () => {
         cy.mount(MedalArt, { props: { series: 'b', code: 'ability.time.b', stage: 10000, size: 72 }, global: { plugins: [i18n] } });
         cy.get('.medal-graphic').should('have.attr', 'data-score-tier', '2');
-        cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/assets/medal-marks/breakthrough.webp?v=1');
+        cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/assets/medal-marks/breakthrough.webp?v=');
         cy.get('.medal-body').should('have.css', 'background-color', 'rgb(48, 108, 155)');
         cy.get('.plate .stage-number').should('have.text', '10').and('have.css', 'border-bottom-width', '0px');
-        cy.get('.difficulty').should('have.css', 'mask-image').and('contain', '/difficulty/b.webp?v=1');
+        cy.get('.difficulty').should('have.css', 'mask-image').and('contain', '/difficulty/b.webp?v=');
         cy.get('.difficulty').should('have.css', 'background-color', 'rgb(48, 108, 155)');
         cy.document().then((document) => {
             document.documentElement.classList.add('dark');
@@ -42,20 +42,22 @@ describe('medal marks', () => {
         config.stages['ability.stnb.nf.e'] = { 100: '#AB3456' };
         updateMedalPalette(config);
         cy.mount(MedalArt, { props: { series: 'mn', code: 'ability.stnb.nf.e', stage: 100, size: 48, cornerPlate: true }, global: { plugins: [i18n] } });
-        cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/assets/medal-marks/mastery-nf.webp?v=1');
-        cy.get('.difficulty').should('have.css', 'mask-image').and('contain', '/difficulty/e.webp?v=1');
+        cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/assets/medal-marks/mastery-nf.webp?v=');
+        cy.get('.difficulty').should('have.css', 'mask-image').and('contain', '/difficulty/e.webp?v=');
         cy.get('.medal-body').should('have.css', 'background-color', 'rgb(171, 52, 86)');
         cy.get('.difficulty').should('have.css', 'background-color', 'rgb(171, 52, 86)');
         cy.get('.corner-plate .stage-number').should('have.text', '100').and('have.css', 'border-bottom-width', '0px');
     });
     it('shows the linked sites in their original colors', () => {
         cy.mount(MedalArt, { props: { series: 'a', code: 'novice.saolei', stage: 1, size: 32 }, global: { plugins: [i18n] } });
-        cy.get('img.medal-body').should('have.attr', 'src').and('contain', '/assets/medal-marks/saolei.webp?v=1');
-        cy.get('img.medal-body').should('have.css', 'mask-image', 'none');
+        cy.get('img.medal-body').should('have.attr', 'src').and('contain', '/assets/medal-marks/saolei.webp?v=');
+        cy.get<HTMLImageElement>('img.medal-body').should(($img) => {
+            expect($img[0].naturalWidth).to.be.greaterThan(0);
+        }).and('have.css', 'mask-image', 'none');
     });
     it('keeps the awarded year below the annual mark', () => {
         cy.mount(MedalArt, { props: { series: 'wt', code: 'weekly.2026.total', stage: 1, size: 32 }, global: { plugins: [i18n] } });
-        cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/assets/medal-marks/weekly-speed-2026-total.webp?v=2');
+        cy.get('.medal-body').should('have.css', 'mask-image').and('contain', '/assets/medal-marks/weekly-speed-2026-total.webp?v=');
         cy.get('.medal-body').should('have.css', 'background-color', 'rgb(147, 93, 34)');
         cy.get('.annual-year').should('have.text', '2026');
         cy.get('.medal-graphic').should(($graphic) => {

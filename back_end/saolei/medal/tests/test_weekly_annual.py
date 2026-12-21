@@ -2,16 +2,13 @@ from datetime import datetime, timezone as datetime_timezone
 from unittest.mock import patch
 
 from django.test import override_settings, TestCase
-from django_tasks_db.models import DBTaskResult
 
 from config.text_choices import Tournament_TextChoices
-from tournament.models import Tournament, TournamentUser, WeeklyParticipant, WeeklyTournament
+from tournament.models import WeeklyParticipant, WeeklyTournament
 from tournament.services import award_tournament_rank_scores, disqualify_participant
-from tournament.weekly.tasks import _task_weekly_finish_impl
 from userprofile.models import UserProfile
 from ..models import MedalGrant, MedalOverrideLog
 from ..services import evaluate_player, player_summary, replace_pins
-from ..tasks import task_refresh_weekly_annual_medals
 from ..utils import NOVICE_REALNAME, WEEKLY_ANNUAL_BEST, WEEKLY_ANNUAL_CODES, WEEKLY_ANNUAL_TOTAL
 
 
@@ -21,17 +18,6 @@ class WeeklyAnnualMedalTests(TestCase):
     def setUpTestData(cls):
         cls.alice = UserProfile.objects.create_user(username='annual_alice', email='annual-alice@example.com')
         cls.staff = UserProfile.objects.create_user(username='annual_staff', email='annual-staff@example.com', is_staff=True)
-
-    def tournament(self, week, *, state=Tournament_TextChoices.State.AWARDED):
-        return WeeklyTournament.objects.create(
-            year=2026, week=week, subclass=Tournament_TextChoices.Subclass.WEEKLY, state=state, weight=50,
-            end_time=datetime.fromisocalendar(2026, week, 7).replace(tzinfo=datetime_timezone.utc),
-        )
-
-    def participant(self, tournament, user, score, rank, points):
-        return WeeklyParticipant.objects.create(
-            tournament=tournament, user=user, classic_score=score, rank=rank, rank_score=points,
-        )
 
     def test_public_catalog_shows_unearned_annual_awards_as_manual(self):
         response = self.client.get('/api/medal/catalog')
@@ -50,9 +36,12 @@ class WeeklyAnnualMedalTests(TestCase):
         self.assertFalse(items[NOVICE_REALNAME]['manual_only'])
         self.assertFalse(items['ability.time.b']['manual_only'])
 
-    def test_recalculation_and_legacy_task_preserve_existing_award_and_pin(self):
-        event = self.tournament(53)
-        participant = self.participant(event, self.alice, 100_000, 1, 0)
+    def test_recalculation_and_disqualification_preserve_existing_award_and_pin(self):
+        event = WeeklyTournament.objects.create(
+            year=2026, week=53, subclass=Tournament_TextChoices.Subclass.WEEKLY, state=Tournament_TextChoices.State.AWARDED, weight=50,
+            end_time=datetime.fromisocalendar(2026, 53, 7).replace(tzinfo=datetime_timezone.utc),
+        )
+        participant = WeeklyParticipant.objects.create(tournament=event, user=self.alice, classic_score=100_000, rank=1)
         granted_at = datetime(2027, 1, 4, tzinfo=datetime_timezone.utc)
         award = MedalGrant.objects.create(user=self.alice, definition_code=WEEKLY_ANNUAL_TOTAL, stage=1, granted_at=granted_at)
         replace_pins(self.alice, [award.pk])
@@ -60,9 +49,7 @@ class WeeklyAnnualMedalTests(TestCase):
         with patch('django.utils.timezone.now', return_value=after_season), self.captureOnCommitCallbacks(execute=True):
             award_tournament_rank_scores(event)
             disqualify_participant(participant.pk, tournament_id=event.pk)
-        self.assertFalse(DBTaskResult.objects.filter(task_path=task_refresh_weekly_annual_medals.module_path).exists())
         evaluate_player(self.alice.pk)
-        task_refresh_weekly_annual_medals.call()
         award.refresh_from_db()
         self.assertEqual(award.granted_at, granted_at)
         self.assertIsNone(award.revoked_at)
@@ -88,29 +75,3 @@ class WeeklyAnnualMedalTests(TestCase):
         award.refresh_from_db()
         self.assertIsNotNone(award.revoked_at)
         self.assertEqual(player_summary(self.alice.pk)['pin_ids'], [])
-
-    def test_rank_score_rolls_back_when_summary_write_fails(self):
-        event = self.tournament(53)
-        participant = self.participant(event, self.alice, 100_000, 1, 0)
-        with patch.object(TournamentUser.objects, 'bulk_update', side_effect=RuntimeError('rollback')):
-            with self.assertRaisesRegex(RuntimeError, 'rollback'):
-                award_tournament_rank_scores(event)
-        participant.refresh_from_db()
-        self.assertEqual(participant.rank_score, 0)
-
-    def test_cancellation_during_weekly_finish_prevents_publishing_results(self):
-        event = self.tournament(53, state=Tournament_TextChoices.State.NORMAL)
-
-        def cancel_during_ranking(tournament):
-            record = Tournament.objects.get(pk=tournament.pk)
-            record.state = Tournament_TextChoices.State.CANCELLED
-            record.save(update_fields=['state'])
-            return 0
-
-        with patch('tournament.weekly.tasks.refresh_tournament_ranks', side_effect=cancel_during_ranking):
-            with patch('tournament.weekly.tasks.reveal_videos_for_tournament') as reveal, patch('tournament.weekly.tasks.task_award_tournament') as award:
-                self.assertEqual(_task_weekly_finish_impl(event.pk), {'skipped': 'cancelled'})
-                reveal.assert_not_called()
-                award.enqueue.assert_not_called()
-        event.refresh_from_db()
-        self.assertEqual(event.state, Tournament_TextChoices.State.CANCELLED)

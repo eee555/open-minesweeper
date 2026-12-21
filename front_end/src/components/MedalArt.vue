@@ -20,7 +20,7 @@ import { useI18n } from 'vue-i18n';
 import { medalAppearance, medalScoreTier } from '@/services/medalAppearance';
 import { DEFAULT_MEDAL_COLORS, medalPaletteColor } from '@/services/medalPalette';
 import { medalPalette } from '@/services/medalPaletteStore';
-import { medalArtMetal, medalArtPlate, medalArtUrl, medalArtYear, medalCaption, medalMarkFamily } from '@/services/medalService';
+import { medalArtMetal, medalArtPlate, medalArtUrl, medalArtYear, medalCaption, medalImageUrl, medalMarkFamily } from '@/services/medalService';
 import { MedalSeries } from '@/utils/medal_const';
 
 const props = defineProps({
@@ -49,7 +49,7 @@ const metal = computed(() => (props.series === MedalSeries.SHAREHOLDER ? medalAr
 const plate = computed(() => medalArtPlate(props.series, props.stage));
 const year = computed(() => medalArtYear(props.series, props.code, props.stage));
 const src = computed(() => medalArtUrl(props.series, props.code, props.stage));
-const difficultySrc = computed(() => (appearance.value && src.value !== undefined ? `${import.meta.env.BASE_URL}assets/medals/difficulty/${appearance.value.difficulty}.webp?v=1` : undefined));
+const difficultySrc = computed(() => (appearance.value && src.value !== undefined ? medalImageUrl(`medals/difficulty/${appearance.value.difficulty}.webp`) : undefined));
 const accessibleName = computed(() => {
     const { title } = medalCaption(props.series, props.code, props.stage, locale.value);
     return tier.value !== undefined ? t('local.colorTier', { title, tier: tier.value }) : title;
