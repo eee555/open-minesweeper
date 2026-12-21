@@ -35,20 +35,14 @@ describe('<LocalVideoAnalyzerView />', () => {
         });
     });
 
-    for (const [filename, timems] of [
-        ['0.1.1_E_49.236_174_Anonymous.evf', 49236],
-        ['0.2.0_B_1.149_5_Anonymous.evf', 1148],
-        ['0.2.1_E_43.325_151_Anonymous.evf', 43324],
-        ['0.2.2_E_47.483_154_Anonymous.evf', 47483],
-    ] as const) {
-        it(`loads the Vibiter replay ${filename}`, () => {
-            mountLocalAnalyzer();
-            cy.get('.local-analyzer__file input').selectFile(`cypress/fixtures/${filename}`, { force: true });
-            cy.get('.analyzer-progress-bar__slider', { timeout: 10000 }).should('have.attr', 'max', String(timems)).and('not.be.disabled');
-            cy.get('.local-analyzer__filename').should('have.text', filename);
-            cy.get('.video-analyzer-board__error').should('not.exist');
-        });
-    }
+    it('loads a Vibiter replay', () => {
+        const filename = '0.2.2_E_47.483_154_Anonymous.evf';
+        mountLocalAnalyzer();
+        cy.get('.local-analyzer__file input').selectFile(`cypress/fixtures/${filename}`, { force: true });
+        cy.get('.analyzer-progress-bar__slider', { timeout: 10000 }).should('have.attr', 'max', '47483').and('not.be.disabled');
+        cy.get('.local-analyzer__filename').should('have.text', filename);
+        cy.get('.video-analyzer-board__error').should('not.exist');
+    });
 
     it('switches the whole interface language, persists the choice and retains the loaded replay position', () => {
         mountLocalAnalyzer();

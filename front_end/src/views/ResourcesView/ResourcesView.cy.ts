@@ -9,6 +9,7 @@ import { getDocsUrl } from '@/utils/docs';
 
 const TABS = [
     { id: 'metasweeper', en: 'Metasweeper', zh: '元扫雷' },
+    { id: 'vibiter', en: 'Vibiter', zh: 'Vibiter' },
     { id: 'arbiter', en: 'Arbiter', zh: '阿比特' },
     { id: 'vienna', en: 'ViennaSweeper', zh: '维也纳扫雷' },
     { id: 'classic95', en: '95 Classic', zh: '95经典扫雷' },
@@ -86,15 +87,31 @@ describe('<ResourcesView /> routing', () => {
         tabOf('Metasweeper').should('have.attr', 'aria-selected', 'true');
     });
 
+    it('opens Vibiter directly and displays its software icon', () => {
+        mountResources('/resources/vibiter');
+        cy.get('[data-cy=resource-vibiter]').should('be.visible').and('contain.text', 'Vibiter');
+        tabOf('Vibiter').should('have.attr', 'aria-selected', 'true').find('img').should('have.attr', 'src', '/img/vibiter.ico');
+        cy.get('[data-cy=resource-metasweeper]').should('not.exist');
+        cy.contains('[data-cy=resource-vibiter] .el-tag', 'No guessing').should('have.class', 'el-tag--danger');
+        cy.contains('[data-cy=resource-vibiter] dt', 'Platforms').next('dd').find('.el-tag--success').should('have.length', 1);
+        cy.contains('[data-cy=resource-vibiter] dt', 'Platforms').next('dd').find('.el-tag--danger').should('have.length', 3);
+        cy.get('[data-cy=resource-vibiter] tbody a').should(($links) => {
+            expect(Array.from($links, (link) => link.getAttribute('href'))).to.deep.equal([
+                'https://openms.top/download/Vibiter-0.2.2-win64.zip',
+                'https://openms.top/download/Vibiter-0.2.1-win64.zip',
+                'https://openms.top/download/Vibiter-0.2.0-win64.zip',
+                'https://openms.top/download/Vibiter-0.1.1-win64.zip',
+            ]);
+        });
+    });
+
     it('renders panel content without a card title or border', () => {
         mountResources('/resources/analyzer');
         cy.get('[data-cy=resource-analyzer]').should('not.have.class', 'card');
         cy.get('[data-cy=resource-analyzer] h2').should('not.exist');
-        cy.get('[data-cy=resource-analyzer] a[download]').first().should(($link) => {
-            const filename = $link.attr('download');
-            expect(filename).to.match(/^OpenMinesweeperVideoAnalyzer-\d+\.\d+\.\d+\.zip$/u);
-            expect($link.attr('href')).to.eq(`${import.meta.env.BASE_URL}assets/${filename}`);
-        });
+        cy.get('[data-cy=resource-analyzer] a[download]').first().
+            should('have.attr', 'href', 'https://openms.top/assets/OpenMinesweeperVideoAnalyzer-0.2.1.zip').
+            and('have.attr', 'download', 'OpenMinesweeperVideoAnalyzer-0.2.1.zip');
 
         tabOf('Arbiter').click();
         cy.get('[data-cy=resource-arbiter]').should('contain.text', 'Arbiter').and('contain.text', 'Windows');

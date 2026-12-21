@@ -13,7 +13,7 @@ from zhihu_api import ZhihuClient
 
 from userprofile.models import UserProfile
 from utils.exceptions import ExceptionToResponse
-from .client import fetch_profile
+from .client import fetch_profile, zhihu_client
 from .services import refresh_profile
 from .tasks import enqueue_profile_refresh, task_refresh_zhihu_profile
 from ..models import AccountLinkQueue, AccountZhihu
@@ -185,6 +185,7 @@ class ZhihuAccountTests(TestCase):
             ({'id': IDENTIFIER, 'url_token': '../bad'}, 200, 'response'),
             ({'id': IDENTIFIER, 'url_token': 'valid', 'name': 'x' * 129}, 200, 'response'),
             ({'id': IDENTIFIER}, 200, 'response'),
+            ({'error': {'code': 40353, 'message': 'sensitive raw upstream body'}}, 403, 'upstream'),
             ({'message': 'sensitive raw upstream body'}, 429, 'rate_limit'),
             ({'message': 'sensitive raw upstream body'}, 503, 'upstream'),
         ]
@@ -262,6 +263,38 @@ class ZhihuAccountTests(TestCase):
 
 
 class ZhihuConnectionTests(SimpleTestCase):
+    def test_profile_factory_uses_browser_headers_with_real_sdk_parsing(self):
+        def respond(**kwargs):
+            if kwargs.get('headers'):
+                return CurlResponse({'error': {'code': 40353}}, 403)
+            return CurlResponse({'id': IDENTIFIER, 'url_token': 'current-profile', 'name': '知乎昵称'})
+
+        zhihu_client.cache_clear()
+        sdk = zhihu_client()
+        self.addCleanup(zhihu_client.cache_clear)
+        self.addCleanup(sdk._curl_session.close)
+        with patch('curl_cffi.requests.Session.request', side_effect=respond) as request:
+            self.assertEqual(fetch_profile(IDENTIFIER), {'name': '知乎昵称', 'url_token': 'current-profile'})
+        request.assert_called_once_with(
+            method='GET', url=f'https://www.zhihu.com/api/v4/members/{IDENTIFIER}?include=id,url_token,name',
+            timeout=15.0, allow_redirects=False,
+        )
+
+    def test_real_sdk_api_errors_log_status_and_numeric_code_without_response_text(self):
+        secret = 'https://proxy-user:proxy-password@example.test/private-response'
+        for status, code, category in ((403, 40353, 'upstream'), (403, 40352, 'rate_limit'), (404, 10003, 'not_found'), (429, None, 'rate_limit'), (403, secret, 'upstream')):
+            with self.subTest(status=status, code=code):
+                session = CurlSession({'error': {'code': code, 'message': secret}}, status)
+                sdk = ZhihuClient(curl_session=session, reader_min_interval=0)
+                with patch('accountlink.zhihu.client.zhihu_client', return_value=sdk), self.assertLogs('accountlink', level='WARNING') as logs:
+                    with self.assertRaises(ExceptionToResponse) as caught:
+                        fetch_profile(IDENTIFIER)
+                self.assertEqual(caught.exception.category, category)
+                self.assertEqual(caught.exception.status_code, 429 if category == 'rate_limit' else 502)
+                logged_code = code if isinstance(code, int) else None
+                self.assertIn(f'status={status} code={logged_code}', logs.output[0])
+                self.assertNotIn(secret, logs.output[0])
+
     def test_real_sdk_connection_failures_log_safe_root_causes(self):
         secret = 'https://proxy-user:proxy-password@example.test/private-response'
         certificate_error = ssl.SSLCertVerificationError(ssl.SSL_ERROR_SSL, secret)
