@@ -1,13 +1,13 @@
 ---
 title: Works - Open Minesweeper
-description: Submission, review, rubies and heat rules for promoting Bilibili videos, articles, Saolei.wang posts and GitHub repositories on Open Minesweeper.
+description: Submission, review, rubies and heat rules for promoting Bilibili content, Zhihu articles, Saolei.wang posts and GitHub repositories on Open Minesweeper.
 ---
 
 # Works
 
 [Open the Works page](https://openms.top/#/works)
 
-Works lists the minesweeper content collected on this site: Bilibili videos, Bilibili articles, Saolei.wang posts and GitHub repositories. **Only approved works appear here.** The table defaults to **Submitted at**, newest first. The three-line button beside the time heading switches between **Submitted at** and **Published at**, including the dates shown in the column. Click the other headings to sort by **Current heat** or **Total likes**. Filter by type and language, then scroll down to load more. Changing the sort or filters starts the list again; there is no page-number navigation. Clicking a Bilibili video title opens an in-site preview; other titles open the original link. The icon before each title shows the source platform.
+Works lists the minesweeper content collected on this site: Bilibili videos, Bilibili articles, Zhihu articles, Saolei.wang posts and GitHub repositories. **Only approved works appear here.** The table defaults to **Submitted at**, newest first. The three-line button beside the time heading switches between **Submitted at** and **Published at**, including the dates shown in the column. Click the other headings to sort by **Current heat** or **Total likes**. Filter by type and language, then scroll down to load more. Changing the sort or filters starts the list again; there is no page-number navigation. Clicking a Bilibili video title opens an in-site preview; other titles open the original link. The icon before each title shows the source platform.
 
 The language filter offers Chinese, English, Spanish and Other. Other includes custom and unspecified languages; clear the filter to see all languages.
 
@@ -20,11 +20,17 @@ If you create content and want to promote it here, these are the rules most like
 
 ## Submitting a work
 
-Click **Submit** at the top right of the Works page, choose the platform and type, enter the **Work ID**, and choose Chinese, English or Spanish, or enter another language. GitHub defaults to English; Bilibili and Saolei.wang default to Chinese. Your explicit choice takes priority. You can paste a full link or just the ID: a BV id for Bilibili videos, a numeric id for Bilibili articles and Saolei.wang posts (leading zeros do not matter, so `cv01646742` and `cv1646742` are the same article). The title and publish time are fetched from the source site; you do not fill them in.
+Click **Submit** at the top right of the Works page, choose the platform and type, enter the **Work ID**, and choose Chinese, English or Spanish, or enter another language. GitHub defaults to English; Bilibili, Saolei.wang and Zhihu default to Chinese. Your explicit choice takes priority. You can paste a full link or just the ID: a BV id for Bilibili videos, a numeric id for Bilibili articles and Saolei.wang posts (leading zeros do not matter, so `cv01646742` and `cv1646742` are the same article). You do not enter the title or publish time. A moderator enters them for Zhihu articles; other sources normally supply them automatically.
 
 ::: tip When the source site is temporarily unavailable
 Bilibili and Saolei.wang submissions are kept and shown as **Title to be filled**. A moderator fills in the title and verifies the external account during review. A GitHub fetch failure creates no submission; retry later. An invalid link, a wrong type or a malformed ID is rejected outright and leaves no record.
 :::
+
+### Zhihu articles
+
+Choose **Zhihu article** and enter the numeric article ID or `https://zhuanlan.zhihu.com/p/{articleID}`. Only individual articles authored by your linked account are accepted. Owning the column does not establish article authorship. Whole columns and answers are excluded.
+
+Zhihu submissions immediately show **Title to be filled**. A moderator checks the article and manually enters the title, author ID and publish time. Authorship is checked during review; an article by someone other than your linked account cannot be approved.
 
 ### GitHub repositories
 
@@ -34,9 +40,9 @@ Renaming a repository does not make it a new work or allow resubmission. Clickin
 
 ### Link your account first
 
-The site checks that the author of the source work matches one of your **verified** account links. You cannot submit without a link, while a link is awaiting verification, or when the author does not match. External author IDs are used only to verify ownership; they are not stored on this site or shown on the Works page.
+You need a **verified** account link on the source platform to submit. The author must match that account; Zhihu authorship is checked during review. External author IDs are used to verify ownership and are not additionally stored in work records or shown on the Works page.
 
-Bilibili videos and articles need a verified Bilibili link; Saolei.wang posts need a verified Saolei.wang link. See [Account Links](./account-links.md) for how to link an account. **Creator-platform links are public**: once you promote a work, that external account is publicly connected to your identity on this site. If you do not plan to promote works, there is no need to link one, and we do not recommend it.
+Bilibili videos and articles need a verified Bilibili link; Saolei.wang posts need a verified Saolei.wang link; Zhihu articles need a verified Zhihu link. See [Account Links](./account-links.md) for how to link an account. **Creator-platform links are public**: once you promote a work, that external account is publicly connected to your identity on this site. If you do not plan to promote works, there is no need to link one, and we do not recommend it.
 
 ::: warning One link, one submission
 The same external URL cannot be submitted twice, **even if the earlier submission was rejected**. Only a moderator permanently deleting the record frees the link. Check the link and type before submitting.
@@ -78,7 +84,7 @@ A work appears on the Works page only after a moderator approves it. Check the *
 That external URL already has a submission record, including rejected ones. It cannot be resubmitted, and rewriting the link format is not a workaround.
 
 ### Why is the title "Title to be filled"?
-The title could not be fetched from the source site when you submitted. A moderator fills it in during review and also verifies ownership of the external account.
+A moderator needs to complete this work's metadata and verify ownership of the external account during review.
 
 ### Why didn't the ranking change after I fed a work?
 **Current heat** decays by 1% per day and works were fed at different times; sorting by **Total likes** shows the raw, non-decaying count. The Works page order updates on the next reload, so you can use the refresh button at the top right.

@@ -18,6 +18,7 @@ class MediaFormat(models.TextChoices):
     B_A = 'B_a', 'Bilibili article'
     C_P = 'c_p', 'Saolei post'
     G_R = 'g_r', 'GitHub repository'
+    Z_A = 'z_a', 'Zhihu article'
 
 
 class MediaStatus(models.TextChoices):
@@ -31,6 +32,7 @@ FORMAT_PLATFORM = {
     MediaFormat.B_A: 'B',
     MediaFormat.C_P: 'c',
     MediaFormat.G_R: 'g',
+    MediaFormat.Z_A: 'z',
 }
 BILIBILI_HOSTS = frozenset({'www.bilibili.com', 'bilibili.com', 'm.bilibili.com'})
 SAOLEI_HOSTS = frozenset({'saolei.wang'})
@@ -38,9 +40,10 @@ SUFFIX_PATTERNS = {
     MediaFormat.B_V: re.compile(r'BV[0-9A-Za-z]{10}'),
     MediaFormat.B_A: re.compile(r'[0-9]+'),
     MediaFormat.C_P: re.compile(r'[0-9]+'),
+    MediaFormat.Z_A: re.compile(r'[0-9]+'),
 }
 # 数字 id 的前导零不代表不同作品，必须归一化后才能用 (format, suffix) 唯一约束防重复投稿。
-NUMERIC_MEDIA_FORMATS = frozenset({MediaFormat.B_A, MediaFormat.C_P})
+NUMERIC_MEDIA_FORMATS = frozenset({MediaFormat.B_A, MediaFormat.C_P, MediaFormat.Z_A})
 GITHUB_LOCATOR_PATTERN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}')
 
 
@@ -108,6 +111,10 @@ def _parse_full_url(text):
         if parts.scheme != 'https' or len(segments) != 2 or segments[0] != 'bbs':
             raise ValueError('Unsupported Saolei URL')
         media_format, suffix = MediaFormat.C_P, segments[1]
+    elif host == 'zhuanlan.zhihu.com':
+        if parts.scheme != 'https' or parts.netloc.lower() != 'zhuanlan.zhihu.com' or not re.fullmatch(r'/p/[0-9]+/?', parts.path):
+            raise ValueError('Unsupported Zhihu URL')
+        media_format, suffix = MediaFormat.Z_A, segments[1]
     elif host == 'github.com':
         if parts.scheme != 'https' or parts.query or parts.netloc.lower() != 'github.com':
             raise ValueError('Unsupported GitHub URL')
@@ -151,4 +158,6 @@ def _validate_suffix(media_format, suffix):
         raise ValueError('Invalid media suffix')
     if media_format in NUMERIC_MEDIA_FORMATS:
         suffix = suffix.lstrip('0') or '0'
+    if media_format == MediaFormat.Z_A and (suffix == '0' or len(suffix) > 128):
+        raise ValueError('Invalid Zhihu article ID')
     return media_format, suffix

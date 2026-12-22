@@ -33,6 +33,7 @@ class MediaUtilsTests(SimpleTestCase):
             ('http://m.bilibili.com/video/BV1uv411q7Mv?p=1', MediaFormat.B_V, 'BV1uv411q7Mv'),
             ('https://bilibili.com/read/cv1646742/?from=search', MediaFormat.B_A, '1646742'),
             ('https://saolei.wang/bbs/9786', MediaFormat.C_P, '9786'),
+            ('https://zhuanlan.zhihu.com/p/000140036646/?utm_source=share', MediaFormat.Z_A, '140036646'),
         ]
         for url, expected_format, expected_suffix in cases:
             with self.subTest(url=url):
@@ -50,6 +51,10 @@ class MediaUtilsTests(SimpleTestCase):
             'https://www.bilibili.com/read/cvabc',
             'https://saolei.wang/bbs/abc',
             'https://user:pass@www.bilibili.com/video/BV1xx411c7mD',
+            'http://zhuanlan.zhihu.com/p/123', 'https://zhuanlan.zhihu.com.evil.test/p/123',
+            'https://www.zhihu.com/column/minesweeper', 'https://www.zhihu.com/question/1/answer/123',
+            'https://zhuanlan.zhihu.com/p/123/extra', 'https://zhuanlan.zhihu.com:443/p/123',
+            'https://user@zhuanlan.zhihu.com/p/123', 'https://zhuanlan.zhihu.com:0/p/123', 'https://zhuanlan.zhihu.com/p/123#comments',
             'javascript:alert(1)',
             '',
         ]
@@ -61,6 +66,10 @@ class MediaUtilsTests(SimpleTestCase):
         self.assertEqual(parse_media_url('BV1xx411c7mD'), (MediaFormat.B_V, 'BV1xx411c7mD'))
         self.assertEqual(parse_media_url('1646742', MediaFormat.B_A), (MediaFormat.B_A, '1646742'))
         self.assertEqual(parse_media_url('9786', MediaFormat.C_P), (MediaFormat.C_P, '9786'))
+        self.assertEqual(parse_media_url('140036646', MediaFormat.Z_A), (MediaFormat.Z_A, '140036646'))
+        for value in ('0', '１２３', '1' * 129):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_media_url(value, MediaFormat.Z_A)
         with self.assertRaises(ValueError):
             parse_media_url('9786')
         with self.assertRaises(ValueError):
@@ -72,6 +81,7 @@ class MediaUtilsTests(SimpleTestCase):
             ('https://saolei.wang/bbs/09786', None, MediaFormat.C_P, '9786'),
             ('01646742', MediaFormat.B_A, MediaFormat.B_A, '1646742'),
             ('0009786', MediaFormat.C_P, MediaFormat.C_P, '9786'),
+            ('000140036646', MediaFormat.Z_A, MediaFormat.Z_A, '140036646'),
             ('000', MediaFormat.C_P, MediaFormat.C_P, '0'),
         ]
         for url, media_format, expected_format, expected_suffix in cases:
@@ -106,6 +116,7 @@ class MediaUtilsTests(SimpleTestCase):
         self.assertEqual(format_to_platform(MediaFormat.B_A), 'B')
         self.assertEqual(format_to_platform(MediaFormat.C_P), 'c')
         self.assertEqual(format_to_platform(MediaFormat.G_R), 'g')
+        self.assertEqual(format_to_platform(MediaFormat.Z_A), 'z')
         with self.assertRaises(ValueError):
             format_to_platform('B_o')
 
@@ -120,7 +131,7 @@ class MediaModelDefinitionTests(SimpleTestCase):
 
     def test_format_and_status_choices(self):
         formats = [value for value, _ in Media._meta.get_field('format').choices]
-        self.assertEqual(formats, [MediaFormat.B_V, MediaFormat.B_A, MediaFormat.C_P, MediaFormat.G_R])
+        self.assertEqual(formats, [MediaFormat.B_V, MediaFormat.B_A, MediaFormat.C_P, MediaFormat.G_R, MediaFormat.Z_A])
         statuses = [value for value, _ in Media._meta.get_field('status').choices]
         self.assertEqual(statuses, [MediaStatus.PENDING, MediaStatus.VERIFIED, MediaStatus.REJECTED])
 

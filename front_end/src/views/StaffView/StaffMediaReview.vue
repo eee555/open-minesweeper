@@ -65,10 +65,13 @@
                 <label v-if="selected.metadata_pending" data-cy="review-external-author-id-field">
                     {{ t('local.externalAuthorId') }}<input v-model="form.externalAuthorId" class="media-input" data-cy="review-external-author-id" type="text" maxlength="128">
                 </label>
+                <label v-if="selected.metadata_pending && selected.format === 'z_a'">
+                    {{ t('local.publishTime') }}<input v-model="form.createdAt" class="media-input" data-cy="review-created-at" type="datetime-local" required>
+                </label>
                 <label>{{ t('media.rejectReason') }}<input v-model="form.reason" class="media-input" type="text"></label>
             </div>
             <p v-if="selected.metadata_pending" class="text-secondary text-small" data-cy="review-id-hint">
-                {{ t('local.idHint') }}
+                {{ t(selected.format === 'z_a' ? 'local.zhihuIdHint' : 'local.idHint') }}
             </p>
             <p v-else class="text-secondary text-small" data-cy="review-identity-confirmed">
                 {{ t('local.identityConfirmed') }}
@@ -126,7 +129,7 @@ const page = ref(1);
 const selected = ref<MediaItem | null>(null);
 const busy = ref(false);
 const confirmDelete = ref(false);
-const form = ref({ title: '', externalAuthorId: '', reason: '' });
+const form = ref({ title: '', externalAuthorId: '', createdAt: '', reason: '' });
 const isStaff = computed(() => store.user.is_staff);
 const isSuperuser = computed(() => store.user.is_superuser);
 let requestId = 0;
@@ -154,7 +157,7 @@ async function load(): Promise<void> {
 function select(item: MediaItem): void {
     selected.value = item;
     confirmDelete.value = false;
-    form.value = { title: item.title, externalAuthorId: '', reason: '' };
+    form.value = { title: item.title, externalAuthorId: '', createdAt: '', reason: '' };
 }
 
 async function run(action: () => Promise<unknown>): Promise<void> {
@@ -176,15 +179,23 @@ async function run(action: () => Promise<unknown>): Promise<void> {
 function verify(): void {
     const media = selected.value;
     if (!media) return;
-    const degraded = media.metadata_pending;
-    if (degraded && (!form.value.title.trim() || !form.value.externalAuthorId.trim())) {
-        ElNotification({ message: t('local.missingVerifyFields'), type: 'error' });
-        return;
+    const payload: MediaVerifyPayload = { id: media.id };
+    if (media.metadata_pending) {
+        if (!form.value.title.trim() || !form.value.externalAuthorId.trim()) {
+            ElNotification({ message: t('local.missingVerifyFields'), type: 'error' });
+            return;
+        }
+        payload.title = form.value.title;
+        payload.external_author_id = form.value.externalAuthorId;
+        if (media.format === 'z_a') {
+            const publishedAt = new Date(form.value.createdAt);
+            if (Number.isNaN(publishedAt.getTime())) {
+                ElNotification({ message: t('local.missingPublishTime'), type: 'error' });
+                return;
+            }
+            payload.created_at = publishedAt.toISOString();
+        }
     }
-    // 投稿时后端已用上游 author_id 核对过绑定关系，只有降级投稿才需要管理员补填 id 核验。
-    const payload: MediaVerifyPayload = degraded
-        ? { id: media.id, title: form.value.title, external_author_id: form.value.externalAuthorId }
-        : { id: media.id };
     void run(() => verifyMediaAdmin(payload));
 }
 
@@ -230,6 +241,9 @@ const i18nMessages = {
         select: '选择',
         titleField: '标题',
         externalAuthorId: '外站作者 id',
+        publishTime: '发表时间（本地时间）',
+        missingPublishTime: '知乎文章通过前必须填写有效的发表时间',
+        zhihuIdHint: '请人工核验文章作者，填写其 32 位知乎用户 ID，并录入标题和发表时间。',
         verify: '通过',
         reject: '驳回',
         reopen: '改回待审核',
@@ -252,6 +266,9 @@ const i18nMessages = {
         select: 'Select',
         titleField: 'Title',
         externalAuthorId: 'External author id',
+        publishTime: 'Publish time (local time)',
+        missingPublishTime: 'A valid publish time is required for Zhihu articles',
+        zhihuIdHint: 'Check the article author manually. Enter their 32-character Zhihu user ID, the title and the publish time.',
         verify: 'Verify',
         reject: 'Reject',
         reopen: 'Reopen',
@@ -274,6 +291,9 @@ const i18nMessages = {
         select: 'Seleccionar',
         titleField: 'Título',
         externalAuthorId: 'ID del autor externo',
+        publishTime: 'Fecha de publicación (hora local)',
+        missingPublishTime: 'Los artículos de Zhihu requieren una fecha de publicación válida',
+        zhihuIdHint: 'Comprueba manualmente al autor del artículo. Introduce su ID de Zhihu de 32 caracteres, el título y la fecha de publicación.',
         verify: 'Verificar',
         reject: 'Rechazar',
         reopen: 'Reabrir',

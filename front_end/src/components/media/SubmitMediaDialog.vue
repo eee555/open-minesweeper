@@ -8,6 +8,7 @@
                     <option value="B_a">{{ t('local.formatBa') }}</option>
                     <option value="c_p">{{ t('local.formatCp') }}</option>
                     <option value="g_r">{{ t('local.formatGr') }}</option>
+                    <option value="z_a">{{ t('local.formatZa') }}</option>
                 </select>
             </label>
             <label class="media-form-row">
@@ -22,7 +23,7 @@
                 <MediaLanguageInput v-model="language" class="media-language" data-cy="submit-language" @change="onLanguageChanged" />
             </label>
             <p class="text-secondary text-small">
-                {{ t(format === 'g_r' ? 'local.githubHint' : 'local.hint') }}
+                {{ t(format === 'g_r' ? 'local.githubHint' : format === 'z_a' ? 'local.zhihuHint' : 'local.hint') }}
             </p>
             <BaseButton native-type="submit" type="primary" :loading="submitting" :disabled="submitting">
                 {{ t('local.submitAction') }}
@@ -50,6 +51,7 @@ const FORMAT_PLACEHOLDERS: Record<MediaFormatValue, string> = {
     B_a: '1646742',
     c_p: '9786',
     g_r: 'OWNER/REPO',
+    z_a: 'https://zhuanlan.zhihu.com/p/140036646',
 };
 
 const format = ref<MediaFormatValue>('B_v');
@@ -89,6 +91,8 @@ const i18nMessages = {
         formatBa: 'B 站专栏',
         formatCp: '扫雷网帖子',
         formatGr: 'GitHub 仓库',
+        formatZa: '知乎专栏文章',
+        zhihuHint: '须先关联并验证本人知乎账号；填写单篇文章 ID 或链接。投稿后由管理员核验作者并手动填写标题与发表时间。',
         githubHint: '须先关联本人 GitHub 账号；只接受个人公开非 fork 仓库。获取失败时请稍后重试。',
         suffix: '作品标识',
         language: '语言（可选择或自填）',
@@ -102,6 +106,8 @@ const i18nMessages = {
         formatBa: 'Bilibili article',
         formatCp: 'Saolei post',
         formatGr: 'GitHub repository',
+        formatZa: 'Zhihu article',
+        zhihuHint: 'Link and verify your own Zhihu account first. Enter an article ID or URL. A moderator verifies the author and manually enters the title and publish time.',
         githubHint: 'Link your GitHub account first. Only your public, non-fork personal repositories are accepted. Retry later if fetching fails.',
         suffix: 'Creation ID',
         language: 'Language (choose or type)',
@@ -115,6 +121,8 @@ const i18nMessages = {
         formatBa: 'Artículo de Bilibili',
         formatCp: 'Publicación de Saolei',
         formatGr: 'Repositorio de GitHub',
+        formatZa: 'Artículo de Zhihu',
+        zhihuHint: 'Vincula y verifica primero tu cuenta de Zhihu. Introduce el ID o enlace de un artículo. Un moderador verifica al autor e introduce manualmente el título y la fecha de publicación.',
         githubHint: 'Vincula primero tu cuenta de GitHub. Solo se admiten tus repositorios personales públicos que no sean bifurcaciones. Si no se pueden recuperar, inténtalo más tarde.',
         suffix: 'ID de la creación',
         language: 'Idioma (elige o escribe)',

@@ -172,7 +172,7 @@ def like_media(user, media_id):
 def verify_media(media_id, actor_id, *, title=None, created_at=None):
     """管理员审核通过：pending → verified，按当前累计值更新作者榜。
 
-    降级投稿必须补录标题；外站作者 id 由 API 层通过 AccountLinkQueue 一次性核验，
+    待补全投稿必须补录标题，知乎还需发表时间；外站作者 id 由 API 层通过 AccountLinkQueue 一次性核验，
     不传进 service、不落库，service 层不处理权限。
     """
     with transaction.atomic():
@@ -184,6 +184,8 @@ def verify_media(media_id, actor_id, *, title=None, created_at=None):
         fields = ['status']
         media.status = MediaStatus.VERIFIED
         if media.metadata_pending:
+            if media.format == MediaFormat.Z_A and (created_at is None or timezone.is_naive(created_at) or created_at > timezone.now()):
+                raise MediaServiceError('A valid publish time is required for Zhihu articles.', 400)
             normalized_title = str(title or '').strip()
             if not normalized_title:
                 raise MediaServiceError('待补全投稿必须由管理员填写标题', 400)

@@ -8,7 +8,8 @@ from ninja.decorators import decorate_view
 from ninja.errors import HttpError
 from ninja.security import django_auth_superuser
 
-from accountlink.models import AccountGitHub, AccountLinkQueue
+from accountlink.models import AccountGitHub, AccountLinkQueue, AccountZhihu
+from accountlink.zhihu.utils import normalize_zhihu_id
 from userprofile.decorators import banned_blocked, login_required_error, staff_required
 from userprofile.models import UserProfile
 from . import cache, clients, services
@@ -210,7 +211,8 @@ def submit_media(request, data: SubmitIn):
     - media_banned_blocked
     - ratelimit(key='user', rate='10/h', group='media-submit', block=True)
 
-    B 站/扫雷网超时可降级；GitHub 必须完成拉取。外站作者 id 仅用于归属核验，不写入 Media。
+    知乎直接由管理员补录；B 站/扫雷网超时可降级；GitHub 必须完成拉取。
+    外站作者 id 仅用于归属核验，不写入 Media。
     """
     try:
         media_format = MediaFormat(data.format)
@@ -220,6 +222,18 @@ def submit_media(request, data: SubmitIn):
         language = normalize_language(data.language) or default_media_language(media_format)
     except ValueError as exc:
         raise HttpError(400, str(exc)) from exc
+    if media_format == MediaFormat.Z_A:
+        with transaction.atomic():
+            UserProfile.objects.select_for_update().get(pk=request.user.pk)
+            account = AccountZhihu.objects.select_for_update().filter(parent=request.user).first()
+            if account is None or not AccountLinkQueue.objects.filter(
+                platform='z', userprofile=request.user, identifier=account.pk, verified=True,
+            ).exists():
+                raise HttpError(403, 'A verified account link is required.')
+            return _service(
+                services.create_media, request.user, media_format=media_format, suffix=suffix, language=language,
+                metadata_pending=True,
+            )
     identifiers = {
         str(identifier).strip() for identifier in AccountLinkQueue.objects.filter(
             platform=format_to_platform(media_format), userprofile=request.user, verified=True,
@@ -284,7 +298,8 @@ def verify_media(request, data: VerifyIn):
     """
     - staff_required (role check + Django CSRF on unsafe methods)
 
-    只有降级投稿需要 external_author_id（一次性核验输入，查 AccountLinkQueue 确认外站账号属于投稿人，不落库）与补录标题；
+    待补全投稿需要 external_author_id（一次性核验输入，查 AccountLinkQueue 确认外站账号属于投稿人，不落库）与补录标题；
+    知乎文章还必须提供有效的发表时间。
     投稿时已由上游 author_id 核对过归属的作品只接受 id，带任何信息修改字段一律 400。
     """
     media = Media.objects.filter(pk=data.id).first()
@@ -296,14 +311,14 @@ def verify_media(request, data: VerifyIn):
         if not data.external_author_id:
             raise HttpError(400, 'An external author id is required for degraded submissions.')
         try:
-            identifier = normalize_external_author_id(data.external_author_id)
+            identifier = normalize_zhihu_id(data.external_author_id) if media.format == MediaFormat.Z_A else normalize_external_author_id(data.external_author_id)
         except ValueError as exc:
             raise HttpError(400, 'Invalid external author id.') from exc
         linked = AccountLinkQueue.objects.filter(
             platform=format_to_platform(media.format), identifier=identifier,
             userprofile_id=media.user_id, verified=True,
         ).exists()
-        if not linked:
+        if not linked or (media.format == MediaFormat.Z_A and not AccountZhihu.objects.filter(parent_id=media.user_id, pk=identifier).exists()):
             raise HttpError(403, 'The external account does not belong to the submitter.')
     elif data.title is not None or data.created_at is not None or data.external_author_id is not None:
         raise HttpError(400, 'Only degraded submissions accept metadata corrections.')

@@ -10,10 +10,11 @@
 | `B_a` | 专栏数字 ID 或完整链接 | 无前导零的专栏 ID | Bilibili 作者 ID |
 | `c_p` | 帖子数字 ID 或 HTTPS 扫雷网帖子链接 | 无前导零的帖子 ID | 扫雷网作者 ID |
 | `g_r` | `OWNER/REPO` 或 HTTPS GitHub 仓库主页 | GitHub 仓库数字 ID | GitHub 仓库所有者数字 ID |
+| `z_a` | 专栏文章数字 ID 或 HTTPS 知乎文章链接 | 无前导零的正整数文章 ID | 文章作者的 32 位知乎用户 ID |
 
 `MediaOut` 使用 `create_schema` 输出 `format`、`suffix` 和其他作品字段，不返回 `url`、`embed_url` 或外站作者 ID。`suffix` 始终为字符串，仓库 ID、所有者 ID 与本站用户 ID 独立使用。
 
-展示链接统一由前端处理：`utils/media.ts` 生成 B 站/扫雷网链接及 B 站视频嵌入地址；`MediaSourceLink.vue` 在用户点击 GitHub 作品时匿名请求 `https://api.github.com/repositories/{id}`，校验返回 ID 和 HTTPS GitHub 主页后打开。请求使用原生 fetch，不携带本站 Cookie 或认证头。解析失败可重试，弹窗被拦截时保留可再次点击的真实外链。地址只在组件存续期复用，不保存 `source_url`，不新增持久化缓存、同步任务或 Webhook。
+展示链接统一由前端处理：`utils/media.ts` 生成 B 站、扫雷网及知乎外链和 B 站视频嵌入地址；`MediaSourceLink.vue` 在用户点击 GitHub 作品时匿名请求 `https://api.github.com/repositories/{id}`，校验返回 ID 和 HTTPS GitHub 主页后打开。请求使用原生 fetch，不携带本站 Cookie 或认证头。解析失败可重试，弹窗被拦截时保留可再次点击的真实外链。地址只在组件存续期复用，不保存 `source_url`，不新增持久化缓存、同步任务或 Webhook。
 
 后端保留投稿链接的 host/path 白名单和来源 ID 归一化，不接受短链或用户自定义请求目标。投稿输入上限为 255 字符，以容纳完整 URL；它不同于落库后 `suffix` 的 128 字符限制，GitHub 仓库路径会先转换成数字 ID。`language` 是用户填写的自然语言，不使用 GitHub 的编程语言字段。
 
@@ -24,6 +25,14 @@
 所有投稿都需要本人已验证的对应平台关联，成功后为 `pending`，不会因身份已确认而自动过审。外站作者 ID 只在请求内与 `AccountLinkQueue` 比对，不额外保存到 Media。数据库 `(format, suffix)` 全表唯一约束处理重复及并发投稿，`rejected` 记录继续占用唯一性。
 
 B 站/扫雷网作品依赖非公开 API，因此超时或上游不可用可创建 `metadata_pending=True` 的待补全投稿：保留语言和来源 ID，使用空标题与当前时间。结构性错误不降级。管理员审核时须补标题、一次性输入作者 ID 验证归属，可修正发表时间。
+
+### 知乎专栏文章
+
+只接受单篇 `https://zhuanlan.zhihu.com/p/{id}` 或显式选择 `z_a` 后填写的文章 ID，不收录整本专栏、回答或想法。ID 为正整数，去前导零后最长 128 字符；完整链接允许尾部斜杠和分享 query，拒绝 HTTP、userinfo、显式端口、fragment 和其他路径。分享参数不保存。
+
+知乎文章采用人工补录，投稿不调用元数据客户端。`api.py` 在短事务内锁定用户与当前 `AccountZhihu`，检查已验证队列，再创建 `status=pending`、`metadata_pending=True` 的记录；标题为空，`created_at` 暂用投稿时刻。
+
+管理员人工核实文章与作者，填写标题、文章作者的 32 位知乎用户 ID 和发表时间，不以专栏所有者代替作者。API 将作者 ID 去空白、转小写后核对关联模型和已验证队列；service 拒绝缺失、无时区或未来的发表时间。审核页使用管理员本地时间，提交时转为带时区的 ISO 时间，不沿用投稿时的占位时间。
 
 ### GitHub 仓库
 
@@ -59,7 +68,7 @@ GitHub 使用现有 requests，无新增 scope、PAT 或 SDK。单次连接上�
 
 作品列表的语言筛选只有 `zh-cn`（中文）、`en`（英文）、`es`（西班牙语）和 `other`（其他），清空表示全部语言。`other` 匹配这三个预设以外的所有值，包括历史空值；它是查询类别，不改写作品保存的语言。旧的 `language_empty` 参数已移除。
 
-投稿仍可选择三个预设或自填其他自然语言。新投稿缺省或空白时，GitHub 默认 `en`，BiliBili / Saolei 默认 `zh-cn`；手动指定优先。预设代码统一小写，其他文本 strip 后保留，最多 32 字符。历史值不批量回填，自定义语言按原文展示，不回退为英语或“未知语言”。
+投稿仍可选择三个预设或自填其他自然语言。新投稿缺省或空白时，GitHub 默认 `en`，BiliBili / Saolei / Zhihu 默认 `zh-cn`；手动指定优先。预设代码统一小写，其他文本 strip 后保留，最多 32 字符。历史值不批量回填，自定义语言按原文展示，不回退为英语或“未知语言”。
 
 ## 投喂与作者缓存
 
@@ -92,7 +101,7 @@ python manage.py shell -c "from media.cache import cache; print(cache.delete('me
 用户在 `front_end` 运行相关 Cypress 组件测试：
 
 ```powershell
-npx.cmd cypress run --component --browser chrome --headless --spec "src/components/media/MediaSourceLink.cy.ts,src/components/media/MediaListPanel.cy.ts,src/components/media/MediaCard.cy.ts,src/components/media/SubmitMediaDialog.cy.ts,src/views/WorksView/App.cy.ts,src/views/StaffView/StaffMediaReview.cy.ts"
+npx.cmd cypress run --component --browser chrome --headless --spec "src/components/media/MediaSourceLink.cy.ts,src/components/media/SubmitMediaDialog.cy.ts,src/views/WorksView/MediaListPanel.cy.ts,src/views/WorksView/App.cy.ts,src/views/StaffView/StaffMediaReview.cy.ts"
 ```
 
 作品 E2E 为 `cypress/e2e/media.cy.ts`。离线测试不能代替部署后的真实仓库投稿、浏览器弹窗及网关超时链验证。

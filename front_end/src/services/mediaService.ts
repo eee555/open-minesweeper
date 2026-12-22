@@ -7,7 +7,7 @@ export const MEDIA_DAILY_LIKE_LIMIT = 10;
 const JSON_CONFIG = { headers: { 'Content-Type': 'application/json' } };
 const SUBMIT_CONFIG = { ...JSON_CONFIG, timeout: 25000 };
 
-export type MediaFormatValue = 'B_v' | 'B_a' | 'c_p' | 'g_r';
+export type MediaFormatValue = 'B_v' | 'B_a' | 'c_p' | 'g_r' | 'z_a';
 export type MediaStatusValue = 'pending' | 'verified' | 'rejected';
 export type MediaSortKey = 'hot' | 'likes' | 'created_at';
 export type MediaRankSort = 'hot' | 'likes';

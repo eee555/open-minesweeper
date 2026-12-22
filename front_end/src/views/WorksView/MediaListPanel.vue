@@ -9,6 +9,7 @@
                     <option value="B_a">{{ t('local.bilibiliArticle') }}</option>
                     <option value="c_p">{{ t('local.saoleiPost') }}</option>
                     <option value="g_r">{{ t('local.githubRepository') }}</option>
+                    <option value="z_a">{{ t('local.zhihuArticle') }}</option>
                 </select>
             </label>
             <label>
@@ -168,6 +169,7 @@ const FORMAT_PLATFORM: Record<string, AccountLinkPlatform> = {
     B_a: AccountLinkPlatform.Bilibili,
     c_p: AccountLinkPlatform.Saolei,
     g_r: AccountLinkPlatform.GitHub,
+    z_a: AccountLinkPlatform.Zhihu,
 };
 
 function platformEntry(format: string) {
@@ -345,6 +347,7 @@ const i18nMessages = {
         bilibiliArticle: 'B 站专栏',
         saoleiPost: '扫雷网帖子',
         githubRepository: 'GitHub 仓库',
+        zhihuArticle: '知乎专栏文章',
         allLanguages: '全部语言',
         otherLanguage: '其他',
         apply: '筛选',
@@ -364,6 +367,7 @@ const i18nMessages = {
         bilibiliArticle: 'Bilibili article',
         saoleiPost: 'Saolei post',
         githubRepository: 'GitHub repository',
+        zhihuArticle: 'Zhihu article',
         allLanguages: 'All languages',
         otherLanguage: 'Other',
         apply: 'Filter',
@@ -383,6 +387,7 @@ const i18nMessages = {
         bilibiliArticle: 'Artículo de Bilibili',
         saoleiPost: 'Publicación de Saolei',
         githubRepository: 'Repositorio de GitHub',
+        zhihuArticle: 'Artículo de Zhihu',
         allLanguages: 'Todos los idiomas',
         otherLanguage: 'Otros',
         apply: 'Filtrar',

@@ -59,6 +59,17 @@ describe('<MediaListPanel />', () => {
 
     const firstBatch = Array.from({ length: 12 }, (_, index) => ({ ...mediaItem, id: index + 7 }));
 
+    it('filters Zhihu articles and displays their direct source link and platform', () => {
+        cy.intercept({ method: 'GET', pathname: '/api/media/works' }, { body: { ...pageBody, items: [{ ...mediaItem, format: 'z_a', suffix: '140036646' }] } }).as('zhihu');
+        mountPanel();
+        cy.wait('@zhihu');
+        cy.get('a[href="https://zhuanlan.zhihu.com/p/140036646"]').should('exist');
+        cy.get('.base-table tbody').find('[title="Zhihu"]').should('exist');
+        cy.get('[data-cy=works-format]').select('z_a');
+        cy.get('[data-cy=works-apply-filters]').click();
+        cy.wait('@zhihu').its('request.query.format').should('equal', 'z_a');
+    });
+
     it('loads the next cursor at the bottom and deduplicates dynamic results', () => {
         cy.intercept({ method: 'GET', pathname: '/api/media/works' }, (request) => {
             request.reply({ body: request.query.cursor !== undefined
