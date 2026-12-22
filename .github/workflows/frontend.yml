@@ -11,6 +11,7 @@ on:
       - 'front_end/package.json'
       - 'front_end/package-lock.json'
       - 'front_end/scripts/**'
+      - 'front_end/vite.config.ts'
       - 'front_end/local-analyzer/**'
       - '.github/workflows/frontend.yml'
 
@@ -43,3 +44,10 @@ jobs:
       run: |
         cd front_end
         npm run build:openms
+
+    - name: Verify published medal assets
+      working-directory: front_end
+      run: |
+        for dir in medals medal-marks; do
+          diff -qr "node_modules/@jasonweng03/minesweeper-medals/dist/$dir" "dist/assets/$dir"
+        done

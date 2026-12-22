@@ -50,6 +50,10 @@ class Command(BaseCommand):
 
         self.stdout.write(f'开始重算比赛#{tournament.id}：{name}')
         with transaction.atomic():
+            # 先锁赛事，再改参赛记录，与发放积分和取消参赛资格保持同一锁顺序。
+            tournament.state, tournament.end_time = Tournament.objects.select_for_update().values_list('state', 'end_time').get(pk=tournament.id)
+            if tournament.state != Tournament_TextChoices.State.AWARDED or tournament.end_time is None:
+                raise CommandError('只能重算已颁奖且有结束时间的比赛')
             ensure_tournament_users(tournament)
             score_count = refresh_scores(tournament, batch_size=batch_size)
             self.stdout.write(f'已刷新 {score_count} 个参赛者的成绩')

@@ -5,12 +5,12 @@ description: "Cómo obtener, ver y fijar medallas, entender los títulos de habi
 
 # Medallas
 
-Las medallas registran los objetivos que has alcanzado en este sitio. Un título es el nombre asociado a una medalla. **Las medallas elegibles se otorgan automáticamente. Luego puedes elegir hasta seis para fijarlas en tu perfil.**
+Las medallas registran los objetivos que has alcanzado en este sitio. Un título es el nombre asociado a una medalla. **Las medallas de principiante y las medallas con niveles se evalúan automáticamente. El equipo de administración otorga los premios anuales de Velocidad Semanal 2026. Puedes fijar hasta seis medallas obtenidas en tu perfil.**
 
 ## Inicio
 
 1. Abre un perfil de jugador y selecciona **Medallas**.
-2. Alternar entre **Todas las medallas** y **Medallas obtenidas**. Cada fila muestra el nivel actual, el objetivo siguiente y todos los umbrales. Navega horizontalmente por la pista de niveles y elige un nivel o **Detalles** para leer sus requisitos.
+2. Alternar entre **Todas las medallas** y **Medallas obtenidas**. Las medallas con niveles muestran el nivel actual, el objetivo siguiente y todos los umbrales. Navega horizontalmente por la pista de niveles y elige un nivel o **Detalles** para leer sus requisitos.
 3. Inicia sesión, abre tu pestaña de Medallas y elige **Gestionar fijaciones**. Añade medallas y haz clic en **Guardar fijaciones**.
 
 Todas las medallas incluyen objetivos no obtenidos públicos; las medallas obtenidas incluyen solo premios válidos actuales. Las medallas ocultas bloqueadas se excluyen. Para comenzar, completa tu nombre real, sube tus propias repeticiones y verifica que pasen la revisión.
@@ -41,7 +41,7 @@ Los títulos de habilidad siguen separadamente a Principiante, Intermedio y Expe
 
 Estos títulos comparan tus resultados elegibles propios con umbrales fijos. Un resultado cualificado por cada métrica y nivel requerido es suficiente; no necesitas cinco resultados, una posición en la clasificación o un resultado mejor que otro jugador. Consulta [Datos](./minesweeper/stat.md) para más información sobre las métricas.
 
-Para las medallas de habilidad en un solo nivel, una, dos y tres estrellas indican Principiante, Intermedio y Experto. Tres estrellas forman un triángulo con una arriba y dos abajo. Los colores indican los rangos de puntuación dentro de cada dificultad; los números muestran el umbral exacto. Los colores coincidentes entre dificultades no implican tiempos iguales ni posiciones en la clasificación. Tres Niveles de Precisión es un logro transdificultad y no recibe estrellas de Experto.
+En las medallas sin bandera, el símbolo aparece calado en un círculo. En las medallas de habilidad de una sola dificultad, una, dos y tres estrellas indican Principiante, Intermedio y Experto. El icono y las estrellas comparten un color que indica el rango de puntuación dentro de esa dificultad. El número junto al icono indica el umbral exacto. Tres Niveles de Precisión significa que el jugador alcanzó el umbral en las tres dificultades.
 
 Abre **Personalizar colores de medallas** en una página de medalla o **Colores de medallas** en Configuración para cambiar los cinco colores de puntuación o sobrescribir un umbral individual. Los cambios afectan solo a tu vista y se guardan en este navegador. Se ofrecen opciones de reinicio y exportación/importación de JSON.
 
@@ -52,6 +52,8 @@ Precisión mantiene los dos estilos separados: las repeticiones NF cuentan para 
 :::
 
 ### Otros títulos
+
+Las dos medallas anuales de Velocidad Semanal 2026 aparecen en **Todas las medallas**, en la sección **Competencia**. El equipo de administración entrega los premios una vez cerrados los resultados anuales. Los ganadores pueden encontrarlos en **Medallas ganadas**. En **Mayor puntuación total**, el caballo mira hacia la izquierda sobre una copa con asas. En **Mejor tiempo en una edición**, mira hacia la derecha y la crin se funde con la bandera a cuadros de la meta.
 
 **Socio Original** verifica si el ID de repetición más bajo que aún pertenece a ti en este sitio está por debajo de un umbral. Reconoce registros de repeticiones tempranas. No utiliza la fecha de registro de cuenta, la fecha de grabación del juego ni donaciones, y la repetición no necesita haber pasado por revisión.
 
@@ -102,7 +104,7 @@ Las decisiones del administrador prevalecen sobre las medallas otorgadas o bloqu
 
 Revisa la propiedad, estado de aprobación, modo, nivel y métrica relevante en la pestaña de Repeticiones de tu perfil. El éxito de la subida y la aprobación son procesos separados. Los resultados sin adivinanzas y las repeticiones aún ocultas de torneos no cumplen con los requisitos para títulos de habilidad.
 
-Los premios se actualizan mediante tareas en segundo plano, por lo que las subidas, aprobaciones o cambios de identificador pueden tardar en aparecer. Espera y recarga la página; no subas nuevamente la misma repetición solo para obtener una medalla. Si el problema persiste, informa a un administrador con tu ID de usuario, ID de repetición o enlace y el título esperado.
+Las medallas automáticas se actualizan mediante tareas en segundo plano, por lo que las subidas, aprobaciones o cambios de identificador pueden tardar en aparecer. Espera y recarga la página; no subas nuevamente la misma repetición solo para obtener una medalla. Si el problema persiste, informa a un administrador con tu ID de usuario, ID de repetición o enlace y el título esperado.
 
 ### Se están otorgando medallas históricas. ¿Qué debo hacer?
 
