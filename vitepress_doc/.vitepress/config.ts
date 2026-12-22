@@ -197,7 +197,7 @@ export default defineConfig({
                             items: [
                                 { text: 'Cuentas vinculadas', link: '/es/guide/account-links' },
                                 { text: 'Cuentas conmemorativas', link: '/es/guide/memorial-accounts' },
-                                { text: 'Obras de la comunidad', link: '/es/guide/works' },
+                                { text: 'Creaciones de la comunidad', link: '/es/guide/works' },
                                 { text: 'Programas de Buscaminas', link: '/es/guide/software' },
                                 { text: 'Reproductor de repeticiones', link: '/es/guide/video-player' },
                                 { text: 'Expresiones de repetición', link: '/es/guide/replay-expressions' },
@@ -282,7 +282,7 @@ export default defineConfig({
                             items: [
                                 { text: 'Account Links', link: '/en/guide/account-links' },
                                 { text: 'Memorial Accounts', link: '/en/guide/memorial-accounts' },
-                                { text: 'Works', link: '/en/guide/works' },
+                                { text: 'Creations', link: '/en/guide/works' },
                                 { text: 'Minesweeper Software', link: '/en/guide/software' },
                                 { text: 'Video Player', link: '/en/guide/video-player' },
                                 { text: 'Replay Expressions', link: '/en/guide/replay-expressions' },

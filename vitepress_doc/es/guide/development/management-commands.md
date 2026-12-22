@@ -52,11 +52,11 @@ Cuando hay coincidencia con el hash del archivo principal, se reutiliza el video
 
 El análisis de archivos se ejecuta mediante un subproceso independiente, cada uno con un límite de 60 segundos; un fallo nativo o tiempo de espera se considera `rust/panic` y se continúa con el siguiente, sin establecer una marca permanente de rechazo. `accountlink` registra el ID de la repetición, el ID de cuenta y la URL relativa del archivo antes del análisis; `utils.parser` registra el código de salida anómalo y el diagnóstico final; la siguiente sincronización reintentará estos fallos. El aislamiento utiliza la biblioteca estándar de Python [`subprocess.run`](https://docs.python.org/3.12/library/subprocess.html#subprocess.run)], sin copiar la conexión de base de datos del worker.
 
-## Clasificación de obras
+## Clasificación de creaciones
 
 ### `refresh_media_rankings`
 
-Comando manual para mantener la referencia de calor de MySQL y las dos clasificaciones agregadas de autores. La lista de obras consulta MySQL y no depende de este caché.
+Comando manual para mantener la referencia de calor de MySQL y las dos clasificaciones agregadas de autores. La lista de creaciones consulta MySQL y no depende de este caché.
 
 ```bash
 python manage.py refresh_media_rankings --check
@@ -64,7 +64,7 @@ python manage.py refresh_media_rankings --rebuild-only
 python manage.py refresh_media_rankings --reference 2026-12-01T00:00:00+00:00
 ```
 
-`--check` compara los totales esperados de obras aprobadas con `media:rank:user:hot`, `media:rank:user:likes` y `media:hot:anchor`, con tolerancia `1e-6`; una discrepancia produce un código de salida distinto de cero. `--rebuild-only` repara las listas sin adelantar la referencia. El modo normal escala todos los valores de calor de MySQL y actualiza `T_db`, después reconstruye las listas de autores y publica `T_r`. La misma referencia no se aplica dos veces.
+`--check` compara los totales esperados de creaciones aprobadas con `media:rank:user:hot`, `media:rank:user:likes` y `media:hot:anchor`, con tolerancia `1e-6`; una discrepancia produce un código de salida distinto de cero. `--rebuild-only` repara las listas sin adelantar la referencia. El modo normal escala todos los valores de calor de MySQL y actualiza `T_db`, después reconstruye las listas de autores y publica `T_r`. La misma referencia no se aplica dos veces.
 
 `--batch-size` tiene valor por defecto 1000; `--max-examples`, 10; ambos deben ser positivos. Se usan claves temporales `media:rebuild:*` y una publicación atómica. Se acepta el desfase durante escrituras concurrentes y no se añaden mecanismos para consultas que coincidan con el mantenimiento poco frecuente de `T_db`. Los errores se registran y pueden repararse ejecutando el comando de nuevo.
 
