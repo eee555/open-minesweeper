@@ -33,6 +33,7 @@ export function mediaExternalUrl(format: string, suffix: string): string | undef
         case 'B_v': return `https://www.bilibili.com/video/${id}/`;
         case 'B_a': return `https://www.bilibili.com/read/cv${id}`;
         case 'c_p': return `https://saolei.wang/bbs/${id}`;
+        case 'z_a': return `https://zhuanlan.zhihu.com/p/${id}`;
         default: return undefined;
     }
 }

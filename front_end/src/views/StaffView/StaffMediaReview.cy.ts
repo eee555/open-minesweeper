@@ -2,11 +2,12 @@ import StaffMediaReview from './StaffMediaReview.vue';
 
 import $axios from '@/http';
 import i18n from '@/i18n';
+import type { MediaItem, MediaPage } from '@/services/mediaService';
 import { store } from '@/store';
 import { hashRouter, installHashHistoryCleanup } from '@cy/support/hashHistory';
 
 const anchor = new Date().toISOString();
-const verifiedWork = {
+const verifiedWork: MediaItem = {
     id: 7,
     title: 'Verified work',
     language: 'en',
@@ -84,6 +85,31 @@ describe('<StaffMediaReview />', () => {
         cy.get('@latest.all').should('have.length', 0);
         cy.contains('button', 'Pending').should('have.attr', 'aria-pressed', 'true');
         cy.contains('.media-review-form').should('not.exist');
+    });
+
+    it('requires manual publication time for a Zhihu article', () => {
+        const work: MediaItem = { ...verifiedWork, id: 10, format: 'z_a', suffix: '140036646', title: '', status: 'pending', metadata_pending: true };
+        cy.intercept({ method: 'GET', pathname: '/api/media/pending' }, { body: { items: [work], total: 1, start: 0, anchor } satisfies MediaPage }).as('pending');
+        cy.intercept('POST', '/api/media/admin/verify', { body: { ...work, status: 'verified', metadata_pending: false } }).as('verify');
+        const router = hashRouter({ initialPath: '/staff/media' });
+        cy.wrap(router.isReady()).then(() => {
+            cy.mount(StaffMediaReview, { global: { plugins: [i18n, router], config: { globalProperties: { $axios } } } });
+        });
+        cy.wait('@pending');
+        cy.contains('button', 'Select').click();
+        cy.get('[data-cy=review-created-at]').should('have.value', '');
+        cy.get('[data-cy=review-title]').type('Manual Zhihu title');
+        cy.get('[data-cy=review-external-author-id]').type('000000000000000000000000000000ab');
+        cy.contains('button', /^\s*Verify\s*$/).click();
+        cy.get('.el-notification').should('contain.text', 'A valid publish time is required for Zhihu articles');
+        cy.get('@verify.all').should('have.length', 0);
+        cy.closeElNotifications();
+        cy.get('[data-cy=review-created-at]').type('2020-05-13T10:20');
+        cy.contains('button', /^\s*Verify\s*$/).click();
+        cy.wait('@verify').its('request.body').should('deep.equal', {
+            id: 10, title: 'Manual Zhihu title', external_author_id: '000000000000000000000000000000ab', created_at: new Date('2020-05-13T10:20').toISOString(),
+        });
+        cy.closeElNotifications();
     });
 
     it('still requires the external author id for a degraded submission', () => {
