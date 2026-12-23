@@ -49,11 +49,11 @@
                     <dt>{{ t('software.platform') }}</dt>
                     <dd>
                         <BaseTagSupport :support="false">
-                            <BaseBadgeOpenms/>
+                            <BaseBadgeOpenms />
                         </BaseTagSupport>
                         &nbsp;
                         <BaseTagSupport :support="false">
-                            <BaseBadgeSaolei/>
+                            <BaseBadgeSaolei />
                         </BaseTagSupport>
                         &nbsp;
                         <BaseTagSupport :support="false">
