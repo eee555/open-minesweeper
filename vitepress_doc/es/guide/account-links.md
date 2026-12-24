@@ -96,7 +96,7 @@ El sitio actualmente no soporta edición directa del id. Por favor, contacta a u
 
 ### ¿Por qué las plataformas de creadores no son privadas?
 
-Planeamos desarrollar una característica para creadores que te permita promocionar tus contenidos de Buscaminas en Open Minesweeper. Una vez que comiences a promocionar tu trabajo, tu cuenta en esa plataforma de creadores ya será pública. Si no necesitas promocionar tu contenido, no es necesario vincular una cuenta de creador, y no lo recomendamos.
+Planeamos desarrollar una característica para creadores que te permita promocionar tus creaciones de Buscaminas en Open Minesweeper. Una vez que comiences a promocionar tus creaciones, tu cuenta en esa plataforma de creadores ya será pública. Si no necesitas promocionar tus creaciones, no es necesario vincular una cuenta de creador, y no lo recomendamos.
 
 ### ¿Cómo elimino un enlace de cuenta?
 

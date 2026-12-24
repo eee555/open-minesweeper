@@ -29,6 +29,7 @@
     "@element-plus/icons-vue": "2.3.2",
     "@interactjs/types": "1.10.29",
     "@intlify/core-base": "11.5.2",
+    "@jasonweng03/minesweeper-medals": "1.0.0",
     "@putianyi888/msrc": "0.2.0",
     "@putianyi888/vue3-minesweeper-board": "0.7.0",
     "@putianyi888/vue3-plots": "0.7.0",

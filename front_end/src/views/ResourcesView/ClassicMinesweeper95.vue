@@ -48,11 +48,11 @@
                 <div class="description-item description-wide">
                     <dt>{{ t('software.platform') }}</dt>
                     <dd>
-                        <BaseTagSupport>
+                        <BaseTagSupport :support="false">
                             <BaseBadgeOpenms />
                         </BaseTagSupport>
                         &nbsp;
-                        <BaseTagSupport>
+                        <BaseTagSupport :support="false">
                             <BaseBadgeSaolei />
                         </BaseTagSupport>
                         &nbsp;

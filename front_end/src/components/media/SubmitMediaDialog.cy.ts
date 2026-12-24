@@ -25,6 +25,17 @@ const submitted = {
 };
 
 describe('<SubmitMediaDialog />', () => {
+    it('submits a Zhihu article with Chinese as the default content language', () => {
+        cy.intercept('POST', '/api/media/submit', { body: { ...submitted, format: 'z_a', suffix: '140036646' } }).as('zhihuSubmit');
+        cy.mount(SubmitMediaDialog, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
+        cy.get('[data-cy=submit-format]').select('z_a');
+        cy.get('[data-cy=submit-suffix]').should('have.attr', 'placeholder', 'https://zhuanlan.zhihu.com/p/140036646').type('140036646');
+        cy.contains('Link and verify your own Zhihu account first.').should('exist');
+        cy.contains('A moderator verifies the author and manually enters the title and publish time.').should('exist');
+        cy.get('form button[type=submit]').click();
+        cy.wait('@zhihuSubmit').its('request.body').should('deep.equal', { format: 'z_a', suffix: '140036646', language: 'zh-cn' });
+    });
+
     it('changes platform defaults and preserves an explicit language choice', () => {
         cy.mount(SubmitMediaDialog, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
         cy.get('[data-cy=submit-language]').should('contain.text', '简体中文');

@@ -102,7 +102,7 @@ const seriesByCategory: Record<MedalCategory, string[]> = {
     ability: [MedalSeries.BREAKTHROUGH, MedalSeries.SPEED, MedalSeries.MASTERY, MedalSeries.FLAGLESS_BREAKTHROUGH, MedalSeries.FLAGLESS_SPEED, MedalSeries.FLAGLESS_MASTERY, MedalSeries.FLAGLESS_PRECISION, MedalSeries.FLAGGED_PRECISION, MedalSeries.THREE_FLAGLESS_PRECISION, MedalSeries.THREE_FLAGGED_PRECISION],
     novice: [MedalSeries.REGISTERED, MedalSeries.REVIEWED, MedalSeries.LEVELS, MedalSeries.LEVELS_NF, MedalSeries.MODES, MedalSeries.SAOLEI],
     practice: [],
-    contest: [],
+    contest: [MedalSeries.WEEKLY_ANNUAL_TOTAL, MedalSeries.WEEKLY_ANNUAL_BEST],
     contribution: [],
     other: [MedalSeries.SHAREHOLDER],
 };

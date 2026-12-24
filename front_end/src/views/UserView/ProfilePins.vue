@@ -1,7 +1,7 @@
 <template>
     <div v-show="pins.length" class="pins" :class="{ compact }" :tabindex="compact ? 0 : undefined">
         <div v-for="pin in pins" :key="pin.grant_id ?? pin.code" :title="medalCaption(pin.series, pin.code, pin.stage, locale).title" class="pin" :class="{ 'pin-ring': showRing(pin) }">
-            <MedalArt v-if="pin.stage != null" :series="pin.series" :code="pin.code" :stage="pin.stage" :size="compact ? 32 : 56" corner-plate />
+            <MedalArt v-if="pin.stage != null" :series="pin.series" :code="pin.code" :stage="pin.stage" :size="compact ? 32 : 56" />
             <span class="series">{{ seriesLabel(pin.series) }}</span>
             <span v-if="!medalArtPlate(pin.series, pin.stage)" class="stage">{{ stageLabel(pin) }}</span>
             <span v-if="showRing(pin)" class="count">{{ pin.current_value }}</span>
@@ -85,23 +85,12 @@ onDeactivated(() => {
     border-radius: 4px;
 }
 
-.pin {
-    container-type: inline-size;
-}
-
-/* Start beside the icon; when the cell is too narrow, end-align to the cell edge instead of overflowing it. */
-.pin :deep(.corner-plate) {
-    right: calc((var(--medal-size) - 100cqw) / 2 + 2px);
-    display: flex;
-    justify-content: flex-end;
-}
-
-.pin :deep(.corner-plate > span) {
-    margin-right: auto;
-}
-
 .pin-ring {
     box-shadow: 0 0 0 2px var(--ui-color-primary);
+}
+
+.pin :deep(.plate:empty) {
+    display: none;
 }
 
 .series,

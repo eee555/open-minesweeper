@@ -96,7 +96,7 @@ The website currently does not support direct id editing. Please contact a moder
 
 ### Why are creator platforms not private?
 
-We plan to develop a creator feature that lets you promote your minesweeper contents on Open Minesweeper. Once you start promoting your work, your account on that creator platform is already public. If you do not need to promote your work, there is no need to link a creator account, and we do not recommend doing so.
+We plan to develop a creator feature that lets you promote your minesweeper creations on Open Minesweeper. Once you start promoting your creations, your account on that creator platform is already public. If you do not need to promote your creations, there is no need to link a creator account, and we do not recommend doing so.
 
 ### How do I remove an account link?
 

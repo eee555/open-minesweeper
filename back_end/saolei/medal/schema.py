@@ -24,6 +24,7 @@ class CatalogItemOut(Schema):
     style: str
     thresholds: list[int]
     hidden: bool
+    manual_only: bool
     annotation: str
 
 
@@ -42,6 +43,7 @@ class MedalItemOut(Schema):
     tournament_id: int | None
     rank: int | None
     hidden: bool
+    manual_only: bool
     annotation: str
     grant_id: int | None
     scope_key: str
@@ -127,6 +129,7 @@ class StaffCatalogItemOut(Schema):
     thresholds: list[int]
     active: bool
     hidden: bool
+    manual_only: bool
 
 
 StaffMedalGrantOut = create_schema(

@@ -312,14 +312,18 @@ describe('PlayerName', () => {
         cy.get('[data-cy-root] a').should('not.exist');
     });
 
-    it('shows a granted medal icon when the name is hovered', () => {
+    it('shows granted ability and annual medal icons when the name is hovered', () => {
         const player = { ...user, id: 770 + Cypress.currentRetry };
         cy.intercept('GET', '**/api/userprofile/infobulk*', (request) => {
             const ids = new URL(request.url).searchParams.get('ids') ?? '';
             request.reply({ body: ids.split(',').includes(String(player.id)) ? [player] : [] });
         }).as('fetchMedalUser');
         cy.intercept('GET', '**/api/medal/players/state*', {
-            body: [{ user_id: player.id, grants: [{ code: 'ability.time.e', stage: 30000, timestamp: 1761123456, scope: '', tournament: null, rank: null }] }],
+            body: [{ user_id: player.id,
+                grants: [
+                    { code: 'ability.time.e', stage: 30000, timestamp: 1761123456, scope: '', tournament: null, rank: null },
+                    { code: 'weekly.2026.best', stage: 1, timestamp: null, scope: '', tournament: 1, rank: 1 },
+                ] }],
         }).as('grantedMedalState');
         cy.intercept('GET', /\/api\/medal\/players\/\d+/, { statusCode: 500, body: {} }).as('medalDetail');
         mountPlayerName(player.id);
@@ -330,8 +334,14 @@ describe('PlayerName', () => {
             const ids = new URL(url).searchParams.get('ids') ?? '';
             expect(ids.split(',')).to.include(String(player.id));
         });
-        cy.get('[id^=tippy-] svg.base image').should('have.attr', 'href').and('include', 'breakthrough.webp');
-        cy.get('[id^=tippy-] .medal-graphic').realHover();
+        cy.get('[id^=tippy-] .medal-graphic').should('have.length', 2);
+        cy.get('[id^=tippy-] .medal-graphic[aria-label$="Best Single Event Time"]').within(() => {
+            cy.get('.medal-body').should('have.css', 'mask-image').and('include', '/assets/medal-marks/weekly-speed-2026-best.webp');
+            cy.get('.annual-year').should('have.text', '2026');
+        });
+        const abilityMedal = '[id^=tippy-] .medal-graphic[aria-label^="Expert Breakthrough"]';
+        cy.get(abilityMedal).find('.medal-body').should('have.css', 'mask-image').and('include', '/assets/medal-marks/breakthrough.webp');
+        cy.get(abilityMedal).realHover();
         cy.get('[id^=tippy-]').should('contain', 'Expert Breakthrough · Sub30').and('contain', 'Expert best time is below 30s.');
         cy.get('@medalDetail.all').should('have.length', 0);
     });
