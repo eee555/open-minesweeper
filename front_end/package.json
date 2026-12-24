@@ -99,7 +99,7 @@
     "fake-indexeddb": "6.2.9",
     "globals": "17.15.0",
     "less": "4.9.1",
-    "markdown-it": "15.1.1",
+    "markdown-it": "15.2.0",
     "path": "0.12.7",
     "remove-attr": "0.0.15",
     "rollup": "4.71.0",
