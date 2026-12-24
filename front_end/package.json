@@ -66,7 +66,7 @@
     "vue-data-ui": "3.29.11",
     "vue-draggable-plus": "0.6.1",
     "vue-i18n": "11.5.2",
-    "vue-router": "5.7.5",
+    "vue-router": "5.7.6",
     "vue-tippy": "6.8.0"
   },
   "devDependencies": {
@@ -99,7 +99,7 @@
     "fake-indexeddb": "6.2.9",
     "globals": "17.15.0",
     "less": "4.9.1",
-    "markdown-it": "15.1.0",
+    "markdown-it": "15.1.1",
     "path": "0.12.7",
     "remove-attr": "0.0.15",
     "rollup": "4.71.0",
