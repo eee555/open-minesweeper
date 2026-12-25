@@ -144,6 +144,7 @@ describe('missing cell training', () => {
         mountGame();
         mouseAt(0, 0, 'mousedown');
         mouseAt(0, 0, 'mouseup');
+        cy.get('[data-cy="missing-cell-game"]').should('have.attr', 'data-phase', 'playing');
         cy.get<ComponentWrapper<typeof App>>('@vue').then((wrapper) => {
             const board: number[][] = wrapper.findComponent<typeof MiniGameBoard>('[data-cy="minigame-board"]').props('board');
             const [target] = missingCellCandidates(board);

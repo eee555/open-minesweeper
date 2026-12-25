@@ -292,8 +292,10 @@ describe('<VideoAnalyzerView />', () => {
         mountAnalyzer(1100, { filename: 'Exp_FL_35.09_3BV=132_3BVs=3.76_Pu Tian Yi(Hu Bei).avf', durationMs: 35090, software: 'a' });
         cy.get('.analyzer-progress-bar__slider').invoke('val', 2910).trigger('input');
         let normalBoard: number[][] | null | undefined;
-        cy.get<VueWrapper>('@analyzer').then((wrapper) => {
-            normalBoard = sharedState(wrapper).frame.value.board;
+        cy.get<VueWrapper>('@analyzer').should((wrapper) => {
+            const frame = sharedState(wrapper).frame.value;
+            expect(frame.currentEventIndex).to.eq(535);
+            normalBoard = frame.board;
         });
         cy.get('.analyzer-progress-bar__previous-keyframe').click();
         cy.get<VueWrapper>('@analyzer').should((wrapper) => {
