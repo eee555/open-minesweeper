@@ -19,9 +19,9 @@ describe('video summary expressions', () => {
     });
 
     it('reads the new parser metrics and version, including valid zero values', () => {
-        const video = Object.assign(makeVideo(), { version: '1.6.4', cpath: 0, epath: 20, ebspw: 12.5, etpw: 3.25 });
+        const video = Object.assign(makeVideo(), { version: '1.6.4', cpath: 0, epath: 20, ebspw: 12.5, etpw: 3.25, op: 12, isl: 0 });
         const context = createVideoExpressionContext(video);
-        for (const field of ['version', 'cpath', 'epath', 'ebspw', 'etpw'] as const) {
+        for (const field of ['version', 'cpath', 'epath', 'ebspw', 'etpw', 'op', 'isl'] as const) {
             expect(evaluateVideoExpression(compileVideoExpression(field), context)).toMatchObject({ value: video[field], missing: false });
         }
     });

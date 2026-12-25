@@ -29,6 +29,8 @@ export interface VideoAbstractInfo {
     ce: number | null;
     right_ce?: number | null;
     flag?: number | null;
+    op?: number | null;
+    isl?: number | null;
     file_size: number;
     pluck: number | null;
 }
@@ -70,6 +72,8 @@ export interface VideoAbstractData {
     ce?: number | null;
     right_ce?: number | null;
     flag?: number | null;
+    op?: number | null;
+    isl?: number | null;
     path?: number | null;
     pluck?: number | null;
     player_id?: number;
@@ -101,6 +105,8 @@ export class VideoAbstract {
     public ce = NaN;
     public right_ce = NaN;
     public flag = NaN;
+    public op = NaN;
+    public isl = NaN;
     public path = NaN;
     public pluck = NaN;
     public player_id?: number;
@@ -132,6 +138,8 @@ export class VideoAbstract {
         this.ce = info.ce ?? NaN;
         this.right_ce = info.right_ce ?? NaN;
         this.flag = info.flag ?? NaN;
+        this.op = info.op ?? NaN;
+        this.isl = info.isl ?? NaN;
         this.path = info.path ?? NaN;
         this.pluck = info.pluck ?? NaN;
         this.player_id = info.player_id ?? info.player;
