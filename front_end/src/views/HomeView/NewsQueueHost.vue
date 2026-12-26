@@ -7,10 +7,11 @@
 <script setup lang="ts">
 import '@/styles/vendors/element-plus-tabs.less';
 import { ElTabs } from 'element-plus';
+import type { PropType } from 'vue';
 
 import NewsQueue from './NewsQueue.vue';
 
 import type { NewsCategory } from '@/services/newsService';
 
-withDefaults(defineProps<{ category?: NewsCategory }>(), { category: 'all' });
+defineProps({ category: { type: String as PropType<NewsCategory>, default: 'all' } });
 </script>

@@ -4,8 +4,7 @@
             <span>{{ row.label }}: </span>
             <template v-if="row.old">
                 <VideoPreviewLink v-if="row.old.videoId !== undefined" :id="row.old.videoId" :title="row.old.title">{{ row.old.text }}</VideoPreviewLink>
-                <span v-else :title="row.old.title">{{ row.old.text }}</span>({{ formatRank(row.old.rank) }}){{ ' → ' }}
-            </template>
+                <span v-else :title="row.old.title">{{ row.old.text }}</span>({{ formatRank(row.old.rank) }}) → </template>
             <template v-if="row.new">
                 <VideoPreviewLink v-if="row.new.videoId !== undefined" :id="row.new.videoId" :title="row.new.title">{{ row.new.text }}</VideoPreviewLink>
                 <span v-else :title="row.new.title">{{ row.new.text }}</span>({{ formatRank(row.new.rank) }})
@@ -17,6 +16,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
@@ -28,7 +28,7 @@ import { formatTopValue, topDisplayValue } from '@/services/topRankingService';
 import type { TopStat } from '@/services/topRankingService';
 import type { MS_Level } from '@/utils/ms_const';
 
-const props = defineProps<{ event: NewsEvent }>();
+const props = defineProps({ event: { type: Object as PropType<NewsEvent>, required: true } });
 const { t } = useI18n();
 
 interface DisplayValue {
