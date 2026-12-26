@@ -18,6 +18,7 @@ class MediaFormat(models.TextChoices):
     B_A = 'B_a', 'Bilibili article'
     C_P = 'c_p', 'Saolei post'
     G_R = 'g_r', 'GitHub repository'
+    G_G = 'g_g', 'GitHub gist'
     Z_A = 'z_a', 'Zhihu article'
 
 
@@ -32,6 +33,7 @@ FORMAT_PLATFORM = {
     MediaFormat.B_A: 'B',
     MediaFormat.C_P: 'c',
     MediaFormat.G_R: 'g',
+    MediaFormat.G_G: 'g',
     MediaFormat.Z_A: 'z',
 }
 BILIBILI_HOSTS = frozenset({'www.bilibili.com', 'bilibili.com', 'm.bilibili.com'})
@@ -41,10 +43,12 @@ SUFFIX_PATTERNS = {
     MediaFormat.B_A: re.compile(r'[0-9]+'),
     MediaFormat.C_P: re.compile(r'[0-9]+'),
     MediaFormat.Z_A: re.compile(r'[0-9]+'),
+    MediaFormat.G_G: re.compile(r'[0-9a-f]{1,64}'),
 }
 # 数字 id 的前导零不代表不同作品，必须归一化后才能用 (format, suffix) 唯一约束防重复投稿。
 NUMERIC_MEDIA_FORMATS = frozenset({MediaFormat.B_A, MediaFormat.C_P, MediaFormat.Z_A})
-GITHUB_LOCATOR_PATTERN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}')
+GITHUB_USERNAME_PATTERN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?')
+GITHUB_LOCATOR_PATTERN = re.compile(rf'{GITHUB_USERNAME_PATTERN.pattern}/[A-Za-z0-9_.-]{{1,100}}')
 
 
 def decay(start_time, end_time):
@@ -119,6 +123,10 @@ def _parse_full_url(text):
         if parts.scheme != 'https' or parts.query or parts.netloc.lower() != 'github.com':
             raise ValueError('Unsupported GitHub URL')
         return MediaFormat.G_R, normalize_github_locator(parts.path.removeprefix('/').removesuffix('/'))
+    elif host == 'gist.github.com':
+        if parts.scheme != 'https' or parts.query or parts.netloc.lower() != 'gist.github.com':
+            raise ValueError('Unsupported Gist URL')
+        return MediaFormat.G_G, normalize_gist_locator(parts.path.removeprefix('/').removesuffix('/'))
     else:
         raise ValueError('Unexpected media host')
     return _validate_suffix(media_format, suffix)
@@ -137,6 +145,8 @@ def _bilibili_path(segments):
 def _parse_suffix(text, media_format):
     if media_format == MediaFormat.G_R:
         return media_format, normalize_github_locator(text)
+    if media_format == MediaFormat.G_G:
+        return media_format, normalize_gist_locator(text)
     if media_format is None:
         if not SUFFIX_PATTERNS[MediaFormat.B_V].fullmatch(text):
             raise ValueError('Ambiguous media suffix')
@@ -150,6 +160,14 @@ def normalize_github_locator(value):
     if not GITHUB_LOCATOR_PATTERN.fullmatch(locator) or locator.split('/')[1] in {'.', '..'}:
         raise ValueError('Invalid GitHub repository')
     return locator.lower()
+
+
+def normalize_gist_locator(value):
+    """Gist ID 是不透明字符串；输入的 owner 不参与归属核验。"""
+    parts = value.split('/')
+    if len(parts) not in (1, 2) or (len(parts) == 2 and not GITHUB_USERNAME_PATTERN.fullmatch(parts[0])):
+        raise ValueError('Invalid GitHub gist')
+    return _validate_suffix(MediaFormat.G_G, parts[-1].lower())[1]
 
 
 def _validate_suffix(media_format, suffix):
