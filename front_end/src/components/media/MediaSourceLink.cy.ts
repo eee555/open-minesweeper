@@ -26,7 +26,11 @@ describe('<MediaSourceLink />', () => {
         mountLink('g_g', '00abc', true, 'Original-Owner/00abc');
         cy.get('a[data-cy=source-link]').should('have.attr', 'href', 'https://gist.github.com/00abc').
             and('have.attr', 'rel', 'noopener noreferrer').and('have.text', 'Original-Owner/00abc').
-            then(($link) => { $link.on('click', (event) => { event.preventDefault(); }); });
+            then(($link) => {
+                $link.on('click', (event) => {
+                    event.preventDefault();
+                });
+            });
         cy.get('a[data-cy=source-link]').click();
         cy.get('@github.all').should('have.length', 0);
     });
