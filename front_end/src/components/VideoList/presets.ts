@@ -40,6 +40,8 @@ const expressionPresets: Record<string, ExpressionPreset> = {
     bv: { type: 'data' },
     cl: { type: 'data' },
     ce: { type: 'data' },
+    op: { type: 'data' },
+    isl: { type: 'data' },
     file_size: { type: 'bytes' },
     path: { type: 'data.0f' },
 };
@@ -87,6 +89,8 @@ export const videoColumnPreview = new VideoAbstract({
     ce: 110,
     right_ce: 0,
     flag: 0,
+    op: 30,
+    isl: 5,
     path: 51234.5,
     cpath: 25617.25,
     epath: 12808.625,
