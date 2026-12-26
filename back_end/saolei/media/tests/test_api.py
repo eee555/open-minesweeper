@@ -185,47 +185,66 @@ class MediaApiTests(TestCase):
         self.assertEqual(rejected.status_code, 502, rejected.content)
         self.assertFalse(Media.objects.filter(suffix='BV1xx411c7mE').exists())
 
-    def test_github_submission_uses_repository_id_and_checks_owner(self):
+    def test_github_submission_uses_source_id_and_checks_owner(self):
         self._bind(platform='g')
         AccountGitHub.objects.create(id=42, parent=self.user)
-        metadata = self._metadata()._replace(source_id='1296269')
-        locator = f'https://github.com/{"o" * 39}/{"r" * 100}'
-        with patch('media.clients.fetch_media_metadata', return_value=metadata._replace(author_id='99')):
-            self.assertEqual(self._submit('owner/project', MediaFormat.G_R).status_code, 403)
-        with patch('media.clients.fetch_media_metadata', return_value=metadata):
-            response = self._submit(locator, MediaFormat.G_R)
-            duplicate = self._submit('renamed/project', MediaFormat.G_R)
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()['suffix'], '1296269')
-        self.assertEqual(response.json()['language'], 'en')
-        self.assertEqual(response.json()['status'], MediaStatus.PENDING)
-        self.assertFalse(response.json()['metadata_pending'])
-        self.assertNotIn('url', response.json())
-        self.assertNotIn('embed_url', response.json())
-        self.assertEqual(duplicate.status_code, 409)
-        self.assertEqual(Media.objects.count(), 1)
+        for media_format, locator, duplicate_locator, source_id in (
+            (MediaFormat.G_R, f'https://github.com/{"o" * 39}/{"r" * 100}', 'renamed/project', '1296269'),
+            (MediaFormat.G_G, 'https://gist.github.com/old-owner/00ABC', 'renamed/00abc', '00abc'),
+        ):
+            metadata = self._metadata()._replace(source_id=source_id)
+            with self.subTest(media_format=media_format):
+                with patch('media.clients.fetch_media_metadata', return_value=metadata._replace(author_id='99')):
+                    self.assertEqual(self._submit(locator, media_format).status_code, 403)
+                with patch('media.clients.fetch_media_metadata', return_value=metadata):
+                    response = self._submit(locator, media_format)
+                    duplicate = self._submit(duplicate_locator, media_format)
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()['suffix'], source_id)
+                self.assertEqual(response.json()['language'], 'en')
+                self.assertEqual(response.json()['status'], MediaStatus.PENDING)
+                self.assertFalse(response.json()['metadata_pending'])
+                self.assertNotIn('url', response.json())
+                self.assertNotIn('embed_url', response.json())
+                self.assertEqual(duplicate.status_code, 409)
+                self.assertEqual(Media.objects.filter(format=media_format).count(), 1)
 
     def test_github_fetch_failure_never_creates_degraded_media(self):
         self._bind(platform='g')
         AccountGitHub.objects.create(id=42, parent=self.user)
-        for category, status_code in (('timeout', 504), ('upstream_error', 502)):
-            with self.subTest(category=category):
-                with patch('media.clients.fetch_media_metadata', side_effect=MediaFetchError(category, status_code)):
-                    response = self._submit('owner/project', MediaFormat.G_R)
-                self.assertEqual(response.status_code, status_code)
-                self.assertFalse(Media.objects.exists())
+        for media_format, locator in ((MediaFormat.G_R, 'owner/project'), (MediaFormat.G_G, '00abc')):
+            for category, status_code in (('timeout', 504), ('upstream_error', 502), ('response_too_large', 400)):
+                with self.subTest(media_format=media_format, category=category):
+                    with patch('media.clients.fetch_media_metadata', side_effect=MediaFetchError(category, status_code)):
+                        response = self._submit(locator, media_format)
+                    self.assertEqual(response.status_code, status_code)
+                    self.assertEqual(response.json()['detail'], category)
+                    self.assertFalse(Media.objects.exists())
 
     def test_github_binding_is_rechecked_after_fetch(self):
         self._bind(platform='g')
-        AccountGitHub.objects.create(id=42, parent=self.user)
 
         def unlinked_during_fetch(*args):
             AccountGitHub.objects.filter(parent=self.user).delete()
-            return self._metadata()._replace(source_id='1296269')
+            return self._metadata()._replace(source_id='00abc')
 
-        with patch('media.clients.fetch_media_metadata', side_effect=unlinked_during_fetch):
-            response = self._submit('owner/project', MediaFormat.G_R)
-        self.assertEqual(response.status_code, 403)
+        for media_format, locator in ((MediaFormat.G_R, 'owner/project'), (MediaFormat.G_G, '00abc')):
+            AccountGitHub.objects.create(id=42, parent=self.user)
+            with self.subTest(media_format=media_format):
+                with patch('media.clients.fetch_media_metadata', side_effect=unlinked_during_fetch):
+                    response = self._submit(locator, media_format)
+                self.assertEqual(response.status_code, 403)
+                self.assertFalse(Media.objects.exists())
+
+    def test_gist_submission_requires_both_account_and_verified_queue(self):
+        link = self._bind(platform='g')
+        metadata = self._metadata()._replace(source_id='00abc')
+        with patch('media.clients.fetch_media_metadata', return_value=metadata):
+            self.assertEqual(self._submit('00abc', MediaFormat.G_G).status_code, 403)
+            AccountGitHub.objects.create(id=42, parent=self.user)
+            link.verified = False
+            link.save(update_fields=['verified'])
+            self.assertEqual(self._submit('00abc', MediaFormat.G_G).status_code, 403)
         self.assertFalse(Media.objects.exists())
 
     def test_submit_duplicate_returns_409(self):

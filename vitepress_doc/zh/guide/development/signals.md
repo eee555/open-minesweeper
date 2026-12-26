@@ -46,7 +46,7 @@ worker 跳过已删除或状态不再匹配的对象，以及已退订或无可�
 
 `accountlink.signals.invalidate_github_authorizations_on_delete` 接收 `AccountGitHub.pre_delete`，显式读取并锁定对应 `UserProfile`，在删除事务内、释放用户行锁之前立即撤销当前 GitHub state，不使用 `on_commit`，避免解绑提交后、提交钩子执行前的在途回调重新建立关联。删除回滚时数据库关联保留，但授权仍失效，用户需重新发起授权。该用户行锁与 OAuth 提交共用，串行化依赖生产 MySQL 的行锁，SQLite 不提供该保证。本人专用解绑、旧通用解绑、管理员解绑、QuerySet 删除和用户级联删除均经过此信号。只影响未完成的 GitHub 授权，不撤销 GitHub 网站上的应用授权；相关临时键见 [缓存结构](./cache.md#github-授权临时状态)。
 
-旧竞速纪录及旧的 `news_queue` 新闻信号已移除。首页新闻改由独立的 `news` APP 承担：`speedranking` 在写入排行前后各取一次快照、`effranking` 在写入前后比较个人纪录与名次，符合条件时调用 `news.services.emit` 发送 `news.events.news_event_detected`；`news.signals.record_news_event` 接收后把事件写入 `news/cache.py` 的 hash 与分类 zset，写入失败只记录日志，不影响排行榜更新。删除批量路径、`force=True` 的管理员修复、锚点变化后的后台重建和全量重建都不发送该信号。事件键与过期规则见 [cache.md](./cache.md)。
+首页新闻由独立的 `news` APP 承担：`speedranking`、`effranking` 复用排行榜写入前后的成绩与名次快照，经 `news.services.emit` 发送 `news.events.news_event_detected`。`news.signals.record_news_event` 使用 `news.utils` 的独立门槛选择 general 和对应分项，并分别保存 payload；异常只记录日志，不影响排行榜更新。门槛及候选规则见 `back_end/saolei/news/README.md`，缓存结构与部署退役规则见 [cache.md](./cache.md)。
 
 `msuser` 维护比赛、非比赛录像数量及文件空间统计与上传额度；新竞速榜由 `speedranking` 接收 `VideoModel.post_save/post_delete`，在事务提交后增量更新 Redis 或补位失效纪录。
 
@@ -62,7 +62,7 @@ top1 不新增接收器，沿用同一单录像与批量更新链路，从共享
 
 NF 是独立维度，由 `VideoModel.flag == 0` 判断，不再使用模式 `12`；`flag` 为空不视为 NF。`UserMS` 不维护 NF 或原模式的子计数。`videomanager` 捕获 `flag` 变化并更新队列；`customranking` 不需要 NF 信息，不监听此字段。批量转换旧模式后需显式刷新统计及缓存，步骤见 `back_end/saolei/msuser/refactor.md`。
 
-效率榜由独立 `effranking.signals` 监听录像保存和删除，复用 `_old_values` 及 `update_fields` 分别判断四榜影响范围：Thrp 监控有效点击、BV 和上传时间；NF IOE、TPE 系列监控实际 `left/right/double`、BV 和用时，仅 NF IOE 另用 `flag=0` 判断 NF 资格；Path 监控 `path/cpath/epath`，不依赖 BV、用时或 NF。提交后只读取一次持久化录像，四榜共用 Redis 读取/写入 pipeline，各自处理选优和必要补位。Thrp 的高级 NF 项重建满分录像 ID 列表或最佳一局；NF IOE 满分单项比较用时，满分 sum 只比较高级用时；TPE 系列按各自公式独立选优，合计要求对应中高级均有纪录；Path 三指标各自选优，合计要求对应三级别齐备，NULL 独立排除、0 有效。回滚不更新 Redis。绑定/解绑标识和比赛公开显式调用批量 service。异常记录上下文和堆栈后继续抛出，见 `back_end/saolei/effranking/README.md`。Thrp、NF IOE、Path 在单录像与批量加入路径发布成绩变优的 `eff` 分区新闻，TPE 系列不发布；补位变差、批量移除、管理员单项修复和全量重建不发送该信号。
+效率榜由独立 `effranking.signals` 监听录像保存和删除，复用 `_old_values` 及 `update_fields` 分别判断四榜影响范围：Thrp 监控有效点击、BV 和上传时间；NF IOE、TPE 系列监控实际 `left/right/double`、BV 和用时，仅 NF IOE 另用 `flag=0` 判断 NF 资格；Path 监控 `path/cpath/epath`，不依赖 BV、用时或 NF。提交后只读取一次持久化录像，四榜共用 Redis 读取/写入 pipeline，各自处理选优和必要补位。Thrp 的高级 NF 项重建满分录像 ID 列表或最佳一局；NF IOE 满分单项比较用时，满分 sum 只比较高级用时；TPE 系列按各自公式独立选优，合计要求对应中高级均有纪录；Path 三指标各自选优，合计要求对应三级别齐备，NULL 独立排除、0 有效。回滚不更新 Redis。绑定/解绑标识和比赛公开显式调用批量 service。异常记录上下文和堆栈后继续抛出，见 `back_end/saolei/effranking/README.md`。四榜均在单录像与批量加入路径产生新闻候选，具体门槛及例外由 `news` 统一处理。
 
 录像删除时，`videomanager.signals.delete_video_expansion` 在当前事务内清理扩展记录；从扩展记录发起的删除沿用 Django 级联，避免重复处理。`customranking` 不再维护数据库纪录模型；录像保存、删除信号均注册 `on_commit(..., robust=True)` 回调，读取当前录像与 Redis 纪录，仅对失效的最佳录像查库补位。复用捕获的旧玩家、级别处理分类迁移，回滚不发布变化；错误记录日志，不阻断其他提交回调，不新增并发锁或自动重试。批量状态更新显式调用 `customranking.services` 的 add/remove 入口。
 

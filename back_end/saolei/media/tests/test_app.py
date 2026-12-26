@@ -99,6 +99,25 @@ class MediaUtilsTests(SimpleTestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 parse_media_url(value, MediaFormat.G_R)
 
+    def test_gist_ids_are_strings_and_input_owners_are_only_locators(self):
+        for value in ('00ABC', 'Old-Owner/00ABC', 'https://gist.github.com/00ABC', 'https://gist.github.com/Old-Owner/00ABC/'):
+            with self.subTest(value=value):
+                self.assertEqual(parse_media_url(value, MediaFormat.G_G), (MediaFormat.G_G, '00abc'))
+        for value in ('https://gist.github.com/123', 'https://gist.github.com/a' + 'b' * 63):
+            self.assertEqual(parse_media_url(value)[0], MediaFormat.G_G)
+        for value in (
+            'https://gist.github.com.evil.test/abc', 'http://gist.github.com/abc', 'https://gist.github.com:0/abc',
+            'https://user@gist.github.com/abc', 'https://gist.github.com/abc?x=1', 'https://gist.github.com/abc#file',
+            'https://gist.github.com/owner/abc/revision', 'https://gist.github.com/owner/abc.js',
+            'https://gist.github.com/owner//abc', 'https://gist.github.com/owner/abc//', 'https://gist.github.com//abc',
+            'a' * 65, 'not-hex', '-owner/abc', 'owner-/abc', 'owner/abc/raw',
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_media_url(value, MediaFormat.G_G)
+        for value in ('123', 'abc'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_media_url(value)
+
     def test_normalize_external_author_id(self):
         self.assertEqual(normalize_external_author_id(42), '42')
         self.assertEqual(normalize_external_author_id('  UCxxxxxxxxxxxxxxxxxxxxxx  '), 'UCxxxxxxxxxxxxxxxxxxxxxx')
@@ -131,7 +150,7 @@ class MediaModelDefinitionTests(SimpleTestCase):
 
     def test_format_and_status_choices(self):
         formats = [value for value, _ in Media._meta.get_field('format').choices]
-        self.assertEqual(formats, [MediaFormat.B_V, MediaFormat.B_A, MediaFormat.C_P, MediaFormat.G_R, MediaFormat.Z_A])
+        self.assertEqual(formats, [MediaFormat.B_V, MediaFormat.B_A, MediaFormat.C_P, MediaFormat.G_R, MediaFormat.G_G, MediaFormat.Z_A])
         statuses = [value for value, _ in Media._meta.get_field('status').choices]
         self.assertEqual(statuses, [MediaStatus.PENDING, MediaStatus.VERIFIED, MediaStatus.REJECTED])
 

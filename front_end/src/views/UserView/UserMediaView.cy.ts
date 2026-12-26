@@ -5,8 +5,9 @@ import UserMediaView from './UserMediaView.vue';
 import $axios from '@/http';
 import i18n from '@/i18n';
 import { resetGitHubRepositoryCache } from '@/services/githubService';
+import type { MediaItem, MediaPage } from '@/services/mediaService';
 
-const mediaItem = {
+const mediaItem: MediaItem = {
     id: 7,
     title: 'owner/project',
     language: 'en',
@@ -34,7 +35,7 @@ describe('<UserMediaView />', () => {
 
     it('shows the repository owner/name and description on the works tab', () => {
         cy.intercept({ method: 'GET', pathname: '/api/media/user/99' }, {
-            body: { items: [mediaItem], total: 1, start: 0, anchor: new Date().toISOString() },
+            body: { items: [mediaItem], total: 1, start: 0, anchor: new Date().toISOString() } satisfies MediaPage,
         }).as('userMedia');
         cy.intercept('GET', 'https://api.github.com/repositories/42', {
             body: { id: 42, full_name: 'owner/project', description: 'Minesweeper client', html_url: 'https://github.com/owner/project' },
