@@ -54,7 +54,7 @@ describe('tournament participants', () => {
 
         const participants = await fetchParticipantList(8);
         expect(participants).toHaveLength(1);
-        const participant = participants[0]!;
+        const [participant] = participants;
         expect(participant).toBeInstanceOf(TournamentParticipant);
         expect(participant).toMatchObject({ id: 81, token: 'WEEKLY', user_id: 99, tournament_id: 8, has_videos: true, arbiter_identifier__identifier: 'Player', rank_score: 0 });
         expect(participant.rank).toBeUndefined();
