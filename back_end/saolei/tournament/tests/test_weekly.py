@@ -16,6 +16,8 @@ class TestWeekly(TournamentTestCaseBase):
             tournament=tournament,
             start_time=tournament.start_time,
             end_time=tournament.end_time,
+            rank=2,
+            rank_score=100,
         )
         external_participant = WeeklyParticipant.objects.create(
             tournament=tournament,
@@ -31,6 +33,9 @@ class TestWeekly(TournamentTestCaseBase):
         self.assertEqual(registered_data_by_id[participant.id]['token'], participant.token)
         self.assertIsNone(registered_data_by_id[participant.id]['arbiter_identifier__identifier'])
         self.assertEqual(registered_data_by_id[external_participant.id]['user_id'], 0)
+        for data in registered_data:
+            self.assertNotIn('rank', data)
+            self.assertNotIn('rank_score', data)
 
         normal_results_response = self.client.get('/api/tournament/weekly/results', {'tournament_id': tournament.id})
         self.assertEqual(normal_results_response.status_code, 403)
@@ -42,7 +47,14 @@ class TestWeekly(TournamentTestCaseBase):
         self.assertEqual(awarded_response.status_code, 200)
         awarded_data_by_id = {item['id']: item for item in awarded_data}
         self.assertEqual(awarded_data_by_id[participant.id]['user_id'], self.user.id)
+        self.assertEqual(awarded_data_by_id[participant.id]['rank'], 2)
+        self.assertEqual(awarded_data_by_id[participant.id]['rank_score'], 100)
         self.assertEqual(awarded_data_by_id[external_participant.id]['user_id'], 0)
+        awarded_participants_response = self.client.get('/api/tournament/participants', {'tournament_id': tournament.id})
+        self.assertEqual(awarded_participants_response.status_code, 200)
+        for data in awarded_participants_response.json():
+            self.assertNotIn('rank', data)
+            self.assertNotIn('rank_score', data)
 
     def test_weekly_participant_api_limits_window_to_two_hours_or_tournament_end(self):
         now = timezone.now()

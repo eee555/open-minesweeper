@@ -63,7 +63,7 @@ TournamentOut = create_schema(
 
 TournamentParticipantOut = create_schema(
     TournamentParticipant,
-    fields=['id', 'token', 'start_time', 'end_time', 'rank', 'rank_score'],
+    fields=['id', 'token', 'start_time', 'end_time'],
     custom_fields=[
         ('user_id', int, 0),
         ('tournament_id', int, 0),
