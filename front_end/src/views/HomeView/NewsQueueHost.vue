@@ -1,6 +1,6 @@
 <template>
-    <ElTabs model-value="all">
-        <NewsQueue category="all" />
+    <ElTabs :model-value="category">
+        <NewsQueue :category="category" />
     </ElTabs>
 </template>
 
@@ -9,4 +9,8 @@ import '@/styles/vendors/element-plus-tabs.less';
 import { ElTabs } from 'element-plus';
 
 import NewsQueue from './NewsQueue.vue';
+
+import type { NewsCategory } from '@/services/newsService';
+
+withDefaults(defineProps<{ category?: NewsCategory }>(), { category: 'all' });
 </script>

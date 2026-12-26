@@ -10,7 +10,9 @@
                     <span class="news-sentence">
                         <template v-if="event.category === 'pb'"><PlayerName class="news-player" :user-id="event.player_id" />{{ pbPrefix(event) }}<template v-if="event.payload.old"><VideoPreviewLink :id="event.payload.old.video_id">{{ formatTimeValue(event.payload.old.timems) }}</VideoPreviewLink>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink :id="event.payload.new.video_id">{{ formatTimeValue(event.payload.new.timems) }}</VideoPreviewLink>({{ formatRank(event.payload.new.rank) }})</template>
                         <template v-else-if="event.category === 'eff'"><PlayerName class="news-player" :user-id="event.player_id" />{{ effPrefix(event) }}<template v-if="event.payload.old"><VideoPreviewLink v-if="event.payload.old.video_id !== null" :id="event.payload.old.video_id">{{ formatEffValue(event.payload.old, event.payload.field) }}</VideoPreviewLink><template v-else>{{ formatEffValue(event.payload.old, event.payload.field) }}</template>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink v-if="event.payload.new.video_id !== null" :id="event.payload.new.video_id">{{ formatEffValue(event.payload.new, event.payload.field) }}</VideoPreviewLink><template v-else>{{ formatEffValue(event.payload.new, event.payload.field) }}</template>({{ formatRank(event.payload.new.rank) }})</template>
-                        <template v-else-if="event.category === 'lsf'"><template v-for="(id, index) in lsfReplayIds(event)" :key="id">{{ index ? ' ' : '' }}<VideoPreviewLink :id="id">#{{ id }}</VideoPreviewLink></template>{{ t('local.lsfRaised') }}<PlayerName class="news-player" :user-id="event.player_id" />{{ lsfDescription(event) }}</template>
+                        <template v-else-if="event.category === 'lsf'"><template v-for="(id, index) in event.payload.video_ids" :key="id">{{ index ? ' ' : '' }}<VideoPreviewLink :id="id">#{{ id }}</VideoPreviewLink></template>{{ t('local.lsfRaised') }}<PlayerName class="news-player" :user-id="event.player_id" />{{ lsfDescription(event) }}</template>
+                        <template v-else-if="event.category === 'strict_ng'"><PlayerName class="news-player" :user-id="event.player_id" />{{ strictPrefix(event) }}<template v-if="event.payload.old"><VideoPreviewLink :id="event.payload.old.video_id">{{ formatStrictValue(event.payload.old.value, event.payload.field) }}</VideoPreviewLink>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink :id="event.payload.new.video_id">{{ formatStrictValue(event.payload.new.value, event.payload.field) }}</VideoPreviewLink>({{ formatRank(event.payload.new.rank) }})</template>
+                        <NewsAttachments v-if="category !== 'all'" :event="event" />
                     </span>
                 </li>
             </ul>
@@ -23,12 +25,15 @@ import { ElTabPane, vLoading } from 'element-plus';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import NewsAttachments from './NewsAttachments.vue';
+
 import PlayerName from '@/components/PlayerName.vue';
 import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
 import i18n from '@/i18n';
 import { fetchNews, formatEffValue } from '@/services/newsService';
 import type { NewsCategory, NewsEvent } from '@/services/newsService';
 import { pathColumns } from '@/services/pathRankingService';
+import { tpeColumns } from '@/services/tpeRankingService';
 import { utc_to_local_format } from '@/utils/system/tools';
 
 const props = defineProps({
@@ -98,9 +103,12 @@ function formatEffField(field: string): string {
         const column = pathColumns.find((item) => item.stat === stat);
         return column ? `${column.label}${separator}${i18n.global.t(`level.${column.level}`)}` : field;
     }
+    if (ranking === 'tpe') {
+        const column = tpeColumns.find((item) => item.stat === stat);
+        return column ? `${column.metric}${separator}${i18n.global.t(`level.${column.level}`)}` : field;
+    }
     const rankingName = ranking === 'thrp' ? i18n.global.t('prop.thrp') : t('local.nfIOE');
     let statName = i18n.global.t(`level.${stat}`);
-    if (stat === 'sum') statName = i18n.global.t('level.sum');
     if (stat === 'e_nf') statName = `${i18n.global.t('level.e')}${separator}${i18n.global.t('nf')}`;
     return `${rankingName}${separator}${statName}`;
 }
@@ -111,16 +119,22 @@ function effPrefix(event: NewsEvent): string {
     return event.payload.old ? t('local.effImproved', { field }) : t('local.effFirst', { field });
 }
 
+function formatStrictValue(value: number, field: string): string {
+    return field.endsWith('t') ? formatTimeValue(value) : value.toFixed(3);
+}
+
+function strictPrefix(event: NewsEvent): string {
+    if (event.category !== 'strict_ng') return '';
+    const { field: stat, ranking_name: rankingName } = event.payload;
+    const field = [i18n.global.t('ranking.strict_ng.title'), rankingName === 'strict_ng_nf' ? 'NF' : '', i18n.global.t(`level.${stat[0]}`), i18n.global.t(`prop.${stat.endsWith('t') ? 'time' : 'bvs'}`)].filter(Boolean).join(' ');
+    return event.payload.old ? t('local.effImproved', { field }) : t('local.effFirst', { field });
+}
+
 // PB 与效率新闻以玩家为主语，前后两个成绩数字各自链接到对应录像；LSF 以录像为主语，句首列出全部相关录像。
 function pbPrefix(event: NewsEvent): string {
     if (event.category !== 'pb') return '';
     const field = formatField(event.payload.field);
     return event.payload.old ? t('local.pbImproved', { field }) : t('local.pbFirst', { field });
-}
-
-function lsfReplayIds(event: NewsEvent): number[] {
-    if (event.category !== 'lsf') return [];
-    return event.payload.video_ids ?? (event.payload.video_id == null ? [] : [event.payload.video_id]);
 }
 
 function lsfDescription(event: NewsEvent): string {

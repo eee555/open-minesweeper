@@ -797,13 +797,14 @@ digraph cache {
 | `tournament` | `tournament:user:score_current:last_updated` | string | 带时区的 ISO datetime；当前积分 zset 的年度统一锚点，正常为当年 1 月 1 日 00:00 UTC。由年度 APScheduler 任务更新；普通积分发放不推进。调度任务延迟时继续统一使用旧锚点。 |
 | `tournament` | `tournament:user:score_total` / `gsc_total` / `gsc_best` / `minigsc_total` / `minigsc_best` / `weekly_total` / `weekly_{classic,nf,qwc,qwc_nf}_{total,best}` / `weekly_eff_total` / `weekly_eff_best` | zset | `member = user_id`；score 为对应字段值，total 默认 0 不入榜，GSC/小金羊杯/竞速 best 默认整数哨兵、效率 best 默认 NULL 不入榜。GSC 和小金羊杯 best 分别编码各自 37 局和 18 局成绩，互不合并；竞速四套 best 分别编码成绩及年/周；效率 best 直接存原始浮点成绩，不编码年/周。 |
 | `article` | `articles` | list | 文章目录项字符串，来自 `assets/article` 或静态目录下的文章文件。 |
-| `news` | `news:events:v1` | hash | `field = 事件 id`；value 为事件 JSON，含 `id`、`category`、`occurred_at`（毫秒）、`player_id` 与 `payload`。hash 的 field 没有 TTL，过期和超量条目由写入方按索引显式回收。 |
-| `news` | `news:idx:all:v1` | zset | `member = 事件 id`，score 为毫秒时间戳；「全部」分类倒序读取。 |
-| `news` | `news:idx:cat:{category}:v1` | zset | 按类别的索引，与全部索引同步写入和回收；类别为 `pb`、`lsf`、`eff`。 |
+| `news` | `news:queue:all:v2` | list | general 独立保存主新闻，不含分项附加数据，最多 100 条。 |
+| `news` | `news:queue:pb:v2` | list | PB 主新闻及 8/12 项衍生附加数据，最多 100 条。 |
+| `news` | `news:queue:lsf:v2` | list | LSF 主新闻及变化的 Top5 均值、Top1 单项附加数据，最多 100 条。 |
+| `news` | `news:queue:eff:v2` | list | 效率主新闻及适用的 sum 附加数据，最多 100 条。 |
 
-新闻事件只来自排行榜当次发生的变化，不做全量重建，也不保留历史。默认回收规则：只删除既超出最新 200 条、又早于 7 天的记录，因此 7 天内的新闻全部保留（即使超过 200 条），最新的 200 条也全部保留（即使超过 7 天）：每次写入先把 `news:idx:all:v1` 中排名 200 之后、且早于 TTL 的 id 取出，在同一个 pipeline 里从 hash 与全部索引中删除，再写入新事件并刷新各 key 的 TTL。事件源来自 `speedranking` 与 `effranking` 两个 app。`speedranking` 在写入前备好待修改玩家的旧快照，写入软实力索引后、刷新锚点前再取一次新快照；`pb` 由 PB 榜刷新 rank 后筛选终点前 10 的纪录刷新，`lsf` 仅在真实 LSF 值变化且新名次进入前 36 时发布；批量刷榜按变动项逐条推送，每条变动带造成它的录像 id。删除路径不发布新闻，锚点变化触发的 `soft_refresh_requested` 与后台全局软实力重建也不产生新闻。
+每条新闻保留 `id/category/occurred_at/player_id/payload`；`category` 表示来源 `pb/lsf/eff/strict_ng`，不是查询频道。general 与分项由 `news.utils` 独立判断门槛，不要求互为子集。同一事件共用 id、毫秒发布时间和主新闻信息，但各队列分别保存自己的完整 JSON，general 不存分项扩展字段。每次写入在同一事务 pipeline 中执行 `LPUSH`、`LTRIM 0 99`；按实际入队顺序读取，不设 TTL、去重或定时清理。API 通过一次 `LRANGE` 读取对应队列，默认 50、最多 100 条，不回源或拼接其他频道。
 
-`effranking` 的单录像与批量加入路径发布 `eff` 分区，覆盖 Thrp、NF IOE 和 Path，TPE 系列不发布新闻。按写入前后的 score 判断是否进步，旧名次在写入前读取，新名次由写入 pipeline 中的 ZRANK 取得。补位变差、批量移除、管理员修复与全量重建不发布。各榜 payload、合计资格及展示规则统一见 `back_end/saolei/effranking/README.md` 的「首页新闻」，不在缓存文档重复维护。
+新闻门槛、候选及附加信息统一见 `back_end/saolei/news/README.md`。部署切换到空的 v2 队列，不迁移旧新闻；更新全部发布进程后，旧 `news:events:v1`、`news:idx:all:v1`、`news:idx:cat:{pb,lsf,eff}:v1` 等待已有 TTL 清理或按这些准确 key 手动删除，不通配清空其他新闻数据。
 
 `TournamentUser` 是比赛积分持久化汇总表，Redis 用 17 个 zset 排序；total 降序，GSC、小金羊杯、四种竞速赛制和效率 best 均升序。站内用户创建任意已支持赛种的 participant 时，信号在当前数据库事务内补建 `TournamentUser`，删除报名不删除该用户汇总。匿名用户数据库为 NULL，API 输出 user_id=0，不进入积分排行。竞速每周仅一场，format 为经典 `c`、NF `n`、强无猜 `q` 或强无猜NF `f`，各自维护 total/best；`weekly_total` 是四个分项总积分之和。仅更新比赛所属赛制，不按录像是否同时满足其他赛制重复发分或刷新 best。
 
