@@ -120,7 +120,8 @@ class TPERankingTests(TestCase):
         self.assertEqual([record[stat]['video_id'] for stat in ('i', 'i2', 'i3')], [first.pk, second.pk, third.pk])
         self.assertEqual([cache.zscore(self.ranking.rank_key(stat), self.user.pk) for stat in ('sum', 'sum2', 'sum3')], [2.4, 5.2, 10])
         self.assertTrue(all(self.record(other)['ranks'][f'sum{suffix}'] is None for suffix in POWERS))
-        self.assertFalse(any(call.args[2]['field'].startswith('tpe:') for call in emit.call_args_list))
+        fields = {call.args[2]['field'] for call in emit.call_args_list if call.args[2]['field'].startswith('tpe:')}
+        self.assertEqual(fields, {f'tpe:{stat}' for stat in self.ranking.stats})
         VideoModel.objects.filter(pk=first.pk).update(state=MS_TextChoices.State.IDENTIFIER)
         with patch('effranking.tpe.services.best_candidate', wraps=best_candidate) as rebuild, self.captureOnCommitCallbacks(execute=True):
             remove_videos_from_eff_ranks(VideoModel.objects.filter(pk=first.pk))

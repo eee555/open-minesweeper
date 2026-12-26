@@ -22,7 +22,7 @@ def get_news_events(request, category: str = 'all', limit: int = 50):
     """
     - ratelimit(key='ip', rate='5/s')
 
-    Read the live news events from the cache only; expired events are never retained.
+    Read the selected independent news queue, retaining at most 100 events.
     """
     selected = None if category == 'all' or category not in CATEGORIES else category
-    return read_events(selected, max(1, min(limit, 200)))
+    return read_events(selected, max(1, min(limit, 100)))
