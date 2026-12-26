@@ -5,6 +5,7 @@ import { defaultMediaLanguage, mediaEmbedUrl, mediaExternalUrl, mediaLanguageLab
 describe('media source URLs', () => {
     it('defaults by platform and preserves custom content languages', () => {
         expect(defaultMediaLanguage('g_r')).toBe('en');
+        expect(defaultMediaLanguage('g_g')).toBe('en');
         for (const format of ['B_v', 'B_a', 'c_p', 'z_a']) expect(defaultMediaLanguage(format)).toBe('zh-cn');
         expect(normalizeMediaLanguage(' EN ')).toBe('en');
         expect(normalizeMediaLanguage(' ES ')).toBe('es');
@@ -23,13 +24,19 @@ describe('media source URLs', () => {
         expect(mediaEmbedUrl('B_v', 'BV1xx411c7mD')).toBe('https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&page=1&autoplay=0&danmaku=0');
     });
 
-    it('does not invent GitHub links or allow suffixes to inject URL parameters', () => {
+    it('does not invent repository links or allow suffixes to inject URL parameters', () => {
         expect(mediaExternalUrl('g_r', '42')).toBeUndefined();
         expect(mediaExternalUrl('unknown', '42')).toBeUndefined();
         expect(mediaEmbedUrl('B_a', '1')).toBeUndefined();
         expect(mediaEmbedUrl('c_p', '1')).toBeUndefined();
         expect(mediaEmbedUrl('g_r', '42')).toBeUndefined();
+        expect(mediaEmbedUrl('g_g', '00abc')).toBeUndefined();
         expect(mediaEmbedUrl('z_a', '140036646')).toBeUndefined();
         expect(mediaEmbedUrl('B_v', 'id&autoplay=1')).toContain('id%26autoplay%3D1&page=1&autoplay=0');
+    });
+
+    it('links Gists directly by ID and encodes the suffix', () => {
+        expect(mediaExternalUrl('g_g', '00abc')).toBe('https://gist.github.com/00abc');
+        expect(mediaExternalUrl('g_g', 'abc?file=x#readme')).toBe('https://gist.github.com/abc%3Ffile%3Dx%23readme');
     });
 });
