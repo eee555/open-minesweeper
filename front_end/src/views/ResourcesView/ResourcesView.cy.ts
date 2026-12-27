@@ -97,6 +97,10 @@ describe('<ResourcesView /> routing', () => {
         cy.contains('[data-cy=resource-vibiter] dt', 'Platforms').next('dd').find('.el-tag--danger').should('have.length', 3);
         cy.get('[data-cy=resource-vibiter] tbody a').should(($links) => {
             expect(Array.from($links, (link) => link.getAttribute('href'))).to.deep.equal([
+                'https://openms.top/download/Vibiter-0.5.1-win64.zip',
+                'https://openms.top/download/Vibiter-0.5.0-win64.zip',
+                'https://openms.top/download/Vibiter-0.3.1-win64.zip',
+                'https://openms.top/download/Vibiter-0.3.0-win64.zip',
                 'https://openms.top/download/Vibiter-0.2.2-win64.zip',
                 'https://openms.top/download/Vibiter-0.2.1-win64.zip',
                 'https://openms.top/download/Vibiter-0.2.0-win64.zip',

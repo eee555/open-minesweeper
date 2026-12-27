@@ -1,6 +1,9 @@
 # Analyzer 更新记录 / Analyzer changelog
 
-## 未发布 / Unreleased
+## 0.4.0 — 2026-12-27
+
+- 升级录像解析依赖 ms-toollib 至 1.6.10，支持 Vibiter 0.3.0、0.3.1、0.5.0 和 0.5.1 的 EVF 录像。
+- Upgrade the replay parsing dependency ms-toollib to 1.6.10, supporting EVF replays from Vibiter 0.3.0, 0.3.1, 0.5.0 and 0.5.1.
 
 ## 0.3.0 — 2026-12-19
 

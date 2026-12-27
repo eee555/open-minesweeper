@@ -14,9 +14,13 @@
 
 Vibiter 使用 EVF 容器及 `.evf` 扩展名，本站软件编码为 `v`。前后端根据解析所得软件名的 `Vibiter ` 前缀识别它，不依赖文件名或固定版本白名单；其他 EVF 沿用 `e`。普通解析、元数据解析、隔离解析和前端 Analyzer 均保留实际 `mode`。
 
-当前解析依赖固定为 ms-toollib 1.6.6，支持版本见[扫雷软件说明](../../../vitepress_doc/zh/guide/software.md)。审核继续使用解析库的 `is_valid()` 结果；本项目尚未检测 `translated` 标记，也没有转换录像专用拦截。
+当前解析依赖固定为 ms-toollib 1.6.10，支持版本见[扫雷软件说明](../../../vitepress_doc/zh/guide/software.md)。审核继续使用解析库的 `is_valid()` 结果；库内部已检查 `translated` 标记，标记为转码来源时返回不通过，映射为冻结。暂不使用 `is_valid_report()`，该版本存在 AVF 报告结论与 `is_valid()` 不一致的问题。
 
-Vibiter 与其他非 AVF 录像一样，通过比赛 token 归入比赛，沿用现有报名、时间窗口和计分规则。历史误记为 `e` 的录像不自动回填；已有 BBBvSummary 软件筛选设置不迁移，新默认值包含 `v`。资源页 `/resources/vibiter` 提供介绍及四版本站下载链接。
+Vibiter 0.3.0、0.3.1、0.5.0、0.5.1 已加入审核名单；Vibiter 0.2.2 的录像开始时间截止至 2027-01-03 00:00:00 UTC。Arbiter 0.49.3、0.49.4 的截止时间分别收紧至 2013-03-15、2013-04-16 00:00:00 UTC，新增 Arbiter 0.49.5。轨迹不足的录像仍可能返回 `3`，映射为 `PLAIN`，例如 0 毫秒、1 BV 的 Vibiter 0.3.1 样本。
+
+本次升级不修改数据库和缓存结构，也不自动重审历史录像。`refresh_videos` 不按 `parser.state` 统一重写审核状态；如需根据新规则处理存量，必须单独复核，保留人工审核决定。
+
+Vibiter 与其他非 AVF 录像一样，通过比赛 token 归入比赛，沿用现有报名、时间窗口和计分规则。历史误记为 `e` 的录像不自动回填；已有 BBBvSummary 软件筛选设置不迁移，新默认值包含 `v`。资源页 `/resources/vibiter` 提供介绍及本站下载链接。
 
 ## 录像最近变更与首页列表
 

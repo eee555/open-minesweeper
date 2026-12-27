@@ -11,7 +11,7 @@ Si deseas que Open Minesweeper soporte más software de Buscaminas, puedes elegi
 
 Consulta la [Guía del usuario de MetaSweeper](./minesweeper/metasweeper.md) para la instalación, configuraciones y atajos de teclado.
 
-Vibiter utiliza el formato de repetición `EVF`. Se admiten repeticiones de las versiones 0.1.1, 0.2.0, 0.2.1 y 0.2.2.
+Vibiter utiliza el formato de repetición `EVF`. Se admiten repeticiones de las versiones 0.1.1, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.3.1, 0.5.0 y 0.5.1.
 
 ## Elegibilidad para repeticiones
 
