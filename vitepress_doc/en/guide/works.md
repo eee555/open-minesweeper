@@ -1,13 +1,13 @@
 ---
 title: Creations - Open Minesweeper
-description: Submission, review, rubies and heat rules for promoting Bilibili content, Zhihu articles, Saolei.wang posts and GitHub repositories on Open Minesweeper.
+description: Submission, review, rubies and heat rules for promoting Bilibili content, Zhihu articles, Saolei.wang posts, GitHub repositories and Gists on Open Minesweeper.
 ---
 
 # Creations
 
 [Open the Creations page](https://openms.top/#/works)
 
-The **Creations** page lists the minesweeper creations collected on this site: Bilibili videos, Bilibili articles, Zhihu articles, Saolei.wang posts and GitHub repositories. **Only approved creations appear here.** The table defaults to **Submitted at**, newest first. The three-line button beside the time heading switches between **Submitted at** and **Published at**, including the dates shown in the column. Click the other headings to sort by **Current heat** or **Total likes**. Filter by type and language, then scroll down to load more. Changing the sort or filters starts the list again; there is no page-number navigation. Clicking a Bilibili video title opens an in-site preview; other titles open the original link. The icon before each title shows the source platform.
+The **Creations** page lists the minesweeper creations collected on this site: Bilibili videos, Bilibili articles, Zhihu articles, Saolei.wang posts, GitHub repositories and Gists. **Only approved creations appear here.** The table defaults to **Submitted at**, newest first. The three-line button beside the time heading switches between **Submitted at** and **Published at**, including the dates shown in the column. Click the other headings to sort by **Current heat** or **Total likes**. Filter by type and language, then scroll down to load more. Changing the sort or filters starts the list again; there is no page-number navigation. Clicking a Bilibili video title opens an in-site preview; other titles open the original link. The icon before each title shows the source platform.
 
 The language filter offers Chinese, English, Spanish and Other. Other includes custom and unspecified languages; clear the filter to see all languages.
 
@@ -37,6 +37,12 @@ Zhihu submissions immediately show **Title to be filled**. A moderator checks th
 Link your GitHub account, choose **GitHub repository**, and enter `OWNER/REPO` or the full repository URL. Only public, non-fork repositories owned by that personal account are accepted. Organization repositories and repositories you only collaborate on are excluded. The publish time is the repository creation time; language still refers to the creation's natural language.
 
 Renaming a repository does not make it a new creation or allow resubmission. Clicking its title loads the current repository link; click again to retry after a failure. If your browser blocks the new window, click the title again after the link loads. GitHub stars do not count toward feeding or heat on this site.
+
+### GitHub Gists
+
+Link your GitHub account, choose **GitHub Gist**, and enter a Gist ID, `OWNER/ID` or the full Gist URL. Only public gists owned by that account are accepted, including forks; secret gists are excluded. The publish time is the Gist creation time. The saved title is `OWNER/ID` at submission and does not follow later description or username changes.
+
+The Gist API response must not exceed **500 KB** when submitting, including file content and other metadata. You can keep a small file, temporarily remove large files, submit, then restore them. Total file size below 500 KB does not guarantee that the response fits. Size is not checked again after submission; the creation links directly to the Gist's current content.
 
 ### Link your account first
 

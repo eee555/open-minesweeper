@@ -9,6 +9,7 @@
                     <option value="B_a">{{ t('local.bilibiliArticle') }}</option>
                     <option value="c_p">{{ t('local.saoleiPost') }}</option>
                     <option value="g_r">{{ t('local.githubRepository') }}</option>
+                    <option value="g_g">GitHub Gist</option>
                     <option value="z_a">{{ t('local.zhihuArticle') }}</option>
                 </select>
             </label>
@@ -169,6 +170,7 @@ const FORMAT_PLATFORM: Record<string, AccountLinkPlatform> = {
     B_a: AccountLinkPlatform.Bilibili,
     c_p: AccountLinkPlatform.Saolei,
     g_r: AccountLinkPlatform.GitHub,
+    g_g: AccountLinkPlatform.GitHub,
     z_a: AccountLinkPlatform.Zhihu,
 };
 

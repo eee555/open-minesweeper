@@ -245,7 +245,7 @@ def submit_media(request, data: SubmitIn):
     if metadata is None:
         return _service(services.create_media, request.user, media_format=media_format, suffix=suffix,
                         language=language, metadata_pending=True)
-    if media_format == MediaFormat.G_R:
+    if media_format in {MediaFormat.G_R, MediaFormat.G_G}:
         with transaction.atomic():
             UserProfile.objects.select_for_update().get(pk=request.user.pk)
             linked = AccountGitHub.objects.filter(parent=request.user, pk=metadata.author_id).exists()

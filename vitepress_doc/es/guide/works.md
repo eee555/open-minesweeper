@@ -1,13 +1,13 @@
 ---
 title: "Creaciones de la comunidad - Open Minesweeper"
-description: "Cómo publicar contenido de Bilibili, artículos de Zhihu, entradas de Saolei.wang o repositorios de GitHub y cómo funcionan la revisión, los rubíes y la popularidad."
+description: "Cómo publicar contenido de Bilibili, artículos de Zhihu, entradas de Saolei.wang, repositorios de GitHub o Gists y cómo funcionan la revisión, los rubíes y la popularidad."
 ---
 
 # Creaciones de la comunidad
 
 [Abrir la página de creaciones](https://openms.top/#/works)
 
-La página **Creaciones** reúne vídeos y artículos de Bilibili, artículos de Zhihu, publicaciones de Saolei.wang y repositorios de GitHub sobre Buscaminas. **Solo aparecen las creaciones aprobadas**. Por defecto se ordenan por **Fecha de envío**, de más reciente a más antigua. El botón de tres líneas junto al encabezado de fecha alterna entre **Fecha de envío** y **Fecha de publicación**; las fechas de la columna cambian también. Haz clic en **Popularidad actual** o **Total de Me gusta** para ordenar por esos valores. Puedes filtrar por tipo e idioma y desplazarte hacia abajo para cargar más. Cambiar el orden o los filtros reinicia la lista; no hay navegación por número de página. El icono junto al título indica la plataforma. Al pulsar el título de un vídeo de Bilibili se abre una vista previa aquí. Los demás títulos abren el enlace original.
+La página **Creaciones** reúne vídeos y artículos de Bilibili, artículos de Zhihu, publicaciones de Saolei.wang, repositorios de GitHub y Gists sobre Buscaminas. **Solo aparecen las creaciones aprobadas**. Por defecto se ordenan por **Fecha de envío**, de más reciente a más antigua. El botón de tres líneas junto al encabezado de fecha alterna entre **Fecha de envío** y **Fecha de publicación**; las fechas de la columna cambian también. Haz clic en **Popularidad actual** o **Total de Me gusta** para ordenar por esos valores. Puedes filtrar por tipo e idioma y desplazarte hacia abajo para cargar más. Cambiar el orden o los filtros reinicia la lista; no hay navegación por número de página. El icono junto al título indica la plataforma. Al pulsar el título de un vídeo de Bilibili se abre una vista previa aquí. Los demás títulos abren el enlace original.
 
 El filtro de idioma ofrece chino, inglés, español y otros. «Otros» incluye los idiomas escritos por los usuarios y las creaciones sin idioma indicado; limpia el filtro para ver todos los idiomas.
 
@@ -37,6 +37,12 @@ Los envíos de Zhihu muestran directamente **Título pendiente**. Un moderador c
 Vincula tu cuenta de GitHub, selecciona **Repositorio de GitHub** e introduce `OWNER/REPO` o la URL completa. El repositorio debe ser público, pertenecer a tu cuenta personal y no ser un *fork*. Quedan excluidos los repositorios de organizaciones y aquellos en los que solo colaboras. Se usa la fecha de creación del repositorio como fecha de publicación. El idioma se refiere al idioma natural de la creación.
 
 Cambiar el nombre del repositorio no permite volver a enviarlo. Al pulsar su título se carga el enlace actual. Si la carga falla o el navegador bloquea la ventana, vuelve a pulsarlo una vez cargado. Las estrellas de GitHub no cuentan para los rubíes ni la popularidad del sitio.
+
+### Gists de GitHub
+
+Vincula tu cuenta de GitHub, selecciona **GitHub Gist** e introduce el ID del Gist, `OWNER/ID` o la URL completa. Solo se aceptan gists públicos de esa cuenta, incluidos los forks; no se admiten gists secretos. La fecha de publicación es la de creación del Gist. El título se guarda como `OWNER/ID` al enviarlo y no cambia al modificar la descripción o el nombre de usuario.
+
+La respuesta de la API de Gist no debe superar los **500 KB** al enviarlo, incluidos los archivos y demás metadatos. Puedes conservar un archivo pequeño, quitar temporalmente los grandes, enviar el Gist y restaurarlos después. Que los archivos sumen menos de 500 KB no garantiza que la respuesta cumpla el límite. Después del envío no se vuelve a comprobar el tamaño; el enlace abre el contenido actual del Gist.
 
 ### Vincular primero la cuenta
 

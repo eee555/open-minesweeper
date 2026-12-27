@@ -131,7 +131,7 @@ class VideoFreezeTests(TestCase):
         self.mocks['speedranking.services._sync_video'].side_effect = sync_speed_video
         self.mocks['effranking.services._sync_video'].side_effect = sync_eff_video
         fields = {'level': 'i', 'bv': 40, 'timems': 1000, 'left': 40, 'right': 0, 'double': 0, 'left_ce': 40, 'right_ce': 0, 'double_ce': 0, 'flag': 0}
-        with patch('speedranking.top.signals.task_refresh_soft_ranks'), patch('speedranking.services.emit'), patch('effranking.news.emit'):
+        with patch('speedranking.top.signals.task_refresh_soft_ranks'), patch('speedranking.news.emit'), patch('effranking.news.emit'):
             with self.captureOnCommitCallbacks(execute=True):
                 backup = VideoModel.objects.create(
                     player=self.owner, video=ExpandVideoModel.objects.create(identifier='freeze-backup'),

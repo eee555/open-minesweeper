@@ -2,6 +2,7 @@ import MediaRanking from './MediaRanking.vue';
 
 import $axios from '@/http';
 import i18n from '@/i18n';
+import type { MediaUserRankPage } from '@/services/mediaService';
 import { hashRouter, installHashHistoryCleanup } from '@cy/support/hashHistory';
 
 describe('<MediaRanking />', () => {
@@ -15,7 +16,7 @@ describe('<MediaRanking />', () => {
                 total: 1,
                 start: 0,
                 anchor: new Date().toISOString(),
-            },
+            } satisfies MediaUserRankPage,
         }).as('ranking');
         const router = hashRouter({ initialPath: '/ranking/media' });
         cy.wrap(router.isReady()).then(() => {
@@ -48,7 +49,7 @@ describe('<MediaRanking />', () => {
                 total: 1,
                 start: 0,
                 anchor: new Date(Date.now() - 10 * 86400000).toISOString(),
-            },
+            } satisfies MediaUserRankPage,
         }).as('ranking');
         const router = hashRouter({ initialPath: '/ranking/media' });
         cy.wrap(router.isReady()).then(() => {
@@ -64,7 +65,7 @@ describe('<MediaRanking />', () => {
 
     it('renders the empty state', () => {
         cy.intercept({ method: 'GET', pathname: '/api/media/user-ranking' }, {
-            body: { items: [], total: 0, start: 0, anchor: '2026-01-01T00:00:00Z' },
+            body: { items: [], total: 0, start: 0, anchor: '2026-01-01T00:00:00Z' } satisfies MediaUserRankPage,
         }).as('ranking');
         const router = hashRouter({ initialPath: '/ranking/media' });
         cy.wrap(router.isReady()).then(() => {

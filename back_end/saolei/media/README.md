@@ -10,11 +10,12 @@
 | `B_a` | 专栏数字 ID 或完整链接 | 无前导零的专栏 ID | Bilibili 作者 ID |
 | `c_p` | 帖子数字 ID 或 HTTPS 扫雷网帖子链接 | 无前导零的帖子 ID | 扫雷网作者 ID |
 | `g_r` | `OWNER/REPO` 或 HTTPS GitHub 仓库主页 | GitHub 仓库数字 ID | GitHub 仓库所有者数字 ID |
+| `g_g` | Gist ID、`OWNER/ID` 或 HTTPS Gist 主页 | 小写 Gist ID，保留前导零 | Gist 所有者数字 ID |
 | `z_a` | 专栏文章数字 ID 或 HTTPS 知乎文章链接 | 无前导零的正整数文章 ID | 文章作者的 32 位知乎用户 ID |
 
 `MediaOut` 使用 `create_schema` 输出 `format`、`suffix` 和其他作品字段，不返回 `url`、`embed_url` 或外站作者 ID。`suffix` 始终为字符串，仓库 ID、所有者 ID 与本站用户 ID 独立使用。
 
-展示链接统一由前端处理：`utils/media.ts` 生成 B 站、扫雷网及知乎外链和 B 站视频嵌入地址；`MediaSourceLink.vue` 在用户点击 GitHub 作品时匿名请求 `https://api.github.com/repositories/{id}`，校验返回 ID 和 HTTPS GitHub 主页后打开。请求使用原生 fetch，不携带本站 Cookie 或认证头。解析失败可重试，弹窗被拦截时保留可再次点击的真实外链。地址只在组件存续期复用，不保存 `source_url`，不新增持久化缓存、同步任务或 Webhook。
+展示链接统一由前端处理：`utils/media.ts` 生成 B 站、扫雷网、知乎及 Gist 外链和 B 站视频嵌入地址；`MediaSourceLink.vue` 在用户点击 GitHub 仓库作品时匿名请求 `https://api.github.com/repositories/{id}`，校验返回 ID 和 HTTPS GitHub 主页后打开。请求使用原生 fetch，不携带本站 Cookie 或认证头。解析失败可重试，弹窗被拦截时保留可再次点击的真实外链。地址只在组件存续期复用，不保存 `source_url`，不新增持久化缓存、同步任务或 Webhook。Gist 直接链接 `https://gist.github.com/{id}`，只显示已保存标题，不查询 GitHub API 或增加详情缓存。
 
 后端保留投稿链接的 host/path 白名单和来源 ID 归一化，不接受短链或用户自定义请求目标。投稿输入上限为 255 字符，以容纳完整 URL；它不同于落库后 `suffix` 的 128 字符限制，GitHub 仓库路径会先转换成数字 ID。`language` 是用户填写的自然语言，不使用 GitHub 的编程语言字段。
 
@@ -44,6 +45,15 @@ B 站/扫雷网作品依赖非公开 API，因此超时或上游不可用可创�
 - 仓库改名仍是同一来源 ID，不能重复投稿；同一路径删除重建后若数字 ID 不同，则是另一仓库。后续改名、转移、私有化或解绑不自动改变本站作品归属、审核状态及排行。
 
 GitHub 使用现有 requests，无新增 scope、PAT 或 SDK。单次连接上限 2 秒、读取空闲上限 3 秒，按 8 KiB 块流式读取并检查整轮 8 秒预算和 300 KiB 响应体上限；最多跟随两次固定 HTTPS `api.github.com` 重定向，不自动重试。requests 超时不是硬性墙钟截止，块内阻塞阶段可能延后预算检查。404、限流、网络失败、元数据错误分别转换为受控错误，不记录原始响应或凭据。匿名配额按来源 IP 共享，浏览器地址解析与服务器投稿核验各使用自己的出口配额。
+
+### GitHub Gist
+
+- 只接受本人已关联 GitHub 个人账号名下的公开 Gist，允许 fork；secret Gist 即使可凭链接访问也不接受。复用仓库投稿的 API 权限核验，在网络请求后锁定用户并重新核对 `AccountGitHub` 与已验证队列，失败不创建待补全作品。
+- 输入接受 `ID`、`OWNER/ID`、`https://gist.github.com/{id}` 或 `https://gist.github.com/{owner}/{id}`。URL 只允许 HTTPS、精确 host、一个可选尾部斜杠；拒绝 query、fragment、userinfo、显式端口、revision、raw 与脚本路径。输入 owner 只用于格式校验，归属以 API 返回的 owner 数字 ID 为准。
+- ID 使用 `[0-9a-f]{1,64}`，转小写但不转数字、不去前导零；不假定 GitHub 的固定 ID 长度。后端匿名请求 [`GET https://api.github.com/gists/{id}`](https://docs.github.com/en/rest/gists/gists#get-a-gist)，核验响应 ID、公开状态、个人所有者、用户名、数字用户 ID 与带时区且非未来的创建时间。标题固定保存为 `OWNER/ID`，发表时间使用 Gist 创建时间。
+- 复用 GitHub 请求预算与主机限制，单独限制解压后的整个 JSON 响应不超过 **500 KB（500,000 字节，含边界）**；仓库上限仍为 300 KiB。按块累计，不依赖 `Content-Length`。超限返回 HTTP 400、`detail=response_too_large`，由投稿弹窗显示本地化操作提示。
+- 可先保留一个小文件、暂时移除大文件后投稿，成功后再补回；历史记录等元数据仍计入响应大小，移除文件不保证一定低于上限。文件内容会随 JSON 接收，但不保存、展示、记录日志，也不继续访问 `raw_url`。GitHub 的文件截断标记不参与核验。
+- 同一 Gist ID 不能重复投稿，包括已驳回记录。投稿后的编辑、文件恢复、删除、用户改名或解绑不自动改变本站标题、审核状态、归属或排行；不保存内容快照或修订版本，来源链接打开当前内容。
 
 ## 状态与管理操作
 

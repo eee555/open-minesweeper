@@ -36,10 +36,10 @@ describe('<StaffMediaReview />', () => {
         store.user.is_superuser = true;
         cy.mockPlayerNameFallback();
         cy.intercept({ method: 'GET', pathname: '/api/media/pending' }, {
-            body: { items: [], total: 0, start: 0, anchor },
+            body: { items: [], total: 0, start: 0, anchor } satisfies MediaPage,
         }).as('pending');
         cy.intercept({ method: 'GET', pathname: '/api/media/latest' }, {
-            body: { items: [verifiedWork], total: 1, start: 0, anchor },
+            body: { items: [verifiedWork], total: 1, start: 0, anchor } satisfies MediaPage,
         }).as('latest');
     });
 
@@ -62,9 +62,9 @@ describe('<StaffMediaReview />', () => {
     });
 
     it('stays on the pending list after approving a pending work', () => {
-        const pendingWork = { ...verifiedWork, id: 8, status: 'pending', title: 'Pending work' };
+        const pendingWork: MediaItem = { ...verifiedWork, id: 8, status: 'pending', title: 'Pending work' };
         cy.intercept({ method: 'GET', pathname: '/api/media/pending' }, {
-            body: { items: [pendingWork], total: 1, start: 0, anchor },
+            body: { items: [pendingWork], total: 1, start: 0, anchor } satisfies MediaPage,
         }).as('pending');
         cy.intercept('POST', '/api/media/admin/verify', { body: verifiedWork }).as('verify');
         const router = hashRouter({ initialPath: '/staff/media' });
@@ -113,9 +113,9 @@ describe('<StaffMediaReview />', () => {
     });
 
     it('still requires the external author id for a degraded submission', () => {
-        const degradedWork = { ...verifiedWork, id: 9, status: 'pending', title: '', metadata_pending: true };
+        const degradedWork: MediaItem = { ...verifiedWork, id: 9, status: 'pending', title: '', metadata_pending: true };
         cy.intercept({ method: 'GET', pathname: '/api/media/pending' }, {
-            body: { items: [degradedWork], total: 1, start: 0, anchor },
+            body: { items: [degradedWork], total: 1, start: 0, anchor } satisfies MediaPage,
         }).as('pending');
         cy.intercept('POST', '/api/media/admin/verify', { body: { ...degradedWork, status: 'verified' } }).as('verify');
         const router = hashRouter({ initialPath: '/staff/media' });

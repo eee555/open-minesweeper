@@ -1,11 +1,12 @@
 from functools import partial
+import logging
 
 from django.db import transaction
 
 from utils.querysets import player_batches
 from videomanager.models import VideoModel
 from .cache import pipeline
-from .news import prepare_news, publish_news, queue_news_ranks, read_news_ranks
+from .news import news_rank_tasks, prepare_news, publish_news, queue_news_ranks, read_news_ranks
 from .nf_ioe import services as nf_ioe
 from .nf_ioe.cache import NFIOERankingCache
 from .nf_ioe.utils import is_eligible
@@ -22,6 +23,9 @@ from .tpe.utils import is_eligible as is_tpe_eligible
 from .utils import log_update_errors
 
 
+logger = logging.getLogger(__name__)
+
+
 def _read_records(rankings, players):
     players = list(players)
     with pipeline() as pipe:
@@ -33,8 +37,17 @@ def _read_records(rankings, players):
 
 def _write_with_news(entries, publish=True):
     """共用一次写入 pipeline；写入前后各取一次名次，仅成绩变优时发布新闻。"""
-    candidates = prepare_news(entries) if publish else []
-    old_ranks = read_news_ranks(candidates)
+    candidates = []
+    tasks = {}
+    old_ranks = {}
+    if publish:
+        try:
+            candidates = prepare_news(entries)
+            tasks = news_rank_tasks(candidates)
+            old_ranks = read_news_ranks(tasks)
+        except Exception:
+            candidates, tasks = [], {}
+            logger.exception('Failed to capture efficiency news snapshots')
     with pipeline() as pipe:
         for ranking, previous, records in entries:
             if ranking.ranking_name == 'thrp':
@@ -45,10 +58,13 @@ def _write_with_news(entries, publish=True):
                 nf_ioe.write_records(ranking, previous, records, pipe=pipe)
             elif ranking.ranking_name == 'path':
                 path_ranking.write_records(ranking, previous, records, pipe=pipe)
-        queue_news_ranks(pipe, candidates)
+        queue_news_ranks(pipe, tasks)
         results = pipe.execute()
     if candidates:
-        publish_news(candidates, old_ranks, results[-len(candidates):])
+        try:
+            publish_news(candidates, old_ranks, dict(zip(tasks, results[-len(tasks):])))
+        except Exception:
+            logger.exception('Failed to assemble efficiency news')
 
 
 def _sync_video(video_id: int, previous_video: dict, ranking_names: set[str]):

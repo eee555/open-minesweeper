@@ -25,6 +25,29 @@ const submitted = {
 };
 
 describe('<SubmitMediaDialog />', () => {
+    it('submits a public Gist with English as the default content language', () => {
+        cy.intercept('POST', '/api/media/submit', { body: { ...submitted, format: 'g_g', suffix: '00abc', metadata_pending: false } }).as('gistSubmit');
+        cy.mount(SubmitMediaDialog, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
+        cy.get('[data-cy=submit-format]').select('g_g');
+        cy.get('[data-cy=submit-suffix]').should('have.attr', 'placeholder', 'OWNER/ID').type('owner/00abc');
+        cy.contains('Only your public gists are accepted.').should('exist');
+        cy.contains('500 KB').should('exist');
+        cy.get('form button[type=submit]').click();
+        cy.wait('@gistSubmit').its('request.body').should('deep.equal', { format: 'g_g', suffix: 'owner/00abc', language: 'en' });
+    });
+
+    it('explains how to retry a Gist whose API response exceeds the limit', () => {
+        cy.intercept('POST', '/api/media/submit', { statusCode: 400, body: { detail: 'response_too_large' } }).as('gistSubmit');
+        cy.mount(SubmitMediaDialog, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
+        cy.get('[data-cy=submit-format]').select('g_g');
+        cy.get('[data-cy=submit-suffix]').type('00abc');
+        cy.get('form button[type=submit]').click();
+        cy.wait('@gistSubmit');
+        cy.contains('.el-notification', 'The Gist API response exceeds 500 KB. Remove large files and submit again; you can restore the files after submitting.').should('be.visible');
+        cy.closeElNotifications();
+        cy.get('form button[type=submit]').should('not.be.disabled');
+    });
+
     it('submits a Zhihu article with Chinese as the default content language', () => {
         cy.intercept('POST', '/api/media/submit', { body: { ...submitted, format: 'z_a', suffix: '140036646' } }).as('zhihuSubmit');
         cy.mount(SubmitMediaDialog, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
@@ -36,13 +59,17 @@ describe('<SubmitMediaDialog />', () => {
         cy.wait('@zhihuSubmit').its('request.body').should('deep.equal', { format: 'z_a', suffix: '140036646', language: 'zh-cn' });
     });
 
-    it('changes platform defaults and preserves an explicit language choice', () => {
+    it('changes platform hints and defaults while preserving an explicit language choice', () => {
         cy.mount(SubmitMediaDialog, { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
         cy.get('[data-cy=submit-language]').should('contain.text', '简体中文');
+        cy.contains('Link and verify your own Bilibili account first.').should('exist');
+        cy.get('[data-cy=submit-format]').select('B_a');
+        cy.contains('Only submit videos or articles published by that account.').should('exist');
         cy.get('[data-cy=submit-format]').select('g_r');
         cy.get('[data-cy=submit-language]').should('contain.text', 'English').click();
         cy.get('.el-select-dropdown:visible').contains('.el-select-dropdown__item', 'Español').click();
         cy.get('[data-cy=submit-format]').select('c_p');
+        cy.contains('Link and verify your own Saolei.wang account first.').should('exist');
         cy.get('[data-cy=submit-language]').should('contain.text', 'Español');
     });
 

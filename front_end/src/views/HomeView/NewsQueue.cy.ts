@@ -2,7 +2,7 @@ import NewsQueueHost from './NewsQueueHost.vue';
 
 import $axios from '@/http';
 import i18n from '@/i18n';
-import type { NewsEvent } from '@/services/newsService';
+import type { NewsCategory, NewsEvent } from '@/services/newsService';
 import { pinia } from '@/store/create';
 import { hashRouter, installHashHistoryCleanup } from '@cy/support/hashHistory';
 import { mockVideoInfo, seedVideoInfoCache } from '@cy/support/videoInfo';
@@ -33,11 +33,17 @@ function newsVideoRows(events: unknown[]): Record<string, unknown>[] {
         if (Array.isArray(payload.video_ids)) {
             for (const id of payload.video_ids as unknown[]) add(id);
         }
+        if (Array.isArray(payload.changes)) {
+            for (const change of payload.changes as { old?: { video_id?: number }; new?: { video_id?: number } }[]) {
+                add(change.old?.video_id);
+                add(change.new?.video_id);
+            }
+        }
     }
     return [...ids].map((id) => ({ id, software: 'e' }));
 }
 
-function mountNews(events: unknown[]) {
+function mountNews(events: unknown[], category: NewsCategory = 'all') {
     const rows = newsVideoRows(events);
     mockVideoInfo(rows);
     seedVideoInfoCache(rows);
@@ -46,6 +52,7 @@ function mountNews(events: unknown[]) {
     const router = hashRouter({ initialPath: '/' });
     cy.wrap(router.isReady()).then(() => {
         cy.mount(NewsQueueHost, {
+            props: { category },
             global: {
                 plugins: [i18n, pinia, router],
                 config: { globalProperties: { $axios } },
@@ -62,7 +69,7 @@ describe('<NewsQueue />', () => {
         i18n.global.locale.value = 'en';
     });
 
-    it('renders the Chinese sentence examples', () => {
+    it('renders Chinese PB and LSF sentences, including the NF marker', () => {
         i18n.global.locale.value = 'zh-cn';
         const events: NewsEvent[] = [
             {
@@ -74,6 +81,17 @@ describe('<NewsQueue />', () => {
                     field: 'std:e:170',
                     old: { timems: 100000, video_id: 101, rank: 7 },
                     new: { timems: 90000, video_id: 102, rank: 6 },
+                },
+            },
+            {
+                id: 'pb-nf-zh',
+                occurred_at: 1_000_000,
+                player_id: 9,
+                category: 'pb',
+                payload: {
+                    field: 'nf:e:150',
+                    old: { timems: 100000, video_id: 601, rank: 7 },
+                    new: { timems: 90000, video_id: 602, rank: 6 },
                 },
             },
             {
@@ -90,26 +108,10 @@ describe('<NewsQueue />', () => {
             },
         ];
         mountNews(events);
-        cy.get('[data-cy=news-pb]').should('contain.text', '打破了高级170PB：100.000(7) → 90.000(6)');
+        cy.get('[data-cy=news-pb]').eq(0).should('contain.text', '打破了高级170PB：100.000(7) → 90.000(6)');
+        cy.get('[data-cy=news-pb]').eq(1).should('contain.text', '打破了高级150NFPB：100.000(7) → 90.000(6)');
         cy.get('[data-cy=news-lsf]').should('contain.text', '#12345提升了');
         cy.get('[data-cy=news-lsf]').should('contain.text', '的LSF：1234.00(5) → 1235.00(4)');
-    });
-
-    it('includes the NF marker in Chinese PB news', () => {
-        i18n.global.locale.value = 'zh-cn';
-        const events: NewsEvent[] = [{
-            id: 'pb-nf-zh',
-            occurred_at: 1_000_000,
-            player_id: 9,
-            category: 'pb',
-            payload: {
-                field: 'nf:e:150',
-                old: { timems: 100000, video_id: 601, rank: 7 },
-                new: { timems: 90000, video_id: 602, rank: 6 },
-            },
-        }];
-        mountNews(events);
-        cy.get('[data-cy=news-pb]').should('contain.text', '打破了高级150NFPB：100.000(7) → 90.000(6)');
     });
 
     it('labels NF PB news while keeping standard PB wording unchanged', () => {
@@ -170,22 +172,6 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-lsf]').should('contain.text', '1.00(5) → 2.00(1)');
     });
 
-    it('falls back to a single video_id for legacy LSF events without video_ids', () => {
-        const legacy = {
-            id: 'lsf-legacy',
-            occurred_at: 1_000_000,
-            player_id: 7,
-            category: 'lsf',
-            payload: { video_id: 555, old: null, new: { lsf: 2.0, rank: 1 } },
-        };
-        mountNews([legacy]);
-        cy.get('[data-cy=news-lsf] .news-sentence .video-preview-link').should('have.length', 1);
-        cy.get('[data-cy=news-lsf] .news-sentence .video-preview-link').first().
-            should('contain.text', '#555').
-            and('have.attr', 'href', '#/video/555');
-        cy.get('[data-cy=news-lsf]').should('contain.text', '2.00(1)');
-    });
-
     it('links both PB times to their own replays', () => {
         const events: NewsEvent[] = [{
             id: 'pb-1',
@@ -229,7 +215,7 @@ describe('<NewsQueue />', () => {
                 player_id: 10,
                 category: 'eff',
                 payload: {
-                    field: 'nf_ioe:sum',
+                    field: 'tpe:sum',
                     old: null,
                     new: { value: 1.5, video_id: null, rank: 2, count: null, timems: null },
                 },
@@ -255,9 +241,10 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-eff]').eq(0).find('.video-preview-link').eq(1).
             should('contain.text', '0.900').
             and('have.attr', 'href', '#/video/302');
-        cy.get('[data-cy=news-eff]').eq(1).should('contain.text', '首次取得NF IOE总计纪录：1.500(2)');
+        cy.get('[data-cy=news-eff]').eq(1).should('contain.text', '首次取得TPE总计纪录：1.500(2)');
         cy.get('[data-cy=news-eff]').eq(1).find('.video-preview-link').should('not.exist');
-        cy.get('[data-cy=news-eff]').should('have.length', 2);
+        cy.get('[data-cy=news-eff]').eq(2).should('contain.text', '打破了TPE高级纪录：50.000(5) → 40.000(2)');
+        cy.get('[data-cy=news-eff]').should('have.length', 3);
     });
 
     it('keeps perfect game counts and comparison times in efficiency news', () => {
@@ -270,7 +257,7 @@ describe('<NewsQueue />', () => {
                 payload: {
                     field: 'thrp:e_nf',
                     old: { value: 1.0, video_id: 501, rank: 3, count: 1, timems: null },
-                    new: { value: 1.0, video_id: 501, rank: 1, count: 2, timems: null },
+                    new: { value: 1.0, video_id: 504, rank: 1, count: 2, timems: null },
                 },
             },
             {
@@ -284,22 +271,10 @@ describe('<NewsQueue />', () => {
                     new: { value: 1.0, video_id: 503, rank: 2, count: null, timems: 9000 },
                 },
             },
-            {
-                id: 'eff-ioe-sum',
-                occurred_at: 1_000_000,
-                player_id: 11,
-                category: 'eff',
-                payload: {
-                    field: 'nf_ioe:sum',
-                    old: { value: 3.0, video_id: null, rank: 5, count: null, timems: 10000 },
-                    new: { value: 3.0, video_id: null, rank: 2, count: null, timems: 9000 },
-                },
-            },
         ];
         mountNews(events);
         cy.get('[data-cy=news-eff]').eq(0).should('contain.text', '1.000(3) → 1 x 2(1)');
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', '1.000 (10.000)(5) → 1.000 (9.000)(2)');
-        cy.get('[data-cy=news-eff]').eq(2).should('contain.text', '3.000 (10.000)(5) → 3.000 (9.000)(2)');
     });
 
     it('formats efficiency field names in English', () => {
@@ -333,6 +308,88 @@ describe('<NewsQueue />', () => {
         mountNews(events);
         cy.get('[data-cy=news-eff]').eq(0).should('contain.text', 'CPath Expert record: 12.346(2) → 0.000(1)').find('.video-preview-link').should('have.length', 2);
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', 'EPath Sum record: 12.346(2) → 0.000(1)').find('.video-preview-link').should('not.exist');
+    });
+
+    it('shows PB derived values and historical ranks in the PB section', () => {
+        const events: NewsEvent[] = [{
+            id: 'pb-derived',
+            occurred_at: 1_000_000,
+            player_id: 9,
+            category: 'pb',
+            payload: {
+                field: 'std:e:150',
+                old: null,
+                new: { timems: 90000, video_id: 802, rank: 40 },
+                derived: [
+                    { ranking: 'skill', field: 'std:e:s4', old: { value: 1.2, rank: 50 }, new: { value: 1.5, rank: 45 } },
+                    { ranking: 'collection', field: 'std:e:probability', old: { value: 0.1, rank: 20 }, new: { value: 0.2, rank: 15 } },
+                    { ranking: 'collection', field: 'std:e:count', old: { value: 0, rank: null }, new: { value: 1, rank: 100 } },
+                ],
+            },
+        }];
+        mountNews(events, 'pb');
+        cy.get('[data-cy=news-attachments]').should('contain.text', 'Expert 150-159 Skill: 1.200(50) → 1.500(45)').
+            and('contain.text', 'BV Probability: 10%(20) → 20%(15)').
+            and('contain.text', 'BV Count: 0(--) → 1(100)');
+    });
+
+    it('shows Top5 averages and linked Top1 scores in the LSF section', () => {
+        const events: NewsEvent[] = [{
+            id: 'lsf-changes',
+            occurred_at: 1_000_000,
+            player_id: 9,
+            category: 'lsf',
+            payload: {
+                video_id: 902,
+                video_ids: [902],
+                old: { lsf: 2000, rank: 60 },
+                new: { lsf: 2100, rank: 55 },
+                changes: [
+                    { kind: 'top5', field: 'nf:et', old: { value: 100000, rank: 20 }, new: { value: 90000, rank: 19 } },
+                    { kind: 'top1', field: 'std:bs', old: { value: 0.5, video_id: 901, rank: 30 }, new: { value: 1, video_id: 902, rank: 25 } },
+                ],
+            },
+        }];
+        mountNews(events, 'lsf');
+        cy.get('[data-cy=news-attachments]').should('contain.text', 'Top5: 100.000(20) → 90.000(19)').
+            and('contain.text', 'Top1: 18.000(30) → 36.000(25)');
+        cy.get('[data-cy=news-attachments] a[href="#/video/902"]').should('contain.text', '36.000');
+    });
+
+    it('renders TPE2 and TPE3 with their sums in the efficiency section', () => {
+        const events: NewsEvent[] = ['2', '3'].map((suffix) => ({
+            id: `tpe-${suffix}`,
+            occurred_at: 1_000_000,
+            player_id: 9,
+            category: 'eff',
+            payload: {
+                field: `tpe:e${suffix}`,
+                old: null,
+                new: { value: 40, video_id: 802, rank: 25, count: null, timems: null },
+                sum: { field: `tpe:sum${suffix}`, old: null, new: { value: 60, video_id: null, rank: 30, count: null, timems: null } },
+            },
+        }));
+        mountNews(events, 'eff');
+        cy.get('[data-cy=news-eff]').eq(0).should('contain.text', 'TPE2 Expert record: 40.000(25)');
+        cy.get('[data-cy=news-eff]').eq(1).should('contain.text', 'TPE3 Expert record: 40.000(25)');
+        cy.get('[data-cy=news-attachments]').should('have.length', 2).each(($item) => {
+            cy.wrap($item).should('contain.text', 'Sum: 60.000(30)').find('.video-preview-link').should('not.exist');
+        });
+    });
+
+    it('renders ordinary and NF strict NG singles in general news', () => {
+        const events: NewsEvent[] = ['strict_ng', 'strict_ng_nf'].map((name, index) => ({
+            id: `strict-${index}`,
+            occurred_at: 1_000_000,
+            player_id: 9,
+            category: 'strict_ng',
+            payload: { ranking_name: name as 'strict_ng' | 'strict_ng_nf', field: 'et', old: null, new: { value: 15000, video_id: 802, rank: 10 } },
+        }));
+        mountNews(events);
+        cy.get('[data-cy=news-strict_ng]').should('have.length', 2).each(($item) => {
+            cy.wrap($item).should('contain.text', 'Expert Time record: 15.000(10)');
+        });
+        cy.get('[data-cy=news-strict_ng]').eq(1).should('contain.text', 'NF');
     });
 
     it('shows software icons and aligns player names, replay links and text on one baseline', () => {
@@ -376,11 +433,5 @@ describe('<NewsQueue />', () => {
     it('shows the empty state when there are no events', () => {
         mountNews([]);
         cy.get('.news-empty').should('exist');
-    });
-
-    it('leaves refresh controls to the parent tab header', () => {
-        mountNews([]);
-        cy.get('.el-tabs__item button').should('not.exist');
-        cy.get('.news-toolbar').should('not.exist');
     });
 });

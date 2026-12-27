@@ -12,14 +12,28 @@ describe('<MediaSourceLink />', () => {
         resetGitHubRepositoryCache();
     });
 
-    function mountLink(format = 'g_r', suffix = '42', showGithubDetail = false) {
+    function mountLink(format = 'g_r', suffix = '42', showGithubDetail = false, title = 'Repository') {
         cy.mount(defineComponent({
             expose: [],
-            render: () => h(MediaSourceLink, { format, suffix, showGithubDetail, 'data-cy': 'source-link' }, { default: () => 'Repository' }),
+            render: () => h(MediaSourceLink, { format, suffix, showGithubDetail, 'data-cy': 'source-link' }, { default: () => title }),
         }), {
             global: { plugins: [i18n] },
         });
     }
+
+    it('keeps Gists as static links with the saved title even when GitHub detail display is enabled', () => {
+        cy.intercept('GET', 'https://api.github.com/**', { statusCode: 500 }).as('github');
+        mountLink('g_g', '00abc', true, 'Original-Owner/00abc');
+        cy.get('a[data-cy=source-link]').should('have.attr', 'href', 'https://gist.github.com/00abc').
+            and('have.attr', 'rel', 'noopener noreferrer').and('have.text', 'Original-Owner/00abc').
+            then(($link) => {
+                $link.on('click', (event) => {
+                    event.preventDefault();
+                });
+            });
+        cy.get('a[data-cy=source-link]').click();
+        cy.get('@github.all').should('have.length', 0);
+    });
 
     it('resolves only on demand and retains an ordinary link when popups are blocked', () => {
         cy.intercept('GET', 'https://api.github.com/repositories/42', { body: { id: 42, html_url: repositoryUrl } }).as('repository');

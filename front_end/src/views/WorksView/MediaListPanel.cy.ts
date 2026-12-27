@@ -59,6 +59,19 @@ describe('<MediaListPanel />', () => {
 
     const firstBatch = Array.from({ length: 12 }, (_, index) => ({ ...mediaItem, id: index + 7 }));
 
+    it('filters Gists and displays the saved title with the GitHub icon', () => {
+        cy.intercept({ method: 'GET', pathname: '/api/media/works' }, {
+            body: { ...pageBody, items: [{ ...mediaItem, format: 'g_g', suffix: '00abc', title: 'Original-Owner/00abc' }] },
+        }).as('gists');
+        mountPanel();
+        cy.wait('@gists');
+        cy.get('a[href="https://gist.github.com/00abc"]').should('have.text', 'Original-Owner/00abc');
+        cy.get('[data-cy=media-platform-icon]').should('have.attr', 'aria-label', 'GitHub').and('have.class', 'media-platform-mask');
+        cy.get('[data-cy=works-format]').select('g_g');
+        cy.get('[data-cy=works-apply-filters]').click();
+        cy.wait('@gists').its('request.query.format').should('equal', 'g_g');
+    });
+
     it('filters Zhihu articles and displays their direct source link and platform', () => {
         cy.intercept({ method: 'GET', pathname: '/api/media/works' }, { body: { ...pageBody, items: [{ ...mediaItem, format: 'z_a', suffix: '140036646' }] } }).as('zhihu');
         mountPanel();
