@@ -71,8 +71,6 @@ export interface TournamentParticipantResponse {
     token: string;
     start_time: string;
     end_time: string | null;
-    rank: number | null;
-    rank_score: number;
     user_id: number;
     tournament_id: number;
     has_videos: boolean;
@@ -276,8 +274,6 @@ function tournamentParticipantFromResponse(data: TournamentParticipantResponse):
         user_id: data.user_id,
         start_time: toDate(data.start_time),
         end_time: toDate(data.end_time),
-        rank: data.rank ?? undefined,
-        rank_score: data.rank_score,
         has_videos: data.has_videos,
     });
 }

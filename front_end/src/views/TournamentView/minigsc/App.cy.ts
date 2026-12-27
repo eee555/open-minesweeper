@@ -99,8 +99,6 @@ describe('<MiniGSC App />', () => {
             user_id: 99,
             start_time: '2000-01-01T00:00:00+08:00',
             end_time: '2099-01-01T00:00:00+08:00',
-            rank: null,
-            rank_score: 0,
         };
         store.login_status = LoginStatus.IsLogin;
         store.login({ id: 99, username: 'player', realname: 'Player' });

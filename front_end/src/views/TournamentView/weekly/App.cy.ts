@@ -43,8 +43,6 @@ function weeklyParticipant(init: Partial<TournamentParticipantResponse> = {}): T
         user_id: 99,
         start_time: '2026-01-01T08:00:00+08:00',
         end_time: '2026-01-01T10:00:00+08:00',
-        rank: null,
-        rank_score: 0,
         has_videos: false,
         ...init,
     };
