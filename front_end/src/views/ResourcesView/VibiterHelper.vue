@@ -82,9 +82,13 @@ const features = [
     { key: 'mouseLock', supported: true },
 ];
 
-// 版本、UTC 打包日期和失效日期取自 ms-toollib 1.6.6 的 valid_time_period。
+// 版本、UTC 打包日期和失效日期取自 ms-toollib 1.6.10 的 valid_time_period。
 const releases = [
-    { version: '0.2.2', date: '2026-12-16', expire: null, url: 'https://openms.top/download/Vibiter-0.2.2-win64.zip' },
+    { version: '0.5.1', date: '2026-12-25', expire: null, url: 'https://openms.top/download/Vibiter-0.5.1-win64.zip' },
+    { version: '0.5.0', date: '2026-12-23', expire: null, url: 'https://openms.top/download/Vibiter-0.5.0-win64.zip' },
+    { version: '0.3.1', date: '2026-12-20', expire: null, url: 'https://openms.top/download/Vibiter-0.3.1-win64.zip' },
+    { version: '0.3.0', date: '2026-12-20', expire: null, url: 'https://openms.top/download/Vibiter-0.3.0-win64.zip' },
+    { version: '0.2.2', date: '2026-12-16', expire: '2027-01-03', url: 'https://openms.top/download/Vibiter-0.2.2-win64.zip' },
     { version: '0.2.1', date: '2026-12-14', expire: '2026-12-24', url: 'https://openms.top/download/Vibiter-0.2.1-win64.zip' },
     { version: '0.2.0', date: '2026-12-13', expire: '2026-12-24', url: 'https://openms.top/download/Vibiter-0.2.0-win64.zip' },
     { version: '0.1.1', date: '2026-12-11', expire: '2026-12-24', url: 'https://openms.top/download/Vibiter-0.1.1-win64.zip' },

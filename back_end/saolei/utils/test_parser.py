@@ -18,12 +18,16 @@ FRONTEND_FIXTURES = Path(__file__).resolve().parents[3] / 'front_end/cypress/fix
 class VibiterParserTests(SimpleTestCase):
     def test_real_versions_keep_their_software_mode_and_metadata_in_both_entry_points(self):
         cases = [
-            ('0.1.1_E_49.236_174_Anonymous.evf', 'Vibiter 0.1.1', 'e', 49236, 174, 'Anonymous'),
-            ('0.2.0_B_1.149_5_Anonymous.evf', 'Vibiter 0.2.0', 'b', 1148, 5, 'Rudeus'),
-            ('0.2.1_E_43.325_151_Anonymous.evf', 'Vibiter 0.2.1', 'e', 43324, 151, 'Rudeus'),
-            ('0.2.2_E_47.483_154_Anonymous.evf', 'Vibiter 0.2.2', 'e', 47483, 154, 'Rudeus'),
+            ('0.1.1_E_49.236_174_Anonymous.evf', 'Vibiter 0.1.1', 'e', 49236, 174, 'Anonymous', MS_TextChoices.State.OFFICIAL),
+            ('0.2.0_B_1.149_5_Anonymous.evf', 'Vibiter 0.2.0', 'b', 1148, 5, 'Rudeus', MS_TextChoices.State.OFFICIAL),
+            ('0.2.1_E_43.325_151_Anonymous.evf', 'Vibiter 0.2.1', 'e', 43324, 151, 'Rudeus', MS_TextChoices.State.OFFICIAL),
+            ('0.2.2_E_47.483_154_Anonymous.evf', 'Vibiter 0.2.2', 'e', 47483, 154, 'Rudeus', MS_TextChoices.State.OFFICIAL),
+            ('0.3.0_B_3.551_14_Anonymous.evf', 'Vibiter 0.3.0', 'b', 3550, 14, 'Pu Tian Yi(Hu Bei)', MS_TextChoices.State.OFFICIAL),
+            ('0.3.1_B_0.000_1_Anonymous.evf', 'Vibiter 0.3.1', 'b', 0, 1, 'HZM', MS_TextChoices.State.PLAIN),
+            ('0.5.0_B_2.091_13_Anonymous.evf', 'Vibiter 0.5.0', 'b', 2091, 13, 'Pu Tian Yi(Hu Bei)', MS_TextChoices.State.OFFICIAL),
+            ('0.5.1_I_14.376_67_Anonymous.evf', 'Vibiter 0.5.1', 'i', 14376, 67, 'Pu Tian Yi(Hu Bei)', MS_TextChoices.State.OFFICIAL),
         ]
-        for name, version, level, timems, bv, identifier in cases:
+        for name, version, level, timems, bv, identifier, state in cases:
             for metadata_only in [False, True]:
                 with self.subTest(name=name, metadata_only=metadata_only):
                     file = ContentFile((FRONTEND_FIXTURES / name).read_bytes(), name='renamed.evf')
@@ -38,14 +42,32 @@ class VibiterParserTests(SimpleTestCase):
                     self.assertEqual(result['timems'], timems)
                     self.assertEqual(result['bv'], bv)
                     self.assertEqual(result['identifier'], identifier)
-                    self.assertEqual(result['state'], MS_TextChoices.State.OFFICIAL)
+                    self.assertEqual(result['state'], state)
 
     def test_isolated_parser_preserves_vibiter_metadata(self):
-        name = '0.2.2_E_47.483_154_Anonymous.evf'
-        file = ContentFile((FRONTEND_FIXTURES / name).read_bytes(), name=name)
-        expected = MSVideoParser(file, skip_pluck=True)
-        actual = MSVideoParser(file, isolate=True, skip_pluck=True)
-        self.assertEqual(vars(actual), vars(expected))
+        for name in ['0.2.2_E_47.483_154_Anonymous.evf', '0.3.1_B_0.000_1_Anonymous.evf']:
+            with self.subTest(name=name):
+                file = ContentFile((FRONTEND_FIXTURES / name).read_bytes(), name=name)
+                expected = MSVideoParser(file)
+                actual = MSVideoParser(file, isolate=True)
+                self.assertEqual(vars(actual), vars(expected))
+
+
+class LegacyVideoParserTests(SimpleTestCase):
+    def test_existing_formats_keep_their_review_states_in_both_entry_points(self):
+        cases = [
+            ('Exp_FL_35.09_3BV=132_3BVs=3.76_Pu Tian Yi(Hu Bei).avf', MS_TextChoices.Software.AVF, MS_TextChoices.State.OFFICIAL),
+            ('Lin_Jin_Fan_Exp_60.623bv207.mvf', MS_TextChoices.Software.MVF, MS_TextChoices.State.PLAIN),
+            ('3819-Time-1616-NF-9469-32-20151031.rmv', MS_TextChoices.Software.RMV, MS_TextChoices.State.OFFICIAL),
+        ]
+        for name, software, state in cases:
+            for metadata_only in [False, True]:
+                with self.subTest(name=name, metadata_only=metadata_only):
+                    file = ContentFile((FRONTEND_FIXTURES / name).read_bytes(), name=name)
+                    parser_method = MSVideoParser.parse_video_metadata if metadata_only else MSVideoParser
+                    result = parser_method(file, skip_pluck=True)
+                    self.assertEqual(result['software'] if metadata_only else result.software, software)
+                    self.assertEqual(result['state'] if metadata_only else result.state, state)
 
 
 def abort_parser_process(command, **kwargs):
