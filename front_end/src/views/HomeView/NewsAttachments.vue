@@ -75,10 +75,11 @@ function sumRow(sum: EffNewsPayload): AttachmentRow {
 
 const rows = computed<AttachmentRow[]>(() => {
     const { event } = props;
-    if (event.category === 'pb' && 'derived' in event.payload) return event.payload.derived.map(derivedRow);
-    if (event.category === 'lsf' && 'changes' in event.payload) return event.payload.changes.map(topRow);
-    if (event.category === 'eff' && 'sum' in event.payload) return [sumRow(event.payload.sum)];
-    return [];
+    let items: AttachmentRow[] = [];
+    if (event.category === 'pb' && 'derived' in event.payload) items = event.payload.derived.map(derivedRow);
+    else if (event.category === 'lsf' && 'changes' in event.payload) items = event.payload.changes.map(topRow);
+    else if (event.category === 'eff' && 'sum' in event.payload) items = [sumRow(event.payload.sum)];
+    return items.filter(({ old, new: current }) => old?.text !== current?.text || old?.rank !== current?.rank);
 });
 </script>
 
