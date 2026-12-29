@@ -142,7 +142,7 @@ describe('<TournamentRanking />', () => {
         cy.intercept('GET', '**/api/tournament/user-ranking*', { body: { total: 0, data: [] } }).as('ranking');
         mountTournamentRanking();
         cy.wait('@ranking');
-        cy.contains('.base-table-empty', 'No tournament ranking data').should('have.attr', 'colspan', '8');
+        cy.contains('.base-table-empty', 'No tournament ranking data').should('have.attr', 'colspan', '9');
     });
 
     it('renders all nine weekly metrics and sorts each format without a format selector', () => {
