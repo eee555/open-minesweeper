@@ -1,12 +1,12 @@
 <template>
     <form ref="configForm" class="general-config" @submit.prevent="save">
-        <fieldset :disabled="disabled || saving" class="language-settings">
+        <fieldset class="language-settings">
             <details class="general-edit-rules" data-cy="general-text-rules">
                 <summary>{{ t('local.textRules') }}</summary>
                 <p>{{ t('local.textTiming') }}</p>
                 <p>{{ t('local.textValues', { nameLimit: tournamentTextLimits.name, descriptionLimit: tournamentTextLimits.description }) }}</p>
             </details>
-            <label>{{ t('local.defaultLanguage') }}<select v-model="defaultLanguage" :disabled="applicationFrozen" class="base-select" data-cy="default-language"><option v-for="language in languages" :key="language" :value="language">{{ tournamentLanguageLabel(language) }} ({{ language }})</option></select></label>
+            <label>{{ t('local.defaultLanguage') }}<select v-model="defaultLanguage" :disabled="disabled || saving || applicationFrozen" class="base-select" data-cy="default-language"><option v-for="language in languages" :key="language" :value="language">{{ tournamentLanguageLabel(language) }} ({{ language }})</option></select></label>
             <div class="language-list" data-cy="enabled-languages">
                 <span v-for="language in languages" :key="language" class="language-chip" :data-language="language">
                     {{ tournamentLanguageLabel(language) }} <code>{{ language }}</code>
@@ -42,7 +42,7 @@
                 </div>
             </fieldset>
             <section class="text-preview">
-                <label>{{ t('local.preview') }}<select v-model="previewLanguage" class="base-select" data-cy="preview-language"><option v-for="language in languages" :key="language" :value="language">{{ tournamentLanguageLabel(language) }} ({{ language }})</option></select></label>
+                <label>{{ t('local.preview') }}<select v-model="previewLanguage" :disabled="disabled || saving" class="base-select" data-cy="preview-language"><option v-for="language in languages" :key="language" :value="language">{{ tournamentLanguageLabel(language) }} ({{ language }})</option></select></label>
                 <div data-cy="text-preview">
                     <strong>{{ resolveTournamentTranslation(names, previewLanguage, defaultLanguage) || '--' }}</strong>
                     <div class="preview-description">
@@ -51,7 +51,7 @@
                 </div>
             </section>
         </fieldset>
-        <fieldset :disabled="disabled || saving || applicationFrozen">
+        <fieldset>
             <details class="general-edit-rules" data-cy="general-schedule-rules">
                 <summary>{{ t('local.scheduleRules') }}</summary>
                 <p>{{ t('local.scheduleTiming') }}</p>
@@ -59,8 +59,8 @@
             </details>
             <label data-cy="start-time">{{ t('prop.start_time') }}<ElDatePicker v-model="start" type="datetime" :disabled="disabled || saving || applicationFrozen" /></label>
             <label data-cy="end-time">{{ t('prop.end_time') }}<ElDatePicker v-model="end" type="datetime" :disabled="disabled || saving || applicationFrozen" /></label>
-            <label>{{ t('local.registrationMode') }}<select v-model="mode" class="base-select"><option value="fixed">{{ t('local.fixed') }}</option><option value="window">{{ t('local.window') }}</option></select></label>
-            <label v-if="mode === 'window'">{{ t('local.duration') }}<input v-model.number="minutes" class="base-input" type="number" min="1" step="1" required></label>
+            <label>{{ t('local.registrationMode') }}<select v-model="mode" :disabled="disabled || saving || applicationFrozen" class="base-select"><option value="fixed">{{ t('local.fixed') }}</option><option value="window">{{ t('local.window') }}</option></select></label>
+            <label v-if="mode === 'window'">{{ t('local.duration') }}<input v-model.number="minutes" :disabled="disabled || saving || applicationFrozen" class="base-input" type="number" min="1" step="1" required></label>
         </fieldset>
         <details class="general-edit-rules" data-cy="general-access-rules">
             <summary>{{ t('local.accessRules') }}</summary>

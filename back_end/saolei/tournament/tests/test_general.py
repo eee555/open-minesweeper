@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import Client, SimpleTestCase
+from django.test import Client, override_settings, SimpleTestCase
 from django.utils import timezone
 
 from config.text_choices import Tournament_TextChoices
@@ -16,6 +16,7 @@ from utils.exceptions import ExceptionToResponse
 from .base import TournamentTestCaseBase
 
 
+@override_settings(RATELIMIT_ENABLE=False, BAIDU_VERIFY_SKIP=True)
 class GeneralTestCase(TournamentTestCaseBase):
     def setUp(self):
         super().setUp()
@@ -85,6 +86,8 @@ class TestGeneral(GeneralTestCase):
         first = self.post('participant/supplement', self.registration(user_id=None, display_name='Alice'))
         again = self.post('participant/supplement', self.registration(user_id=None, display_name='Alice'))
         lower = self.post('participant/supplement', self.registration(user_id=None, display_name='alice'))
+        for response in (first, again, lower):
+            self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(first.json()['user_id'], 0)
         self.assertEqual(first.json()['id'], again.json()['id'])
         self.assertNotEqual(first.json()['id'], lower.json()['id'])

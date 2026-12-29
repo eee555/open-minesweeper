@@ -1,7 +1,7 @@
 import json
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import override_settings, SimpleTestCase
 from requests.exceptions import Timeout
 
 from config.text_choices import Tournament_TextChoices
@@ -30,6 +30,7 @@ class GeneralTextBatchTests(SimpleTestCase):
         self.assertEqual(error.exception.body['category'], 'illegal')
 
 
+@override_settings(BAIDU_VERIFY_SKIP=False)
 class TestGeneralCensorship(GeneralTestCase):
     def test_application_bundles_all_translations_and_labels_in_one_review(self):
         data = self.config(

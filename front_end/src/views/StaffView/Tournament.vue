@@ -1,9 +1,9 @@
 <template>
     {{ t('prop.tournamentId') }}
     &nbsp;
-    <ElInputNumber v-model="tournamentId" :min="0" :controls="false" />
+    <ElInputNumber v-model="tournamentId" :min="0" :controls="false" data-cy="tournament-query-id" />
     &nbsp;
-    <BaseButton @click="refreshTournamentInfo">
+    <BaseButton data-cy="tournament-query" @click="refreshTournamentInfo">
         {{ t('button.query') }}
     </BaseButton>
     <br>

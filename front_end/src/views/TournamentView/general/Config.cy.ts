@@ -96,6 +96,9 @@ describe('<GeneralConfig />', () => {
         cy.contains('label', 'Registration').find('select').should('be.disabled');
         cy.get('[data-cy=live-update]').should('be.checked').and('be.disabled');
         cy.get('[data-cy=allow-arbiter]').should('be.checked').and('be.disabled');
+        cy.get('[data-cy=general-schedule-rules] > summary').click();
+        cy.get('[data-cy=general-schedule-rules]').should('have.attr', 'open');
+        cy.get('[data-cy=general-schedule-rules] > p').first().should('be.visible');
         cy.get('[data-cy=general-columns]').should('not.exist');
         cy.contains('button', /^Save$/).should('be.disabled');
         cy.get('[aria-invalid=true]').should('not.exist');
@@ -287,8 +290,14 @@ describe('<GeneralConfig />', () => {
         cy.get('.general-config').find('input, textarea, select, button').each(($control) => {
             cy.wrap($control).should('be.disabled');
         });
-        cy.get('[data-cy=general-text-rules] > summary').click();
-        cy.get('[data-cy=general-text-rules] > p').first().should('be.visible');
+        for (const id of ['general-text-rules', 'general-schedule-rules', 'general-access-rules', 'general-arbiter-rules']) {
+            cy.get(`[data-cy=${id}]`).should('not.have.attr', 'open');
+            cy.get(`[data-cy=${id}] > summary`).click();
+            cy.get(`[data-cy=${id}]`).should('have.attr', 'open');
+            cy.get(`[data-cy=${id}] > p`).first().should('be.visible');
+            cy.get(`[data-cy=${id}] > summary`).click();
+            cy.get(`[data-cy=${id}]`).should('not.have.attr', 'open');
+        }
         cy.get('@saveConfig').should('not.have.been.called');
     });
 });
