@@ -250,7 +250,6 @@ digraph cache {
         get_tournament_list [label="/api/tournament/get_list"];
         get_tournament [label="/api/tournament/get"];
         set_tournament [label="/api/tournament/set"];
-        cancel_tournament [label="/api/tournament/cancel"];
         get_participant_list [label="/api/tournament/participants"];
         reset_participant [label="POST /api/tournament/participant/{id}/reset"];
         disqualify_participant [label="POST /api/tournament/participant/{id}/disqualify"];
@@ -265,6 +264,16 @@ digraph cache {
         create_weekly_participant [label="/api/tournament/weekly/participant"];
         get_weekly_eff_results [label="/api/tournament/weekly-eff/results"];
         create_weekly_eff_participant [label="/api/tournament/weekly-eff/participant"];
+        get_general_results [label="GET /api/tournament/general/results"];
+        get_general_task [label="GET /api/tournament/general/task"];
+        get_tournament_videos [label="GET /api/tournament/get_videos/tournament\ncursor + total"];
+        create_general [label="POST /api/tournament/general/new"];
+        configure_general [label="POST /api/tournament/general/set"];
+        create_general_participant [label="POST /api/tournament/general/participant\n/participant/supplement"];
+        register_general_identifier [label="POST /api/tournament/general/participant/identifier"];
+        save_general_result [label="POST /api/tournament/general/results"];
+        delete_general_participant [label="DELETE /api/tournament/general/participant/{id}"];
+        award_general [label="POST /api/tournament/general/award"];
         get_user_info [label="/api/userprofile/info/{user_id}"];
         get_user_info_bulk [label="/api/userprofile/infobulk"];
         get_user_info_updated [label="/api/userprofile/infoupdated"];
@@ -301,8 +310,8 @@ digraph cache {
         minigame_db [label="MiniGameBestScore"];
         identifier_db [label="Identifier"];
         userms_db [label="UserMS", width=3, height=3, fontsize=30];
-        tournament_db [label="Tournament\nGSCTournament\nWeeklyTournament", width=2.5, height=1.1];
-        participant_db [label="TournamentParticipant\nGSCParticipant\nWeeklyParticipant", width=2.8, height=1.1];
+        tournament_db [label="Tournament\nGSC / MiniGSC\nWeekly / WeeklyEff\nGeneralTournament", width=3, height=1.8];
+        participant_db [label="TournamentParticipant\nGSCParticipant / MiniGSCParticipant\nWeeklyParticipant / WeeklyEffParticipant\nGeneralParticipant", width=3.5, height=1.8];
         tournament_user_db [label="TournamentUser", width=2.2, height=0.8];
         userprofile_db [label="UserProfile", width=4, height=4, fontsize=40];
         email_otp_db [label="EmailVerifyRecord"]
@@ -362,6 +371,9 @@ digraph cache {
         update_best_score_on_weekly_eff_participant_delete [label="update_best_score_on_weekly_eff_participant_delete", width=4.0, height=0.8];
         remove_participant_cache_on_delete [label="remove_participant_cache_on_delete"];
         revoke_rank_score_on_participant_delete [label="revoke_rank_score_on_participant_delete", width=3.4, height=0.8];
+        ensure_tournament_user_on_participant_create [label="ensure_tournament_user_on_participant_create"];
+        capture_general_revoked_points [label="capture_general_revoked_points"];
+        preserve_general_participant_identity [label="preserve_general_participant_identity"];
     }
 
     subgraph task_nodes {
@@ -378,6 +390,8 @@ digraph cache {
         task_weekly_eff_finish [label="task_weekly_eff_finish\nend_time + 1 hour"];
         task_weekly_eff_refresh_best [label="task_weekly_eff_refresh_best"];
         task_disqualify_participant [label="task_disqualify_participant"];
+        task_general_award [label="task_general_award\nfinish_general"];
+        task_general_reweight [label="task_general_reweight\nreweight_general"];
         refresh_tournament_score_reference [label="APScheduler\nrefresh_tournament_score_reference"];
         rebuild_tournament_current_score_cache [label="manage.py\nrebuild_tournament_current_score_cache"];
     }
@@ -439,9 +453,6 @@ digraph cache {
     userprofile_db -> set_tournament;
     tournament_db -> set_tournament;
     set_tournament -> tournament_db;
-    userprofile_db -> cancel_tournament;
-    tournament_db -> cancel_tournament;
-    cancel_tournament -> tournament_db;
     tournament_db -> get_participant_list;
     participant_db -> get_participant_list;
     identifier_db -> get_participant_list;
@@ -534,6 +545,68 @@ digraph cache {
     captcha_db -> refresh_captcha;
     captcha_db -> get_email_captcha;
     get_email_captcha -> captcha_db;
+
+    // General result writes preserve replay associations and use the shared model signals.
+    tournament_db -> get_general_results [label="host/window permission read"];
+    participant_db -> get_general_results [label="whole result list"];
+    tournament_db -> get_general_task [label="host + task_id"];
+    task_db -> get_general_task [label="FK query"];
+    tournament_db -> get_tournament_videos [label="state / General live_update"];
+    video_db -> get_tournament_videos [label="select_related(video); cursor page + count"];
+    userprofile_db -> create_general [label="host SELECT FOR UPDATE"];
+    tournament_db -> create_general [label="pending quota check"];
+    create_general -> tournament_db [label="create PENDING"];
+    tournament_db -> configure_general [label="SELECT FOR UPDATE"];
+    participant_db -> configure_general [label="schedule change: exists"];
+    video_db -> configure_general [label="schedule change: exists"];
+    configure_general -> tournament_db [label="save config; no row_data rewrite"];
+    tournament_db -> create_general_participant [label="SELECT FOR UPDATE"];
+    participant_db -> create_general_participant [label="identity lookup"];
+    create_general_participant -> participant_db [label="get_or_create; shared post_save"];
+    tournament_db -> register_general_identifier [label="window + task conflict"];
+    participant_db -> register_general_identifier [label="read / save Arbiter FK"];
+    identifier_db -> register_general_identifier [label="verify + lock identifier"];
+    userprofile_db -> register_general_identifier [label="participant.user FK"];
+    userms_db -> register_general_identifier [label="create if missing"];
+    register_general_identifier -> identifier_db [label="bind_identifier"];
+    register_general_identifier -> participant_db [label="save arbiter_identifier"];
+    tournament_db -> save_general_result [label="host/state/task check; lock"];
+    participant_db -> save_general_result [label="existing identity only"];
+    save_general_result -> participant_db [label="replace rank / raw score / row_data"];
+    tournament_db -> delete_general_participant [label="host/NORMAL; lock after drain"];
+    participant_db -> delete_general_participant [label="read; recheck videos"];
+    video_db -> delete_general_participant [label="exists by user + tournament"];
+    delete_general_participant -> participant_db [label="delete if empty"];
+    tournament_db -> award_general [label="host/end/task check; lock"];
+    participant_db -> award_general [label="validate saved results"];
+    award_general -> task_db [label="enqueue current award task"];
+    award_general -> tournament_db [label="save task reference"];
+    tournament_db -> task_general_award [label="lock; current task / state"];
+    participant_db -> task_general_award [label="raw scores; external shares included"];
+    tournament_user_db -> task_general_award [label="ensure users; SELECT FOR UPDATE"];
+    task_general_award -> tournament_user_db [label="apply_general_points: full credit"];
+    task_general_award -> tournament_db [label="AWARDED in same transaction"];
+    task_general_award -> tournament_user_rank_cache [label="after commit: refresh_general_point_cache"];
+    task_general_award -> video_db [label="reveal_videos_for_tournament"];
+    tournament_db -> task_general_reweight [label="SELECT FOR UPDATE; old weight"];
+    participant_db -> task_general_reweight [label="frozen raw scores"];
+    tournament_user_db -> task_general_reweight [label="SELECT FOR UPDATE"];
+    task_general_reweight -> tournament_db [label="new weight"];
+    task_general_reweight -> tournament_user_db [label="apply_general_points: target difference"];
+    task_general_reweight -> tournament_user_rank_cache [label="after commit: refresh_general_point_cache"];
+    participant_db -> ensure_tournament_user_on_participant_create [label="post_save"];
+    ensure_tournament_user_on_participant_create -> tournament_user_db [label="created site user: get_or_create"];
+    participant_db -> capture_general_revoked_points [label="pre_delete"];
+    tournament_db -> capture_general_revoked_points [label="FK state / weight"];
+    participant_db -> capture_general_revoked_points [label="SUM raw scores before collector deletes"];
+    capture_general_revoked_points -> revoke_rank_score_on_participant_delete [label="actual credited points in memory"];
+    userprofile_db -> preserve_general_participant_identity [label="pre_delete"];
+    participant_db -> preserve_general_participant_identity [label="General identities; all-participant name collision query"];
+    tournament_db -> preserve_general_participant_identity [label="lock; hosted tournament IDs"];
+    preserve_general_participant_identity -> participant_db [label="stable deleted display_name"];
+    preserve_general_participant_identity -> participant_cache [label="on_commit: remove_user"];
+    preserve_general_participant_identity -> tournament_user_rank_cache [label="on_commit: remove_user"];
+    preserve_general_participant_identity -> tournament_cache [label="on_commit: refresh hosted tournaments"];
 
     // tournament finish tasks
     task_db -> task_gsc_finish [label="status/read"];
@@ -674,7 +747,7 @@ digraph cache {
     video_db -> checkin_video_before_create [label="pre_save"];
     video_db -> checkin_video_before_create [label="O2O read"];
     participant_cache -> checkin_video_before_create [label="read"];
-    tournament_db -> checkin_video_before_create [label="query read"];
+    tournament_db -> checkin_video_before_create [label="query; AVF select_subclasses / allow_arbiter"];
     checkin_video_before_create -> video_db [label="write field"];
 
     video_db -> add_created_video_to_checked_tournaments [label="post_save"];
@@ -693,7 +766,7 @@ digraph cache {
 
     participant_db -> update_cache_on_participant_save [label="post_save"];
     participant_cache -> update_cache_on_participant_save [label="read"];
-    tournament_db -> update_cache_on_participant_save [label="FK/m2m read"];
+    tournament_db -> update_cache_on_participant_save [label="FK/subclass allow_arbiter; m2m read"];
     identifier_db -> update_cache_on_participant_save [label="FK read"];
     video_db -> update_cache_on_participant_save [label="query read"];
     update_cache_on_participant_save -> participant_cache [label="write/delete"];
@@ -763,7 +836,59 @@ digraph cache {
 
 结算、积分、best 和取消资格任务共用单 worker 串行执行；人工重算和缓存重建应避开这些写任务。取消资格只删除对应报名并撤回本人积分，不重排其他选手；后续任务重新查询现存报名，重复取消不重复扣分。未来增加 worker 或允许人工维护并行时，须重新评估跨场积分与 best 一致性。
 
-三个赛种的结束任务最早在原 `end_time + 1 小时` 执行，期间保留 NORMAL 和报名缓存；GSC 重启同样遵守该下限。这里只缓冲截止前已经进入保存流程的上传，不延长比赛/个人窗口，不改变积分衰减时间。异常保存超过一小时仍可能交错；个人窗口过后重置报名也不额外等待在途上传，本次不增加在途计数或结算锁。
+自动结算赛种的结束任务最早在原 `end_time + 1 小时` 执行，期间保留 NORMAL 和报名缓存；GSC 重启同样遵守该下限。这里只缓冲截止前已经进入保存流程的上传，不延长比赛/个人窗口，不改变积分衰减时间。报名重置与取消另按下方准入机制等待在途上传。
+
+### General 自定义比赛
+
+名称、描述及成绩列 label 在写入前合并 JSON 审查，更新时跳过未变文本；新建站外参赛者的姓名单独审查，重复补建不重审。拒绝或审查服务异常均在模型保存前退出，不触发缓存同步；row_data 的字符串和单元格 text 不审查。费用及超长分段规则见 `back_end/saolei/tournament/general/README.md`。
+
+General 复用两个 NORMAL hash，不单独缓存 row_data 或名次/原始分。公开报名输出不含 rank、rank_score、row_data；五类自定义成绩通过独立 results 接口读取。General 的 live_update 只开放本场主办方提前取数，不解除录像隐藏。整场导出改为 VideoFullOut 游标分页，返回 total；前端每页间隔至少一秒，每次重新获取，失败丢弃本次部分数据。其他赛种仍只在 AWARDED 公开整场导出。
+
+正常报名及赛后补建复用保存信号：站内创建 TournamentUser、同步用户报名缓存并在创建事务内回填既有录像；站外不进该缓存，不匹配全部无主录像。站内 display_name 在库中为 NULL，报名及成绩 API 仍输出空字符串，不改变缓存结构；父表普通 `(tournament, display_name)` 唯一约束保证同场站外名称唯一，并保留 `(tournament, user)` 约束。名称、描述、赛程、报名形式、个人时长、live_update、allow_arbiter 在审核通过后冻结；NORMAL 的配置修改仅允许列定义，更新比赛缓存，但不读取或重写既有 row_data。成绩单行保存不回填录像、不发积分、不更新 best 或报名缓存。NORMAL 即使已结束也不设 TTL，不通过清缓存公开录像。
+
+allow_arbiter 作为比赛公共布尔属性出现在缓存和 TournamentOut 顶层，只有 General 存数据库字段（默认 False）；GSC/小金羊杯固定 True，竞速/效率固定 False。General 关闭时，注册 Arbiter 标识在绑定前返回 403。AVF 实时 checkin 在准入锁内对原本要查的比赛批量 select_subclasses，并按该属性排除禁用比赛，不为每场单独查库；非 AVF 保持原父表查询。报名回填有 Arbiter FK 时会定向子类检查该属性，必要时额外查询子表，禁用时不读取标识文本、不关联 AVF。禁止的是本场收集，普通录像上传不受影响。
+
+手动颁奖任务在同一数据库事务中按冻结原始分向上取整发放实际积分并进入 AWARDED，之后刷新积分 zset 和公开录像。AWARDED 后改权重任务重新读旧 weight，按新旧目标积分差额更新 TournamentUser 并保存新 weight；原始 rank_score 不变。两类任务共用现有单 worker。提交后失败不重复发分，重跑幂等收尾或按当前数据重建缓存。重启旧改权重任务仍代表重新提交旧目标，不按请求时间拒绝。
+
+账号删除在 tournament 信号中保留 General 记录和原始成绩、生成本场不重名的注销名称，提交后清理旧 user_id 的报名及积分缓存，刷新失去主办方的比赛缓存。维护删除 AWARDED General 记录时，先用删除前的完整原始分总和计算实际撤分；正常 NORMAL 删除不撤回尚未发放的原始分。详见[信号触发关系](./signals.md)与[自定义比赛指南](../general-tournament.md)。
+
+### 比赛上传准入与管理操作
+
+| key | 数据及生命周期 |
+| --- | --- |
+| `tournament:admission:pause:{tournament_id}` | 整场暂停的 Redis Lock 所有权令牌，供取消和 General 手动颁奖使用；故障时改存无 TTL 的 `failed` 哨兵。 |
+| `tournament:admission:pause:{tournament_id}:user:{user_id}` | 本场对应选手的暂停令牌，供删除或重置报名使用；故障时改存无 TTL 的 `failed` 哨兵，不暂停同场其他选手或其他比赛。 |
+
+暂停只增加独立控制键，不提前删除 `tournament:normal` 或报名列表，所以命中暂停的录像不会被误当作普通上传。普通租期 60 秒，每 20 秒续期；管理进程异常退出后自动过期。准入在读取比赛报名后、取得锁后分别检查控制键。实际上传持有整场及用户级 `filelock.ReadWriteLock` 共享锁，覆盖录像、比赛关联、数据库提交及同步回调；不是用 Redis 租约证明上传已完成。共享上传可并行，不因读者同时进入而返回冲突；无比赛命中不获取比赛锁，未命中不回落数据库。
+
+删除先暂停目标选手，取消仅允许管理员调用并先暂停整场，再等待相应独占锁，当前等待上限 10 秒，与普通上传 uWSGI 请求预算一致。排空后才开启数据库事务，重新检查权限、状态、时间和实际录像关联；删除发现录像返回 403。超时返回 409，不删除报名、不改状态、不创建取消任务，解除本次暂停；新命中的上传在暂停期间立即收到可重试 409，已经准入的上传继续完成。管理侧 uWSGI/Nginx/前端超时分别为 20/22/25 秒，部署时须一同更新。
+
+成功提交后先同步相应缓存再解除暂停。数据库提交后回调失败不能视作回滚：准入作用域会重新读当前数据库，修复对应比赛或报名缓存。同步失败、续期失败、退出时所有权校验失败（含租约丢失）或释放失败，均在原暂停键写入无 TTL 的 `failed` 故障哨兵；即使旧令牌已过期或已被其他请求持有，也会关闭该范围并使原租约失效，旧持有者不能续期或删除故障哨兵。暂停相关写入后执行 `rebuild_tournament_cache` 修复；命令仅解除无 TTL 的失败标记，不清除正在续期的正常操作。正常拒绝、事务回滚和等锁超时仅在租约正常时恢复准入。比赛与选手的正常缓存更新不会覆盖暂停键。
+
+```dot
+digraph tournament_admission {
+    rankdir=LR;
+    upload [label="上传 / 导入 / 报名回填"];
+    participants [label="报名缓存", shape=cylinder];
+    pause [label="比赛或选手暂停键", shape=cylinder];
+    shared [label="整场 + 选手共享准入"];
+    videos [label="录像及比赛关联提交", shape=cylinder];
+    management [label="删除 / 取消"];
+    drain [label="等待对应独占准入\n最多 10 秒"];
+    recheck [label="事务内复核及修改数据库"];
+    sync [label="同步缓存，再解除暂停"];
+    upload -> participants [label="checkin_with_admission"];
+    participants -> pause [label="admission_paused"];
+    pause -> shared [label="未暂停"];
+    shared -> videos [label="resource_scope"];
+    management -> pause [label="pause_admission"];
+    management -> drain [label="tournament_admission"];
+    videos -> drain [label="在途上传退出"];
+    drain -> recheck;
+    recheck -> sync [label="synchronize_admission"];
+    sync -> pause [label="释放本次令牌"];
+}
+```
 
 自定义 pluck 纪录仅存 Redis。录像保存、删除和批量状态更新在事务提交后比较当前缓存；只有失效录像保持的分类才从剩余合格 `VideoModel` 补位，回滚不发布。更新失败记录日志，不阻断其他提交回调；不加 WATCH、锁或自动重试，异常纪录由管理员修复。
 
@@ -790,12 +915,12 @@ digraph cache {
 | `effranking` | `effranking:path:{stat}` | zset | `stat = {b/i/e/sum}_{path/cpath/epath}`；`member = player_id`，score 为原始值，升序。各指标独立选优，0 有效，NULL 缺失；对应三级别齐备才入合计。 |
 | `customranking` | `customranking:pluck:{level}:rank` | zset | `member = player_id`；`score = pluck`，当 `pluck == 0` 时使用 `timems - MAX_TIMEMS` 降低 0 碰撞风险。 |
 | `customranking` | `customranking:pluck:{level}:detail` | hash | `field = player_id`；JSON 包含 `video_id`、`timems`、`upload_time`。展示用的模式和 3BV 通过录像缓存补全；排序 zset 保持原编码。 |
-| `tournament` | `tournament:normal` | hash | `field = tournament_id`；`value = CachedTournament JSON`，包含 `id`、`state`、`subclass`、`host_id`、`start_time`、`end_time`、`data`。GSC 和小金羊杯 data 为 `order`、`token`；竞速赛为 `year`、`week`、`tournament_format`；效率赛为 `year`、`week`，不含 format。 |
+| `tournament` | `tournament:normal` | hash | `field = tournament_id`；`CachedTournament JSON` 保存 `id/state/subclass/host_id/start_time/end_time/live_update/allow_arbiter/weight/data`。allow_arbiter 必填，部署后需显式重建旧缓存。GSC/小金羊杯 data 为 `order/token`，竞速为 `year/week/tournament_format`，效率为 `year/week`；General 为多语言 `name/description`、`row_type`、`registration_mode`、`participant_duration`，不含共用 `_token`。 |
 | `tournament` | `tournament:normal:participants` | hash | `field = user_id`；`value = list[CachedNormalParticipant] JSON`，每项包含 `id`、`token`、`arbiter_identifier`、`tournament`、`start_time`、`end_time`。 |
 | `tournament` | `tournament:minigsc:publicize:{tournament_id}` | hash | `field = user_id`；`value = 1` 表示参赛者选择在主办方网站公开成绩，`0`/缺失表示不公开。只在比赛期间由本人写入，不入库；公开接口按届读取全体参赛者选择，比赛移出缓存或参赛者删除时清理。 |
 | `tournament` | `tournament:user:score_current` | zset | `member = user_id`；`score = score_current × tournament_score_decay_factor(last_updated, 缓存时间基准)`；所有成员使用同一时间基准。数据库 `score_current = 0` 时不写入。 |
 | `tournament` | `tournament:user:score_current:last_updated` | string | 带时区的 ISO datetime；当前积分 zset 的年度统一锚点，正常为当年 1 月 1 日 00:00 UTC。由年度 APScheduler 任务更新；普通积分发放不推进。调度任务延迟时继续统一使用旧锚点。 |
-| `tournament` | `tournament:user:score_total` / `gsc_total` / `gsc_best` / `minigsc_total` / `minigsc_best` / `weekly_total` / `weekly_{classic,nf,qwc,qwc_nf}_{total,best}` / `weekly_eff_total` / `weekly_eff_best` | zset | `member = user_id`；score 为对应字段值，total 默认 0 不入榜，GSC/小金羊杯/竞速 best 默认整数哨兵、效率 best 默认 NULL 不入榜。GSC 和小金羊杯 best 分别编码各自 37 局和 18 局成绩，互不合并；竞速四套 best 分别编码成绩及年/周；效率 best 直接存原始浮点成绩，不编码年/周。 |
+| `tournament` | `tournament:user:score_total` / `general_total` / `gsc_total` / `gsc_best` / `minigsc_total` / `minigsc_best` / `weekly_total` / `weekly_{classic,nf,qwc,qwc_nf}_{total,best}` / `weekly_eff_total` / `weekly_eff_best` | zset | `member = user_id`；score 为对应字段值，total 默认 0 不入榜。General 存实际已入账整数积分，不是原始 rank_score，不设 best。GSC/小金羊杯/竞速 best 默认整数哨兵、效率 best 默认 NULL 不入榜；效率 best 直接存原始浮点成绩，不编码年/周。 |
 | `article` | `articles` | list | 文章目录项字符串，来自 `assets/article` 或静态目录下的文章文件。 |
 | `news` | `news:queue:all:v2` | list | general 独立保存主新闻，不含分项附加数据，最多 100 条。 |
 | `news` | `news:queue:pb:v2` | list | PB 主新闻及 8/12 项衍生附加数据，最多 100 条。 |
@@ -806,7 +931,7 @@ digraph cache {
 
 新闻门槛、候选及附加信息统一见 `back_end/saolei/news/README.md`。部署切换到空的 v2 队列，不迁移旧新闻；更新全部发布进程后，旧 `news:events:v1`、`news:idx:all:v1`、`news:idx:cat:{pb,lsf,eff}:v1` 等待已有 TTL 清理或按这些准确 key 手动删除，不通配清空其他新闻数据。
 
-`TournamentUser` 是比赛积分持久化汇总表，Redis 用 17 个 zset 排序；total 降序，GSC、小金羊杯、四种竞速赛制和效率 best 均升序。站内用户创建任意已支持赛种的 participant 时，信号在当前数据库事务内补建 `TournamentUser`，删除报名不删除该用户汇总。匿名用户数据库为 NULL，API 输出 user_id=0，不进入积分排行。竞速每周仅一场，format 为经典 `c`、NF `n`、强无猜 `q` 或强无猜NF `f`，各自维护 total/best；`weekly_total` 是四个分项总积分之和。仅更新比赛所属赛制，不按录像是否同时满足其他赛制重复发分或刷新 best。
+`TournamentUser` 是比赛积分持久化汇总表，Redis 用 18 个 zset 排序；total 降序，GSC、小金羊杯、四种竞速赛制和效率 best 均升序。站内用户创建任意已支持赛种的 participant 时，信号在当前数据库事务内补建 `TournamentUser`，删除报名不删除该用户汇总。匿名用户数据库为 NULL，API 输出 user_id=0，不进入积分排行。竞速每周仅一场，format 为经典 `c`、NF `n`、强无猜 `q` 或强无猜NF `f`，各自维护 total/best；`weekly_total` 是四个分项总积分之和。仅更新比赛所属赛制，不按录像是否同时满足其他赛制重复发分或刷新 best。
 
 GSC、竞速及效率 finish 任务先补齐用户汇总，再清理无录像参赛者、刷新成绩和名次、设为 AWARDED、批量公开录像，并排队独立的积分和 best 任务。结束任务不早于原 end_time 后一小时，个人时间窗口和积分衰减仍使用原结束时间。worker 单进程串行，后续两项任务没有顺序依赖；人工重算、缓存重建避免与其重叠。积分按新旧 rank_score 差额修正，批量写库，提交后批量刷新相关 zset。
 
@@ -826,7 +951,7 @@ participant 删除时，`revoke_rank_score_on_participant_delete` 在删除事�
 
 `common.apscheduler.refresh_tournament_score_reference` 在每年 1 月 1 日 00:00 UTC 调用 `TournamentCache.refresh_tournament_score_reference`，使用 `ZUNIONSTORE` 权重将当前积分 zset 整体折算到新锚点，并在同一 Redis 事务中设置锚点；其他排行和数据库不变。同一年重复执行无副作用。调度器启动时也执行一次，补齐跨年停机；尚未补齐时，结算仍沿用旧锚点，不会混用年份。读取旧锚点、整体折算及设置新锚点采用 `WATCH` / `MULTI` / `EXEC`，与结算写入并发时保持一致。
 
-`rebuild_tournament_current_score_cache` 从数据库按当年年初锚点重算并原子替换当前积分 zset 和锚点，不改其他 16 个排行或数据库；并发缓存写入触发重试，提交前仍可读旧榜。重算期间暂停积分结算和历史修正；`rebuild_tournament_user_cache` 清理并分批重建全部 17 个 zset 和锚点，期间暂停其他排行写入。非空当前积分 zset 缺少锚点时报错，显式重建，不做数据库 fallback。
+`rebuild_tournament_current_score_cache` 从数据库按当年年初锚点重算并原子替换当前积分 zset 和锚点，不改其他 17 个排行或数据库；并发缓存写入触发重试，提交前仍可读旧榜。重算期间暂停积分结算和历史修正；`rebuild_tournament_user_cache` 清理并分批重建全部 18 个 zset 和锚点，期间暂停其他排行写入。非空当前积分 zset 缺少锚点时报错，显式重建，不做数据库 fallback。
 
 每批排行缓存更新按字段汇总：每个 zset 最多执行一次多成员 `ZADD` 和一次多成员 `ZREM`，分别写入非默认分数与移除默认分数成员，不再为每个用户单独排入命令。缓存重建按 `batch_size` 分批读取。
 
@@ -890,9 +1015,9 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 | 录像最近变更 | 保存、扩展标识变更、删除及 `videos_bulk_changed`，提交后发布 | APScheduler 每小时直接执行 `common.apscheduler.cleanup_video_updates`，清除过期且不属于最近 1000 条的索引和快照；初始为空，无历史回填。 |
 | 效率 Thrp / NF IOE / TPE / Path 排行 | `effranking.signals` 与批量 services，提交后更新 | `rebuild_eff_ranks --ranking-name thrp/nf_ioe/tpe/path` 指定大榜重建；管理员对应大榜的 `admin/rebuild_record` 修复单项，sum 仅从个人 hash 重算。 |
 | 自定义 pluck 排行 | `customranking.services.sync_video` 提交后增量更新或按需补位；批量状态变更显式调用 add/remove service | `manage.py rebuild_custom_pluck_cache` 从 `VideoModel` 直接选优重建；正常部署保留原有 Redis 数据，无需重建。 |
-| NORMAL 比赛 | `TournamentCache.update_tournament` | `manage.py rebuild_tournament_cache` 显式查询 `NORMAL` GSC、竞速及效率打卡赛并重建。 |
+| NORMAL 比赛 | `TournamentCache.update_tournament` | `manage.py rebuild_tournament_cache` 查询全部 `NORMAL` 子类，含 General，并重建。 |
 | NORMAL 参赛关系 | `TournamentCache.update_participant` / `remove_participant` | `manage.py rebuild_tournament_cache` 按 `user_id` 分组重建。 |
-| 比赛积分排行 | `TournamentCache.update_tournament_user` / `update_tournament_users`；APScheduler 年度锚点更新 | `manage.py rebuild_tournament_user_cache` 重建全部 17 个 zset；`manage.py rebuild_tournament_current_score_cache` 原子重算当前积分 zset 和年度锚点。 |
+| 比赛积分排行 | `TournamentCache.update_tournament_user` / `update_tournament_users`；APScheduler 年度锚点更新 | `manage.py rebuild_tournament_user_cache` 重建全部 18 个 zset（含 general_total）；`manage.py rebuild_tournament_current_score_cache` 原子重算当前积分 zset 和年度锚点。 |
 | common 摘要 | 对应 API 内部 `cache.set` | TTL 到期自动失效。 |
 | 勋章图鉴 | 静态代码规则 | 无目录缓存、数据库定义表或初始化写入；规则随代码发布。 |
 | 勋章状态 | 佩戴列表、佩戴中的公开授予或扫描状态改变后，提交时读取最新摘要写 `medal:display:v4:{user_id}` | 缺键按需批量回填展示，不扫描录像；摘要删除提交后删键。`manage.py enqueue_medal_backfill` 默认给未扫描玩家入队，使用 `--all` 时也包括已扫描玩家。 |

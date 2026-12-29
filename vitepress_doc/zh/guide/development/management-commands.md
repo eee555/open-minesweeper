@@ -370,7 +370,7 @@ python manage.py rebuild_top_soft_ranks
 
 位置：`tournament/management/commands/rebuild_tournament_cache.py`
 
-清空并重建 `tournament:normal` 和 `tournament:normal:participants`，包含 `NORMAL` 状态的金羊杯、小金羊杯、竞速打卡赛、效率打卡赛及其参赛关系。小金羊杯的成绩公开选择只存 Redis，不在此命令重建范围。执行时暂停报名及比赛状态写入，避免全量重建覆盖增量更新。
+清空并重建 `tournament:normal` 和 `tournament:normal:participants`，包含 `NORMAL` 状态的全部比赛子类及其参赛关系（包括 General 自定义比赛）。完成后解除准入缓存同步失败留下的无 TTL 暂停键，不清除仍在续期的正常暂停。小金羊杯的成绩公开选择只存 Redis，不在此命令重建范围。执行时暂停上传、报名及比赛状态写入，避免全量重建覆盖增量更新。
 
 ```bash
 python manage.py rebuild_tournament_cache
@@ -522,6 +522,8 @@ python manage.py refresh_video_counts
 
 同步重算指定比赛的成绩、排名、积分和参赛用户的历史最佳成绩，无需后台 worker。只接受已颁奖且有结束时间的 GSC、小金羊杯、竞速打卡赛或效率打卡赛。竞速支持经典、NF、强无猜、强无猜NF 四种赛制，分别筛选录像并更新所属赛制的积分和 best。
 
+General 自定义比赛不接入此命令：成绩由主办方提交，不从录像重算，也不重新按名次发分；AWARDED 后的预算调整走管理员改权重任务。
+
 命令按有效录像重算成绩，按新旧积分差额修正累计积分，并同步 Redis；不会重复累计积分或回退最后计分时间。执行期间避免修改该届录像、参赛者，并暂停相关用户的积分结算。数据库写入在一个事务内，失败会回滚；Redis 不随数据库回滚，排除故障后需重跑以恢复一致性。
 
 重算规则按比赛类型及成绩来源区分。竞速打卡赛及 GSC 的录像来源成绩只统计现存且符合计分条件的录像，已删除录像的成绩贡献作废，由剩余录像或赛制默认值补位。竞速保留 2 高 5 中及 60/240 秒上限，NF 按 `flag=0` 筛选，强无猜按 `mode='06'` 筛选；普通经典/强无猜均包含各自 NF。GSC 的 `manual_scores=true` 按参赛者设置，保留其 9 项手工成绩，不从部分/空录像重算，但仍参与全场排名及积分更新；录像来源只统计符合模式、级别与 3BV 条件的 OFFICIAL 录像。小金羊杯规则相同，但只取 10B+5I+3E 共 18 条录像，写入三个 JSON 字段（完整录像 ID 与成绩）及独立的 `t18` / `minigsc_total` / `minigsc_best`，不修改 GSC 的 37 局成绩与纪录。手工补录的成绩来自站外录像，接口提交 10/5/3 条成绩、不接受录像 ID，服务端统一把录像 ID 写入 `0` 并计算首末与求和。匿名选手共同排名但不获得积分。
@@ -542,6 +544,8 @@ python manage.py refresh_tournament_scores 123
 位置：`tournament/management/commands/refresh_tournament_user_stats.py`
 
 补齐已颁奖比赛参赛者缺失的 `TournamentUser`，刷新历史总分、GSC/小金羊杯/竞速/效率分项积分与历史 best，并同步 Redis。竞速的经典/NF/强无猜/强无猜NF 总积分和 best 分别重建，`weekly_total` 汇总四个赛制；不会把经典赛里的 NF 成绩另记为 NF 赛制纪录。效率 best 的年/周分字段重建，不做浮点编码。不修改实时 `score_current`。运行时避免与结算或取消资格任务重叠。
+
+General 的 `general_total` 也参与重建：按各 AWARDED 比赛当前 weight、整场冻结原始分及逐人向上取整公式计算实际积分，包含站外选手分母，但只汇总站内用户。不能直接 SUM General 的原始 rank_score；不改变已保存的行成绩或比赛 weight。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |

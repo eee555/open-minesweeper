@@ -4,9 +4,8 @@ from django.tasks import task, TaskResultStatus
 from django.utils import timezone
 
 from config.text_choices import Tournament_TextChoices
-from tournament.events import tournament_awarded
 from tournament.models import MiniGSCTournament
-from tournament.services import delete_participants_without_videos, ensure_tournament_users, reveal_videos_for_tournament
+from tournament.services import delete_participants_without_videos, ensure_tournament_users, publish_automatic_tournament_award, reveal_videos_for_tournament
 from tournament.tasks import task_award_tournament
 from tournament.utils import TOURNAMENT_FINISH_DELAY
 from .services import refresh_minigsc_best_scores, refresh_minigsc_scores_and_ranks
@@ -43,6 +42,8 @@ def helper_minigsc_finish_tournament(tournament: MiniGSCTournament):
 def _task_minigsc_finish_impl(minigsc_order: int):
     logger.info(f'MiniGSC#{minigsc_order} 结算任务开始')
     tournament = MiniGSCTournament.objects.get(order=minigsc_order)
+    if tournament.state == Tournament_TextChoices.State.CANCELLED:
+        return {'skipped': 'cancelled'}
     try:
         logger.info(
             f'MiniGSC#{tournament.order} 结算开始，比赛#{tournament.id}，'
@@ -56,13 +57,8 @@ def _task_minigsc_finish_impl(minigsc_order: int):
         result = refresh_minigsc_scores_and_ranks(tournament)
         result['tournament_users'] = tournament_user_count
         result['deleted_participants'] = deleted_participants
-        if tournament.state != Tournament_TextChoices.State.AWARDED:
-            tournament.state = Tournament_TextChoices.State.AWARDED
-            tournament.save(update_fields=['state'])
-            tournament_awarded.send_robust(sender=MiniGSCTournament, tournament_id=tournament.id)
-            logger.info(f'MiniGSC#{tournament.order} 状态已切换为 AWARDED')
-        else:
-            logger.info(f'MiniGSC#{tournament.order} 状态已是 AWARDED，跳过状态切换')
+        if not publish_automatic_tournament_award(tournament):
+            return {'skipped': 'cancelled'}
         result['revealed_videos'] = reveal_videos_for_tournament(tournament)
         logger.info(f'MiniGSC#{tournament.order} 录像公开完成，数量 {result["revealed_videos"]}')
         logger.info(f'MiniGSC#{tournament.order} 结算完成，结果 {result}')

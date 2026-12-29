@@ -550,6 +550,7 @@ export default {
         },
     },
     tournament: {
+        busy: '比赛有其他操作正在处理，请稍后重试。',
         downloadAll: '下载全部录像',
         endsBy: '结束时间',
         host: '主办方',

@@ -20,6 +20,7 @@ from msuser.api import router as msuser_router
 from news.api import router as news_router
 from speedranking.api import router as speedranking_router
 from tournament.api import router as tournament_router
+from tournament.general.api import router as tournament_general_router
 from tournament.gsc.api import router as tournament_gsc_router
 from tournament.minigsc.api import router as tournament_minigsc_router
 from tournament.weekly.api import router as tournament_weekly_router
@@ -52,6 +53,7 @@ api.add_router('/speedranking/', speedranking_router)
 api.add_router('/effranking/', effranking_router)
 api.add_router('/minigame/', minigame_router)
 api.add_router('/tournament/', tournament_router)
+api.add_router('/tournament/general/', tournament_general_router)
 api.add_router('/tournament/gsc/', tournament_gsc_router)
 api.add_router('/tournament/minigsc/', tournament_minigsc_router)
 api.add_router('/tournament/weekly/', tournament_weekly_router)

@@ -207,7 +207,6 @@ digraph cache {
         get_tournament_list [label="/api/tournament/get_list"];
         get_tournament [label="/api/tournament/get"];
         set_tournament [label="/api/tournament/set"];
-        cancel_tournament [label="/api/tournament/cancel"];
         get_participant_list [label="/api/tournament/participants"];
         reset_participant [label="POST /api/tournament/participant/{id}/reset"];
         disqualify_participant [label="POST /api/tournament/participant/{id}/disqualify"];
@@ -395,9 +394,6 @@ digraph cache {
     userprofile_db -> set_tournament;
     tournament_db -> set_tournament;
     set_tournament -> tournament_db;
-    userprofile_db -> cancel_tournament;
-    tournament_db -> cancel_tournament;
-    cancel_tournament -> tournament_db;
     tournament_db -> get_participant_list;
     participant_db -> get_participant_list;
     identifier_db -> get_participant_list;

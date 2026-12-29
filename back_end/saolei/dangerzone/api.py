@@ -17,7 +17,8 @@ from config.text_choices import Tournament_TextChoices
 from config.tournaments import TournamentWeights
 from identifier.models import Identifier
 from identifier.services import bind_identifier, set_safe, unbind_identifier
-from tournament.models import GSCTournament, WeeklyEffTournament, WeeklyTournament
+from tournament.general.services import finish_general
+from tournament.models import GeneralTournament, GSCTournament, WeeklyEffTournament, WeeklyTournament
 from tournament.weekly.tasks import _task_weekly_finish_impl
 from tournament.weekly_eff.tasks import task_weekly_eff_finish
 from userprofile.models import UserProfile
@@ -326,6 +327,42 @@ def create_weekly_eff_tournament(request, data: CreateWeeklyEffTournamentSchema)
 def finish_weekly_eff_tournament(request, data: IdIn):
     """- local_only"""
     return task_weekly_eff_finish.call(data.id)
+
+
+class CreateGeneralTournamentSchema(Schema):
+    host_id: int
+    start_time: datetime
+    end_time: datetime
+
+
+@api.post('/create_general_tournament')
+@local_only
+def create_general_tournament(request, data: CreateGeneralTournamentSchema):
+    """- local_only"""
+    tournament = GeneralTournament.objects.create(
+        host_id=data.host_id, start_time=data.start_time, end_time=data.end_time,
+        name={'zh': '自定义测试比赛', 'en': 'Custom test tournament'}, description={'zh': '测试规则', 'en': 'Test rules'},
+        row_type=[{'key': 'result', 'label': 'Result', 'type': 'number'}],
+        state=Tournament_TextChoices.State.NORMAL, weight=101, _token='TEST1',
+    )
+    return {'id': tournament.id}
+
+
+@api.post('/finish_general_tournament')
+@local_only
+def finish_general_tournament(request, data: IdIn):
+    """- local_only"""
+    tournament = GeneralTournament.objects.get(pk=data.id)
+    if tournament.task_id is None or tournament.task.status != TaskResultStatus.READY:
+        raise HttpError(409, 'The General award task must be ready.')
+    tournament.task.claim('dangerzone')
+    try:
+        result = finish_general(tournament.id, tournament.task_id)
+    except Exception as error:
+        tournament.task.set_failed(error)
+        raise
+    tournament.task.set_successful(result)
+    return result
 
 
 @api.post('/create_identifier')

@@ -18,6 +18,7 @@ from identifier.utils import verify_identifier
 from tournament.gsc.decorators import GSC_admin_required
 from tournament.models import GSCParticipant, GSCTournament
 from tournament.schema import ParticipantOutBase
+from tournament.services import participant_registration_transaction
 from userprofile.decorators import admin_csrf_required, login_required_error
 from userprofile.models import UserProfile
 from userprofile.utils import has_identity_access
@@ -256,20 +257,13 @@ def create_gsc_participant(request: HttpRequest, data: GSCOrderIn = Form(...)): 
     if not has_identity_access(user):
         return identity_access_required_response()
     tournament = get_object_or_404(GSCTournament, order=data.order)
-    if tournament.state != Tournament_TextChoices.State.NORMAL or tournament.end_time is None or timezone.now() >= tournament.end_time:
-        return HttpResponseForbidden()
-    if not tournament._token:
-        return HttpResponseForbidden()
-
-    GSCParticipant.objects.get_or_create(
-        tournament=tournament,
-        user=user,
-        defaults={
-            'token': tournament._token,
-            'start_time': tournament.start_time,
-            'end_time': tournament.end_time,
-        },
-    )
+    with participant_registration_transaction(tournament, user.id) as tournament:
+        if tournament.state != Tournament_TextChoices.State.NORMAL or tournament.end_time is None or timezone.now() >= tournament.end_time or not tournament._token:
+            return HttpResponseForbidden()
+        GSCParticipant.objects.get_or_create(
+            tournament=tournament, user=user,
+            defaults={'token': tournament._token, 'start_time': tournament.start_time, 'end_time': tournament.end_time},
+        )
     return {'type': 'success'}
 
 

@@ -1,7 +1,7 @@
 import { AxiosHeaders } from 'axios';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createWeeklyParticipant, fetchParticipantList, fetchTournamentList } from './tournamentService';
+import { createWeeklyParticipant, fetchParticipantList, fetchTournamentList, fetchTournamentVideos, saveGeneralResult } from './tournamentService';
 import type { TournamentParticipantResponse } from './tournamentService';
 
 import $axios from '@/http';
@@ -10,12 +10,13 @@ import { TournamentParticipant } from '@/utils/tournaments';
 import { VideoAbstract } from '@/utils/videoabstract';
 import { WeeklyParticipant, WeeklyTournamentFormat } from '@/utils/weekly';
 
-describe('tournament list filters', () => {
-    const originalAdapter = $axios.defaults.adapter;
-    afterEach(() => {
-        $axios.defaults.adapter = originalAdapter;
-    });
+const originalAdapter = $axios.defaults.adapter;
+afterEach(() => {
+    $axios.defaults.adapter = originalAdapter;
+    vi.useRealTimers();
+});
 
+describe('tournament list filters', () => {
     it('sends repeated subclass and state query parameters', async () => {
         $axios.defaults.adapter = (config) => {
             const url = new URL($axios.getUri(config), 'https://example.test');
@@ -39,12 +40,77 @@ describe('tournament list filters', () => {
     });
 });
 
-describe('tournament participants', () => {
-    const originalAdapter = $axios.defaults.adapter;
-    afterEach(() => {
-        $axios.defaults.adapter = originalAdapter;
+describe('tournament management drain timeout', () => {
+    it('extends only drain-capable writes and preserves longer explicit timeouts', async () => {
+        const timeouts: (number | undefined)[] = [];
+        $axios.defaults.adapter = (config) => {
+            timeouts.push(config.timeout);
+            return Promise.resolve({ data: null, status: 204, statusText: 'No Content', headers: new AxiosHeaders(), config });
+        };
+        await $axios.post('/api/tournament/cancel', { id: 1 });
+        await $axios.post('/api/tournament/participant/81/reset');
+        await $axios.delete('/api/tournament/general/participant/81');
+        await $axios.post('/api/tournament/weekly/set', { id: 1, state: 'c' });
+        await $axios.post('/api/tournament/validate', { id: 1, valid: false }, { timeout: 30000 });
+        await $axios.get('/api/tournament/participants');
+        await $axios.post('/api/common/uploadvideo');
+        expect(timeouts).toEqual([25000, 25000, 25000, 25000, 30000, 20000, 20000]);
     });
+});
 
+describe('whole tournament export', () => {
+    it('fetches full pages serially at one-second intervals and starts fresh each time', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-27T00:00:00Z'));
+        const starts: number[] = [];
+        const cursors: number[] = [];
+        const progress: number[] = [];
+        $axios.defaults.adapter = (config) => {
+            const params = new URL($axios.getUri(config), 'https://example.test').searchParams;
+            const cursor = Number(params.get('after_id'));
+            starts.push(Date.now()); cursors.push(cursor);
+            const data = cursor === 0 ? { videos: [{ id: 4, board: 'AQ==', video__identifier: 'Original' }], next_cursor: 4, total: 2 } : { videos: [{ id: 99, board: null, video__identifier: 'Other' }], next_cursor: null, total: 2 };
+            return Promise.resolve({ data, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config });
+        };
+        const pending = fetchTournamentVideos(42, { onProgress: (value) => {
+            progress.push(value);
+        } });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(await pending).toEqual([{ id: 4, board: 'AQ==', video__identifier: 'Original' }, { id: 99, board: null, video__identifier: 'Other' }]);
+        expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(1000);
+        expect(progress).toEqual([50, 100]);
+        const next = fetchTournamentVideos(42);
+        await vi.advanceTimersByTimeAsync(1000);
+        await next;
+        expect(cursors).toEqual([0, 4, 0, 4]);
+    });
+    it('rejects partial exports and never retries a failed page', async () => {
+        vi.useFakeTimers();
+        let calls = 0;
+        $axios.defaults.adapter = (config) => {
+            calls += 1;
+            if (calls === 2) return Promise.reject(new Error('offline'));
+            return Promise.resolve({ data: { videos: [{ id: 1 }], next_cursor: 1, total: 2 }, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config });
+        };
+        const pending = expect(fetchTournamentVideos(42)).rejects.toThrow('offline');
+        await vi.advanceTimersByTimeAsync(1000);
+        await pending;
+        expect(calls).toBe(2);
+    });
+});
+
+describe('general result writes', () => {
+    it('sends JSON despite the global form default', async () => {
+        $axios.defaults.adapter = (config) => {
+            expect(config.headers.getContentType()).toContain('application/json');
+            expect(JSON.parse(String(config.data))).toEqual({ tournament_id: 42, user_id: null, display_name: 'External', rank: 1, rank_score: 0, row_data: {} });
+            return Promise.resolve({ data: {}, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config });
+        };
+        await saveGeneralResult(42, { user_id: null, display_name: 'External', rank: 1, rank_score: 0, row_data: {} });
+    });
+});
+
+describe('tournament participants', () => {
     it('loads registration details without rank or rank_score', async () => {
         const data: TournamentParticipantResponse = { id: 81, token: 'WEEKLY', start_time: '2026-11-25T10:00:00Z', end_time: '2026-11-25T12:00:00Z', user_id: 99, tournament_id: 8, has_videos: true, arbiter_identifier__identifier: 'Player' };
         $axios.defaults.adapter = (config) => {

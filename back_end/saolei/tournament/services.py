@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+from datetime import timedelta
 import logging
 
 from django.db import transaction
@@ -9,12 +11,18 @@ from customranking.services import add_videos_to_custom_pluck_ranks
 from effranking.services import add_videos_to_eff_ranks
 from speedranking.services import add_videos_to_speed_ranks
 from tournament.cache import TournamentCache
+from tournament.events import tournament_awarded
+from tournament.general.utils import general_points
+from tournament.locks import retain_tournament_admission, tournament_admission, TournamentBusy
 from tournament.weekly.utils import WEEKLY_SCORE_CATEGORIES, WEEKLY_TOTAL_FIELDS
 from utils.exceptions import ExceptionToResponse
 from utils.ranking_lock import ranking_access
+from utils.resource_scope import resource_scope
 from videomanager.events import videos_bulk_changed
 from videomanager.models import VideoModel
 from .models import (
+    GeneralParticipant,
+    GeneralTournament,
     GSCParticipant,
     MiniGSCParticipant,
     Tournament,
@@ -29,26 +37,56 @@ cache = TournamentCache()
 logger = logging.getLogger('tournament')
 
 
+def validate_tournament_cancellation(tournament):
+    now = timezone.now()
+    if tournament.state in {Tournament_TextChoices.State.AWARDED, Tournament_TextChoices.State.CANCELLED}:
+        raise ExceptionToResponse('tournament', 'cancel_not_available', status_code=409)
+    if tournament.state == Tournament_TextChoices.State.NORMAL and tournament.start_time is not None and tournament.end_time is not None and tournament.start_time - timedelta(hours=1) <= now < tournament.end_time:
+        raise ExceptionToResponse('tournament', 'cancel_time_protected', status_code=403)
+
+
+@contextmanager
+def participant_registration_transaction(tournament, user_id):
+    with resource_scope():
+        retain_tournament_admission([tournament.id], user_id=user_id)
+        with transaction.atomic():
+            yield type(tournament).objects.select_for_update().get(pk=tournament.pk)
+
+
 def with_participant_video_status(participants):
     return participants.annotate(has_videos=Exists(VideoModel.objects.filter(tournaments__id=OuterRef('tournament_id'), player_id=OuterRef('user_id'))))
 
 
 def checkin_with_arbiter(video: VideoModel, arbiter_identifier: str):
-    participants = cache.checkin_arbiter(video, arbiter_identifier)
-    tournament_ids = {participant.tournament for participant in participants}
-    if tournament_ids:
-        video.ongoing_tournament = True
-    return list(Tournament.objects.filter(id__in=tournament_ids))
+    return checkin_with_admission(video, lambda: cache.checkin_arbiter(video, arbiter_identifier))
 
 
 def checkin_with_token(video: VideoModel, tokens: list[str]):
-    participants = cache.checkin_token(video, tokens)
-    tournament_ids = {participant.tournament for participant in participants}
-    if tournament_ids:
+    return checkin_with_admission(video, lambda: cache.checkin_token(video, tokens))
+
+
+def checkin_with_admission(video, match):
+    tournament_ids = {participant.tournament for participant in match()}
+    retain_tournament_admission(tournament_ids, user_id=video.player_id)
+    current_ids = {participant.tournament for participant in match()}
+    if current_ids != tournament_ids:
+        # 匹配期间报名变化时不沿用旧关联，也不把取消/删除中的命中静默降为普通上传。
+        raise TournamentBusy()
+    tournaments = Tournament.objects.filter(id__in=tournament_ids)
+    if video.software == MS_TextChoices.Software.AVF:
+        tournaments = [
+            tournament
+            for tournament in tournaments.select_subclasses()
+            if tournament.allow_arbiter
+        ]
+    else:
+        tournaments = list(tournaments)
+    if tournaments:
         video.ongoing_tournament = True
-    return list(Tournament.objects.filter(id__in=tournament_ids))
+    return tournaments
 
 
+@resource_scope()
 def add_existing_videos_to_participant_tournament(participant: TournamentParticipant):
     if participant.tournament.subclass in {
         Tournament_TextChoices.Subclass.GSC,
@@ -57,9 +95,12 @@ def add_existing_videos_to_participant_tournament(participant: TournamentPartici
         return 0
     if participant.user_id is None or participant.start_time is None or participant.end_time is None:
         return 0
+    retain_tournament_admission([participant.tournament_id], user_id=participant.user_id)
+    if participant.tournament.state == Tournament_TextChoices.State.CANCELLED:
+        return 0
 
     identifier_filter = Q()
-    if participant.arbiter_identifier is not None:
+    if participant.arbiter_identifier_id is not None and participant.tournament.select_subclass().allow_arbiter:
         identifier_filter = Q(
             software=MS_TextChoices.Software.AVF,
             video__identifier=participant.arbiter_identifier.identifier,
@@ -126,7 +167,16 @@ def _get_score_total_by_user(queryset):
 
 
 def refresh_tournament_user_total_fields(*, batch_size=1000):
-    score_total_by_user = _get_score_total_by_user(TournamentParticipant.objects)
+    score_total_by_user = _get_score_total_by_user(TournamentParticipant.objects.exclude(tournament__subclass=Tournament_TextChoices.Subclass.GENERAL))
+    general_total_by_user = {}
+    for tournament in GeneralTournament.objects.filter(state=Tournament_TextChoices.State.AWARDED):
+        participants = list(GeneralParticipant.objects.filter(tournament=tournament).values_list('user_id', 'rank_score'))
+        total = sum(score for _, score in participants)
+        for user_id, score in participants:
+            if user_id is not None:
+                general_total_by_user[user_id] = general_total_by_user.get(user_id, 0) + general_points(tournament.weight, score, total)
+    for user_id, points in general_total_by_user.items():
+        score_total_by_user[user_id] = score_total_by_user.get(user_id, 0) + points
     gsc_total_by_user = _get_score_total_by_user(GSCParticipant.objects)
     minigsc_total_by_user = _get_score_total_by_user(MiniGSCParticipant.objects)
     weekly_totals_by_format = {
@@ -151,6 +201,7 @@ def refresh_tournament_user_total_fields(*, batch_size=1000):
     for tournament_user in tournament_users:
         user_id = tournament_user.user_id
         tournament_user.score_total = score_total_by_user.get(user_id, 0)
+        tournament_user.general_total = general_total_by_user.get(user_id, 0)
         tournament_user.gsc_total = gsc_total_by_user.get(user_id, 0)
         tournament_user.minigsc_total = minigsc_total_by_user.get(user_id, 0)
         for tournament_format, category in WEEKLY_SCORE_CATEGORIES.items():
@@ -161,12 +212,12 @@ def refresh_tournament_user_total_fields(*, batch_size=1000):
     if tournament_users:
         TournamentUser.objects.bulk_update(
             tournament_users,
-            ['score_total', 'gsc_total', 'minigsc_total', 'weekly_total', *WEEKLY_TOTAL_FIELDS, 'weekly_eff_total'],
+            ['score_total', 'general_total', 'gsc_total', 'minigsc_total', 'weekly_total', *WEEKLY_TOTAL_FIELDS, 'weekly_eff_total'],
             batch_size=batch_size,
         )
         cache.update_tournament_users(
             tournament_users,
-            fields=['score_total', 'gsc_total', 'minigsc_total', 'weekly_total', *WEEKLY_TOTAL_FIELDS, 'weekly_eff_total'],
+            fields=['score_total', 'general_total', 'gsc_total', 'minigsc_total', 'weekly_total', *WEEKLY_TOTAL_FIELDS, 'weekly_eff_total'],
         )
 
     return len(tournament_users)
@@ -200,6 +251,8 @@ def refresh_tournament_ranks(tournament: Tournament, *, batch_size=1000):
 def award_tournament_rank_scores(tournament: Tournament, *, batch_size=1000):
     # 与赛事取消及撤分共用赛事行锁，积分明细和汇总在同一事务提交。
     tournament = Tournament.objects.select_for_update(of=('self',)).select_subclasses(WeeklyTournament).get(pk=tournament.id)
+    if tournament.subclass == Tournament_TextChoices.Subclass.GENERAL:
+        raise ValueError('General scores must be awarded through its manual award task.')
     if tournament.subclass == Tournament_TextChoices.Subclass.WEEKLY and tournament.state == Tournament_TextChoices.State.CANCELLED:
         return 0
     # 以比赛结束时间计分，避免后台任务延迟执行影响积分衰减。
@@ -253,9 +306,15 @@ def award_tournament_rank_scores(tournament: Tournament, *, batch_size=1000):
     return len(participants)
 
 
-@transaction.atomic
+@contextmanager
+def participant_removal_transaction(participant):
+    with tournament_admission(participant.tournament_id, user_id=participant.user_id, exclusive=True), transaction.atomic():
+        yield Tournament.objects.select_for_update().get(pk=participant.tournament_id)
+
+
 def reset_participant_registration(participant: TournamentParticipant):
-    if not participant.tournament.is_ongoing() or participant.end_time is None or timezone.now() <= participant.end_time:
+    tournament = participant.tournament
+    if tournament.subclass == Tournament_TextChoices.Subclass.GENERAL or not tournament.is_ongoing() or participant.end_time is None or timezone.now() <= participant.end_time:
         raise ExceptionToResponse('participant', 'reset_not_available', status_code=403)
     if participant.videos.exists():
         raise ExceptionToResponse('participant', 'has_videos', status_code=403)
@@ -267,6 +326,8 @@ def disqualify_participant(participant_id: int, *, tournament_id: int):
     tournament = Tournament.objects.select_for_update().filter(pk=tournament_id).first()
     if tournament is None:
         return False
+    if tournament.subclass == Tournament_TextChoices.Subclass.GENERAL:
+        raise ExceptionToResponse('participant', 'disqualification_not_available', status_code=403)
     participant = TournamentParticipant.objects.filter(id=participant_id, tournament=tournament).first()
     if participant is None:
         return False
@@ -282,10 +343,10 @@ def disqualify_participant(participant_id: int, *, tournament_id: int):
 @ranking_access(operation='tournament.reveal_videos')
 @transaction.atomic
 def reveal_videos_for_tournament(tournament: Tournament):
-    """批量恢复已颁奖比赛中不再属于其他未颁奖且未取消比赛的录像。"""
+    """批量公开已颁奖或已取消比赛中不再受其他比赛隐藏约束的录像。"""
     logger.info(f'比赛#{tournament.id} 录像公开开始，状态 {tournament.state}')
-    if tournament.state != Tournament_TextChoices.State.AWARDED:
-        logger.info(f'比赛#{tournament.id} 录像公开跳过，状态不是 AWARDED')
+    if tournament.state not in {Tournament_TextChoices.State.AWARDED, Tournament_TextChoices.State.CANCELLED}:
+        logger.info(f'比赛#{tournament.id} 录像公开跳过，状态不是 AWARDED/CANCELLED')
         return 0
 
     current_video_ids = set(
@@ -327,3 +388,18 @@ def reveal_videos_for_tournament(tournament: Tournament):
 
     logger.info(f'比赛#{tournament.id} 录像公开完成，公开录像 {len(video_ids)} 个')
     return len(video_ids)
+
+
+@transaction.atomic
+def publish_automatic_tournament_award(tournament):
+    """自动赛种发布前重新锁行检查，不能覆盖结算期间提交的取消。"""
+    if tournament.subclass == Tournament_TextChoices.Subclass.GENERAL:
+        raise ValueError('General awards must include point accounting in the same transaction.')
+    tournament.state = Tournament.objects.select_for_update().values_list('state', flat=True).get(pk=tournament.id)
+    if tournament.state == Tournament_TextChoices.State.CANCELLED:
+        return False
+    if tournament.state != Tournament_TextChoices.State.AWARDED:
+        tournament.state = Tournament_TextChoices.State.AWARDED
+        tournament.save(update_fields=['state'])
+        tournament_awarded.send_robust(sender=type(tournament), tournament_id=tournament.id)
+    return True

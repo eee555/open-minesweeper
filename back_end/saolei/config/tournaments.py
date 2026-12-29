@@ -1,4 +1,9 @@
 
+# 与 uwsgi.ini 普通上传请求的 harakiri:10 保持一致；管理请求另留提交预算。
+TOURNAMENT_ADMISSION_WAIT = 10
+TOURNAMENT_MANAGEMENT_TIMEOUT = 20
+
+
 class GSC_Defaults:
     BT = 10000
     IT = 60000

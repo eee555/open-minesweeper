@@ -1,6 +1,9 @@
 import $axios from '@/http';
+import { sleep } from '@/utils';
 import type { DjangoTaskResultStatus } from '@/utils/common/structInterface';
 import { toDate } from '@/utils/datetime';
+import { GeneralParticipant } from '@/utils/generalParticipant';
+import type { GeneralConfig, GeneralResult, GeneralResultInput } from '@/utils/generalTournament';
 import { GSCParticipant } from '@/utils/gsc';
 import { MiniGSCParticipant } from '@/utils/minigsc';
 import type { TournamentState, TournamentSubclass } from '@/utils/ms_const';
@@ -75,6 +78,7 @@ export interface TournamentParticipantResponse {
     tournament_id: number;
     has_videos: boolean;
     arbiter_identifier__identifier?: string | null;
+    display_name?: string;
 }
 
 interface ParticipantVideosParams {
@@ -88,7 +92,7 @@ export interface TournamentListFilters {
     state?: TournamentState[];
 }
 export const TournamentUserRankFields = [
-    'score_current', 'score_total',
+    'score_current', 'score_total', 'general_total',
     'gsc_total', 'gsc_best',
     'minigsc_total', 'minigsc_best',
     'weekly_total', 'weekly_classic_total', 'weekly_classic_best',
@@ -102,6 +106,7 @@ export interface TournamentUserRankingRow {
     score_current: number;
     last_updated: string;
     score_total: number;
+    general_total: number;
     gsc_total: number;
     gsc_best: number;
     minigsc_total: number;
@@ -158,19 +163,19 @@ export async function resetParticipant(participantId: number): Promise<void> {
     await $axios.post(`/api/tournament/participant/${participantId}/reset`);
 }
 
-export interface ParticipantDisqualificationTask {
+export interface TournamentTask {
     id: string;
     status: DjangoTaskResultStatus;
     traceback: string;
 }
 
-export async function disqualifyParticipant(participantId: number): Promise<ParticipantDisqualificationTask> {
-    const { data } = await $axios.post<ParticipantDisqualificationTask>(`/api/tournament/participant/${participantId}/disqualify`);
+export async function disqualifyParticipant(participantId: number): Promise<TournamentTask> {
+    const { data } = await $axios.post<TournamentTask>(`/api/tournament/participant/${participantId}/disqualify`);
     return data;
 }
 
-export async function fetchDisqualificationTask(taskId: string): Promise<ParticipantDisqualificationTask> {
-    const { data } = await $axios.get<ParticipantDisqualificationTask>(`/api/tournament/disqualification-task/${taskId}`);
+export async function fetchDisqualificationTask(taskId: string): Promise<TournamentTask> {
+    const { data } = await $axios.get<TournamentTask>(`/api/tournament/disqualification-task/${taskId}`);
     return data;
 }
 
@@ -258,11 +263,27 @@ export async function fetchParticipantVideos(params: ParticipantVideosParams): P
     return data;
 }
 
-export async function fetchTournamentVideos(tournamentId: number): Promise<VideoAbstractData[]> {
-    const { data } = await $axios.get<VideoAbstractData[]>('/api/tournament/get_videos/tournament', {
-        params: { tournament_id: tournamentId },
-    });
-    return data;
+export type TournamentVideoData = Omit<VideoAbstractData, 'board'> & { id: number; board: string | null; video__identifier: string };
+
+interface TournamentVideoPage { videos: TournamentVideoData[]; next_cursor: number | null; total: number }
+export async function fetchTournamentVideos(tournamentId: number, options: { signal?: AbortSignal; onProgress?: (percent: number) => void } = {}): Promise<TournamentVideoData[]> {
+    const videos: TournamentVideoData[] = [];
+    let cursor: number | null = 0;
+    let started = 0;
+    while (cursor !== null) {
+        if (started) await sleep(Math.max(0, 1000 - (Date.now() - started)));
+        options.signal?.throwIfAborted();
+        started = Date.now();
+        const { data }: { data: TournamentVideoPage } = await $axios.get<TournamentVideoPage>('/api/tournament/get_videos/tournament', {
+            params: { tournament_id: tournamentId, after_id: cursor, limit: 100 }, signal: options.signal,
+        });
+        options.signal?.throwIfAborted();
+        videos.push(...data.videos);
+        options.onProgress?.(data.total === 0 ? 100 : Math.min(100, Math.floor(videos.length / data.total * 100)));
+        if (data.next_cursor !== null && data.next_cursor <= cursor) throw new Error('tournament.invalid_cursor');
+        cursor = data.next_cursor;
+    }
+    return videos;
 }
 
 function tournamentParticipantFromResponse(data: TournamentParticipantResponse): TournamentParticipant {
@@ -272,11 +293,46 @@ function tournamentParticipantFromResponse(data: TournamentParticipantResponse):
         arbiter_identifier__identifier: data.arbiter_identifier__identifier ?? undefined,
         tournament_id: data.tournament_id,
         user_id: data.user_id,
+        display_name: data.display_name ?? '',
         start_time: toDate(data.start_time),
         end_time: toDate(data.end_time),
         has_videos: data.has_videos,
     });
 }
+
+export async function createGeneralTournament(config: GeneralConfig): Promise<TournamentInfo> {
+    return (await $axios.post<TournamentInfo>('/api/tournament/general/new', config, generalJson)).data;
+}
+export async function setGeneralTournament(id: number, config: GeneralConfig): Promise<TournamentInfo> {
+    return (await $axios.post<TournamentInfo>('/api/tournament/general/set', { ...config, tournament_id: id }, generalJson)).data;
+}
+export async function createGeneralParticipant(id: number): Promise<TournamentParticipant> {
+    return tournamentParticipantFromResponse((await $axios.post<TournamentParticipantResponse>('/api/tournament/general/participant', { tournament_id: id }, generalJson)).data);
+}
+export async function registerGeneralIdentifier(id: number, identifier: string): Promise<TournamentParticipant> {
+    return tournamentParticipantFromResponse((await $axios.post<TournamentParticipantResponse>('/api/tournament/general/participant/identifier', { tournament_id: id, identifier }, generalJson)).data);
+}
+export async function createGeneralManualParticipant(id: number, values: { user_id: number | null; display_name?: string; start_time: string; end_time: string; token: string }): Promise<TournamentParticipant> {
+    return tournamentParticipantFromResponse((await $axios.post<TournamentParticipantResponse>('/api/tournament/general/participant/supplement', { ...values, tournament_id: id }, generalJson)).data);
+}
+export async function deleteGeneralParticipant(participantId: number): Promise<void> {
+    await $axios.delete(`/api/tournament/general/participant/${participantId}`);
+}
+export async function fetchGeneralResults(tournamentId: number): Promise<GeneralParticipant[]> {
+    const { data } = await $axios.get<GeneralResult[]>('/api/tournament/general/results', { params: { tournament_id: tournamentId } });
+    return data.map((row) => new GeneralParticipant({ ...row, rank: row.rank ?? undefined, tournament_id: tournamentId }));
+}
+export async function saveGeneralResult(tournamentId: number, result: GeneralResultInput): Promise<GeneralResult> {
+    return (await $axios.post<GeneralResult>('/api/tournament/general/results', { ...result, tournament_id: tournamentId }, generalJson)).data;
+}
+export async function awardGeneralTournament(tournamentId: number): Promise<TournamentTask> {
+    return (await $axios.post<TournamentTask>('/api/tournament/general/award', { tournament_id: tournamentId }, generalJson)).data;
+}
+export async function fetchGeneralTask(tournamentId: number): Promise<TournamentTask | null> {
+    return (await $axios.get<TournamentTask | null>('/api/tournament/general/task', { params: { tournament_id: tournamentId } })).data;
+}
+
+const generalJson = { headers: { 'Content-Type': 'application/json' } };
 
 export function gscParticipantFromResponse(data: GSCParticipantResponse, tournamentId: number): GSCParticipant {
     return new GSCParticipant({

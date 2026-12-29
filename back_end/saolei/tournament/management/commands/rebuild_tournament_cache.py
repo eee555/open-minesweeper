@@ -10,20 +10,16 @@ from tournament.cache import (
     NORMAL_TOURNAMENT_CACHE_KEY,
     serialize_normal_participant,
     serialize_normal_tournament,
+    TournamentCache,
 )
-from tournament.models import GSCTournament, MiniGSCTournament, TournamentParticipant, WeeklyEffTournament, WeeklyTournament
+from tournament.models import Tournament, TournamentParticipant
 
 
 class Command(BaseCommand):
     help = '重建比赛 Redis 缓存，包括 NORMAL 比赛和当前 NORMAL 比赛参赛关系'
 
     def handle(self, *args, **options):
-        tournaments = [
-            *GSCTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-            *MiniGSCTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-            *WeeklyTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-            *WeeklyEffTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-        ]
+        tournaments = list(Tournament.objects.filter(state=Tournament_TextChoices.State.NORMAL).select_subclasses())
         tournament_mapping = {
             tournament.id: serialize_normal_tournament(tournament).to_json()
             for tournament in tournaments
@@ -53,6 +49,9 @@ class Command(BaseCommand):
         }
         if participant_mapping:
             cache.hset(NORMAL_PARTICIPANT_CACHE_KEY, mapping=participant_mapping)
+
+        # 仅解除同步或租约故障留下的持久暂停，不释放仍在续期的正常管理请求。
+        TournamentCache().clear_failed_admission_pauses()
 
         self.stdout.write(self.style.SUCCESS(
             f'rebuilt {len(tournament_mapping)} normal tournaments',

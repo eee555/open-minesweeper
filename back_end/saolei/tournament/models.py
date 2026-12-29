@@ -25,6 +25,7 @@ from tournament.utils import (
 from tournament.weekly.utils import WEEKLY_CLASSIC_DEFAULT_SCORE, WEEKLY_FORMAT_NAMES, WEEKLY_SCORE_CATEGORIES
 from tournament.weekly_eff.utils import default_weekly_eff_et, default_weekly_eff_it, WEEKLY_EFF_DEFAULT_SCORE
 from userprofile.models import UserProfile
+from utils.resource_scope import resource_scope
 from videomanager.models import VideoModel
 
 
@@ -44,6 +45,7 @@ class Tournament(models.Model):
     state = models.CharField(max_length=1, choices=Tournament_TextChoices.State.choices, default=Tournament_TextChoices.State.PENDING)  # 比赛状态
     host = models.ForeignKey(UserProfile, on_delete=models.SET_NULL, null=True, related_name='owned_tournaments')  # 主办方
     weight = models.PositiveIntegerField(default=0)  # 比赛总积分
+    live_update = models.BooleanField(default=False)
     videos = models.ManyToManyField(VideoModel, related_name='tournaments')
 
     @property
@@ -57,6 +59,10 @@ class Tournament(models.Model):
     @property
     def participants(self):
         return TournamentParticipant.objects.filter(tournament=self)
+
+    @property
+    def allow_arbiter(self):
+        return False
 
     def can_validate(self):
         return self.start_time is not None and self.end_time is not None and self.start_time < self.end_time
@@ -81,11 +87,6 @@ class Tournament(models.Model):
             return ['state']
         return []
 
-    def invalidate(self):
-        if self.state != Tournament_TextChoices.State.AWARDED:
-            self.state = Tournament_TextChoices.State.CANCELLED
-            self.save(update_fields=['state'])
-
     def add_participant(self, user: UserProfile):
         raise NotImplementedError("Subclasses of Tournament must implement the 'add_participant' method.")
 
@@ -102,6 +103,8 @@ class Tournament(models.Model):
             return WeeklyTournament.objects.filter(tournament_ptr_id=self.id).first() or self
         if self.subclass == Tournament_TextChoices.Subclass.WEEKLY_EFF:
             return WeeklyEffTournament.objects.filter(tournament_ptr_id=self.id).first() or self
+        if self.subclass == Tournament_TextChoices.Subclass.GENERAL:
+            return GeneralTournament.objects.filter(tournament_ptr_id=self.id).first() or self
         return GSCTournament.objects.filter(tournament_ptr_id=self.id).first() or self
 
 
@@ -109,6 +112,10 @@ class GSCTournament(Tournament):
     order = models.PositiveSmallIntegerField(primary_key=True)  # 届数
     _token = models.CharField(max_length=6, default='', db_column='token', db_collation='utf8mb4_0900_as_cs')  # 比赛标识
     task = models.ForeignKey(DBTaskResult, on_delete=models.SET_NULL, null=True)
+
+    @property
+    def allow_arbiter(self):
+        return True
 
     @property
     def name(self):
@@ -179,6 +186,10 @@ class MiniGSCTournament(Tournament):
     order = models.PositiveSmallIntegerField(primary_key=True)  # 届数
     _token = models.CharField(max_length=6, default='', db_column='token', db_collation='utf8mb4_0900_as_cs')  # 比赛标识
     task = models.ForeignKey(DBTaskResult, on_delete=models.SET_NULL, null=True)
+
+    @property
+    def allow_arbiter(self):
+        return True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -310,7 +321,42 @@ class WeeklyEffTournament(Tournament):
 class GeneralTournament(Tournament):
     name = models.JSONField()
     description = models.JSONField()
-    csv_head = models.JSONField()
+    allow_arbiter = models.BooleanField(default=False)
+    row_type = models.JSONField(default=list)
+    registration_mode = models.CharField(max_length=6, choices=[('fixed', 'Fixed'), ('window', 'Window')], default='fixed')
+    participant_duration = models.DurationField(null=True, blank=True)
+    _token = models.CharField(max_length=5, default='', db_collation='utf8mb4_0900_as_cs')
+    task = models.ForeignKey(DBTaskResult, on_delete=models.SET_NULL, null=True, blank=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.subclass = Tournament_TextChoices.Subclass.GENERAL
+
+    @property
+    def data(self):
+        return {
+            'name': self.name, 'description': self.description, 'row_type': self.row_type,
+            'registration_mode': self.registration_mode,
+            'participant_duration': int(self.participant_duration.total_seconds()) if self.participant_duration else None,
+        }
+
+    def can_validate(self):
+        return super().can_validate() and bool(self.name) and (self.registration_mode == 'fixed' or (self.participant_duration is not None and self.participant_duration.total_seconds() > 0))
+
+    def validate(self) -> list[str]:
+        if self.state != Tournament_TextChoices.State.PENDING:
+            return []
+        fields = super().validate()
+        if fields and self.registration_mode == 'fixed' and not self._token:
+            self.new_token()
+            fields.append('_token')
+        return fields
+
+    def new_token(self):
+        token = generate_random_token()
+        while GeneralTournament.objects.filter(_token=token).exists() or TournamentParticipant.objects.filter(token=token).exists():
+            token = generate_random_token()
+        self._token = token
 
 
 class TournamentParticipant(models.Model):
@@ -318,6 +364,7 @@ class TournamentParticipant(models.Model):
     arbiter_identifier = models.ForeignKey(Identifier, null=True, on_delete=models.PROTECT)  # 阿比特标识
     tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE)  # 比赛
     user = models.ForeignKey(UserProfile, on_delete=models.SET_NULL, null=True)  # 用户
+    display_name = models.CharField(max_length=100, null=True, default=None, blank=True, db_collation='utf8mb4_0900_as_cs')
     start_time = models.DateTimeField(default=timezone.now)  # 参赛时间
     end_time = models.DateTimeField(null=True, blank=True)  # 结束时间
     rank = models.PositiveSmallIntegerField(null=True, blank=True)  # 排名
@@ -325,13 +372,15 @@ class TournamentParticipant(models.Model):
 
     class Meta:
         unique_together = ('tournament', 'user')
+        constraints = [models.UniqueConstraint(fields=['tournament', 'display_name'], name='tournament_display_name_unique')]
 
+    @resource_scope()
     def save(self, *args, **kwargs):
         """创建参赛者时生成唯一的token"""
         if self._state.adding and not self.token:
             while True:
                 token = generate_random_token()
-                if not TournamentParticipant.objects.filter(token=token).exists():
+                if not TournamentParticipant.objects.filter(token=token).exists() and not GeneralTournament.objects.filter(_token=token).exists():
                     self.token = token
                     break
         super().save(*args, **kwargs)  # noqa: DJM100
@@ -342,7 +391,7 @@ class TournamentParticipant(models.Model):
 
 
 class GeneralParticipant(TournamentParticipant):
-    pass
+    row_data = models.JSONField(default=dict)
 
 
 class GSCParticipant(TournamentParticipant):
@@ -459,6 +508,7 @@ class TournamentUser(models.Model):
     score_current = models.FloatField(default=0)  # 当前积分
     last_updated = models.DateTimeField(default=timezone.now)  # 最后结束的比赛时间
     score_total = models.PositiveIntegerField(default=0)  # 所有比赛历史总积分
+    general_total = models.PositiveIntegerField(default=0)
     gsc_total = models.PositiveIntegerField(default=0)  # gsc历史总积分
     gsc_best = models.PositiveBigIntegerField(default=MAX_TOURNAMENT_BEST)  # gsc历史最好成绩及届数（后三位）
     minigsc_total = models.PositiveIntegerField(default=0)  # 小金羊杯历史总积分
@@ -477,7 +527,7 @@ class TournamentUser(models.Model):
     weekly_eff_best_year = models.PositiveSmallIntegerField(null=True, default=None)
     weekly_eff_best_week = models.PositiveSmallIntegerField(null=True, default=None)
 
-    def add_score(self, score: float | int, updated=None, *, category: Literal['gsc', 'minigsc', 'weekly_classic', 'weekly_nf', 'weekly_qwc', 'weekly_qwc_nf', 'weekly_eff']):
+    def add_score(self, score: float | int, updated=None, *, category: Literal['gsc', 'minigsc', 'weekly_classic', 'weekly_nf', 'weekly_qwc', 'weekly_qwc_nf', 'weekly_eff', 'general']):
         # score 是本场新旧积分的差额，历史成绩变差时也可能为负数。
         updated = updated or timezone.now()
         if self.score_current == 0 and self.score_total == 0:
@@ -503,3 +553,5 @@ class TournamentUser(models.Model):
             self.weekly_total += score
         elif category == 'weekly_eff':
             self.weekly_eff_total += score
+        elif category == 'general':
+            self.general_total += score

@@ -24,6 +24,7 @@ from accountlink.services import restart_accountlink_task
 from monitor.schema import TaskCountsOut
 from monitor.services import get_task_summary
 from speedranking.top.cache import TopRankingCache
+from tournament.general.services import restart_general_task
 from tournament.gsc.services import restart_gsc_task
 from tournament.minigsc.services import restart_minigsc_task
 from userprofile.decorators import banned_blocked, login_required_error, staff_required
@@ -41,6 +42,7 @@ router = Router()
 router.add_router('/admin/memorial', memorial_router)
 
 TASK_RESTART_SERVICES = [
+    restart_general_task,
     restart_accountlink_task,
     restart_gsc_task,
     restart_minigsc_task,

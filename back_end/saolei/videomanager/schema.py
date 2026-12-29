@@ -1,4 +1,4 @@
-from ninja import Schema
+from ninja import Field, Schema
 from ninja.orm import create_schema
 
 from .models import VideoModel
@@ -61,6 +61,24 @@ VideoBaseOut = create_schema(
         'upload_time', 'end_time',
     ],
     custom_fields=[('cl', int | None, None), ('ce', int | None, None)],
+)
+
+VideoFullOut = create_schema(
+    VideoModel,
+    fields=[
+        'id', 'player', 'software', 'level', 'mode', 'state',
+        'timems', 'bv', 'path', 'flag', 'op', 'isl',
+        'board', 'version', 'cpath', 'epath', 'ebspw', 'etpw',
+        'upload_time', 'end_time', 'file_size',
+        'left', 'right', 'double', 'cl', 'left_ce', 'right_ce', 'double_ce', 'ce',
+        'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8',
+    ],
+    custom_fields=[
+        ('board', str | None, None),
+        ('video__identifier', str, Field('', alias='video.identifier')),
+        ('cl', int | None, None), ('ce', int | None, None),
+    ],
+    base_class=VideoBoardResolvers,
 )
 
 VideoQueryItemOut = create_schema(

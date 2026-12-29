@@ -561,6 +561,7 @@ export default {
         },
     },
     tournament: {
+        busy: 'Hay otra operación del torneo en curso. Vuelve a intentarlo en breve.',
         downloadAll: 'Descargar todas las repeticiones',
         endsBy: 'Fecha de fin',
         host: 'Organizador',

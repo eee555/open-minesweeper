@@ -20,6 +20,13 @@
         &nbsp;
         {{ tournament.endDate }}
         <br>
+        {{ t('local.weight') }}
+        <ElInputNumber v-model="weight" :min="0" :max="4294967295" :controls="false" />
+        <BaseButton @click="setWeight">
+            {{ t('button.save') }}
+        </BaseButton>
+        <span v-if="weightTask">{{ weightTask.id }}: {{ weightTask.status }}</span>
+        <br>
         {{ t('local.review') }}
         <BaseButton class="square-button" type="success" size="small" :aria-label="t('button.approve')" :disabled="!tournament.canValidate" @click="validateTournament(true)">
             <BaseIconTick />
@@ -45,41 +52,47 @@ import VCodeBlock from '@/components/common/BaseCodeBlock.vue';
 import { BaseIconClose, BaseIconTick } from '@/components/common/icon';
 import { httpErrorNotification, successNotification } from '@/components/Notifications';
 import TournamentStateIcon from '@/components/widgets/TournamentStateIcon.vue';
+import type { TournamentTask } from '@/services/tournamentService';
 import useCurrentInstance from '@/utils/common/useCurrentInstance';
 import { globalNow } from '@/utils/datetime';
 import { Tournament } from '@/utils/tournaments';
+import type { TournamentInfo } from '@/utils/tournaments';
 
 const { proxy } = useCurrentInstance();
 
 const tournamentId = ref<number>(0);
 const tournament = ref<Tournament | null>(null);
-
-type LocalizedString = string | Partial<Record<string, string>>;
-
-interface TournamentResponseData {
-    [key: string]: unknown;
-    id?: number;
-    name?: LocalizedString;
-    description?: LocalizedString;
-    start_time?: string | Date | null;
-    end_time?: string | Date | null;
-    subclass?: ConstructorParameters<typeof Tournament>[0]['subclass'];
-    data?: ConstructorParameters<typeof Tournament>[0]['data'];
-    host_id?: number;
-    state?: ConstructorParameters<typeof Tournament>[0]['state'];
-}
+const weight = ref(0);
+const weightTask = ref<TournamentTask>();
 
 function refreshTournamentInfo() {
     if (!tournamentId.value) {
         tournament.value = null;
         return;
     }
-    proxy.$axios.get<TournamentResponseData>('/api/tournament/get', { params: { tournament_id: tournamentId.value } }).then(({ data }) => {
+    proxy.$axios.get<TournamentInfo>('/api/tournament/get', { params: { tournament_id: tournamentId.value } }).then(({ data }) => {
         tournament.value = new Tournament(data);
+        weight.value = tournament.value.weight;
     }).catch((e: unknown) => {
         tournament.value = null;
         httpErrorNotification(e);
     });
+}
+
+async function setWeight() {
+    if (!tournament.value) return;
+    try {
+        const { data } = await proxy.$axios.post<TournamentInfo | TournamentTask>('/api/tournament/set_staff', { tournament_id: tournament.value.id, weight: weight.value });
+        if (isTaskResponse(data)) weightTask.value = data;
+        else tournament.value = new Tournament(data);
+        refreshTournamentInfo();
+    } catch (error) {
+        httpErrorNotification(error);
+    }
+}
+
+function isTaskResponse(data: TournamentInfo | TournamentTask): data is TournamentTask {
+    return typeof data.id === 'string';
 }
 
 function validateTournament(valid: boolean) {
@@ -96,12 +109,15 @@ function validateTournament(valid: boolean) {
 const i18nMessages = {
     'zh-cn': { local: {
         review: '审核',
+        weight: '积分权重',
     } },
     en: { local: {
         review: 'Review',
+        weight: 'Point weight',
     } },
     es: { local: {
         review: 'Revisión',
+        weight: 'Peso de puntos',
     } },
 };
 

@@ -5,7 +5,7 @@ description: Points, identifiers, replay visibility rules and automatic uploadin
 
 # Minesweeper Tournaments
 
-The website supports Golden Sheep Cups, Mini Golden Sheep Cups, Speed Weekly and Efficiency Weekly tournaments. Contact the developers to host other tournament formats.
+The website supports Golden Sheep Cups, Mini Golden Sheep Cups, Speed Weekly, Efficiency Weekly and [Custom Tournaments](./general-tournament.md). Players can apply to host a custom tournament; its host submits results rather than having the website calculate them from replays.
 
 To register or upload tournament replays you need either a real name on your profile or verification by a verified player. A verified player can verify you by entering your site ID: there is no request or approval, and you cannot remove the relation yourself. Staff and superuser roles alone do not grant access. Verification is maintained by administrators; if it is removed, a real-name user can still take part.
 
@@ -20,6 +20,8 @@ Personal bests are tracked separately for Golden Sheep Cups, Mini Golden Sheep C
 ### Ranking Points
 
 Ranking points = tournament coefficient / rank. For example, 5th place in a Weekly Tournament earns 50 / 5 = 10 points.
+
+Custom tournaments instead distribute an administrator-set budget using the host's raw scores. They do not track personal bests.
 
 | Tournament | Coefficient |
 | --- | --- |

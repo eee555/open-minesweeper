@@ -6,6 +6,7 @@ import type { AnyVideo } from '@/utils/fileIO';
 import { extract_stat, fileHash, load_video_file } from '@/utils/fileIO';
 import { MS_State } from '@/utils/ms_const';
 import { getFileExtension } from '@/utils/strings';
+import { isTournamentBusyError } from '@/utils/tournamentErrors';
 import type { VideoAbstract } from '@/utils/videoabstract';
 
 export const UploadStatus = ['parse', 'pass', 'filename', 'filesize', 'fileext', 'custom', 'invalid', 'identifier', 'needApprove', 'censorship', 'collision', 'identity', 'quota', 'upload', 'process', 'success', 'incomplete'] as const;
@@ -103,7 +104,7 @@ export async function uploadEntry(entry: UploadEntry, delayMs = 0): Promise<Uplo
             entry.status = result.status;
         }
     } catch (error) {
-        entry.status = isRankingRefreshError(error) ? previousStatus : 'upload';
+        entry.status = isRankingRefreshError(error) || isTournamentBusyError(error) ? previousStatus : 'upload';
         throw error;
     }
     return entry;

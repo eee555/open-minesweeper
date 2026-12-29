@@ -1,6 +1,8 @@
 import type { AxiosResponse } from 'axios';
 import { isAxiosError } from 'axios';
 
+import { isTournamentBusyError } from '@/utils/tournamentErrors';
+
 export type NotificationKind = 'notification' | 'message';
 export type NotificationType = 'error' | 'success' | 'warning' | 'info';
 
@@ -64,6 +66,10 @@ export function unknownErrorNotification(error: unknown): void {
 }
 
 export function httpErrorNotification(error: unknown): void {
+    if (isTournamentBusyError(error)) {
+        notifyError({ titleKey: 'msg.actionFail', messageKey: 'tournament.busy' });
+        return;
+    }
     if (isRankingRefreshError(error)) {
         notifyError({ titleKey: 'msg.actionFail', messageKey: 'ranking.refreshBusy' });
         return;

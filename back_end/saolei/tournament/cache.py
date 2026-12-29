@@ -1,15 +1,19 @@
-from dataclasses import dataclass
+from contextlib import contextmanager
+from dataclasses import dataclass, field as dataclass_field
 from datetime import datetime
 import json
+import logging
+from threading import Event, Thread
 from typing import Iterable, Literal
 
 from dataclasses_json import dataclass_json
 from django_redis import get_redis_connection
 
 from config.text_choices import Tournament_TextChoices
+from config.tournaments import TOURNAMENT_MANAGEMENT_TIMEOUT
 from utils.cache import maybe_bytes_to_str
 from videomanager.models import VideoModel
-from .models import GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser, WeeklyEffTournament
+from .models import GeneralTournament, GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser, WeeklyEffTournament
 from .utils import MAX_TOURNAMENT_BEST, tournament_score_decay_factor, tournament_score_reference_time
 from .weekly.utils import WEEKLY_BEST_FIELDS, WEEKLY_TOTAL_FIELDS
 
@@ -19,10 +23,13 @@ NORMAL_TOURNAMENT_CACHE_KEY = 'tournament:normal'
 NORMAL_PARTICIPANT_CACHE_KEY = 'tournament:normal:participants'
 MINIGSC_PUBLICIZE_CACHE_KEY = 'tournament:minigsc:publicize'
 TOURNAMENT_USER_SCORE_CURRENT_TIME_KEY = 'tournament:user:score_current:last_updated'
+ADMISSION_PAUSE_PREFIX = 'tournament:admission:pause:'
+logger = logging.getLogger('tournament')
 
 TOURNAMENT_USER_CACHE_KEYS = {
     'score_current': 'tournament:user:score_current',
     'score_total': 'tournament:user:score_total',
+    'general_total': 'tournament:user:general_total',
     'gsc_total': 'tournament:user:gsc_total',
     'gsc_best': 'tournament:user:gsc_best',
     'minigsc_total': 'tournament:user:minigsc_total',
@@ -40,7 +47,7 @@ TOURNAMENT_USER_CACHE_KEYS = {
     'weekly_eff_best': 'tournament:user:weekly_eff_best',
 }
 TOURNAMENT_USER_RANK_FIELDS = (
-    'score_current', 'score_total',
+    'score_current', 'score_total', 'general_total',
     'gsc_total', 'gsc_best',
     'minigsc_total', 'minigsc_best',
     'weekly_total', *WEEKLY_TOTAL_FIELDS, *WEEKLY_BEST_FIELDS,
@@ -50,6 +57,7 @@ TOURNAMENT_USER_ASC_FIELDS = ('gsc_best', 'minigsc_best', *WEEKLY_BEST_FIELDS, '
 TOURNAMENT_USER_DEFAULT_VALUES = {
     'score_current': 0,
     'score_total': 0,
+    'general_total': 0,
     'gsc_total': 0,
     'gsc_best': MAX_TOURNAMENT_BEST,
     'minigsc_total': 0,
@@ -71,6 +79,26 @@ class CachedTournament:
     host_id: int | None
     start_time: datetime
     end_time: datetime
+    allow_arbiter: bool = dataclass_field(kw_only=True)
+    live_update: bool = dataclass_field(default=False, kw_only=True)
+    weight: int = dataclass_field(default=0, kw_only=True)
+
+
+@dataclass_json
+@dataclass
+class CachedGeneralTournamentData:
+    name: dict[str, str]
+    description: dict[str, str]
+    row_type: list[dict[str, str]]
+    registration_mode: str
+    participant_duration: int | None
+
+
+@dataclass_json
+@dataclass
+class CachedGeneralTournament(CachedTournament):
+    subclass: Literal[Tournament_TextChoices.Subclass.GENERAL]
+    data: CachedGeneralTournamentData
 
 
 @dataclass_json
@@ -141,7 +169,93 @@ class CachedNormalParticipant:
     end_time: datetime
 
 
+class AdmissionCacheSyncError(RuntimeError):
+    pass
+
+
 class TournamentCache:
+    @staticmethod
+    def admission_pause_key(tournament_id, user_id=None):
+        suffix = str(tournament_id) if user_id is None else f'{tournament_id}:user:{user_id}'
+        return f'{ADMISSION_PAUSE_PREFIX}{suffix}'
+
+    def admission_paused(self, tournament_id, user_id=None):
+        keys = [self.admission_pause_key(tournament_id)]
+        if user_id is not None:
+            keys.append(self.admission_pause_key(tournament_id, user_id))
+        return any(value is not None for value in cache.mget(keys))
+
+    @contextmanager
+    def pause_admission(self, tournament_id, user_id=None):
+        # 独立于报名 JSON，正常缓存刷新不会覆盖暂停意图。令牌防止释放其他请求的标记。
+        lease = TOURNAMENT_MANAGEMENT_TIMEOUT * 3
+        lock = cache.lock(self.admission_pause_key(tournament_id, user_id), timeout=lease, thread_local=False)
+        if not lock.acquire(blocking=False):
+            yield None
+            return
+        stopped = Event()
+        lost = Event()
+        preserve = False
+        ownership_lost = False
+
+        def renew():
+            while not stopped.wait(lease / 3):
+                try:
+                    lock.extend(lease, replace_ttl=True)
+                except Exception:
+                    lost.set()
+                    logger.exception('比赛准入暂停标记续期失败 tournament=%s user=%s', tournament_id, user_id)
+                    return
+
+        thread = Thread(target=renew, daemon=True)
+        thread.start()
+        try:
+            yield lock
+        except AdmissionCacheSyncError:
+            preserve = True
+            raise
+        finally:
+            stopped.set()
+            thread.join()
+            ownership_lost = lost.is_set()
+            try:
+                if not preserve and not ownership_lost:
+                    ownership_lost = not lock.owned()
+                    if not ownership_lost:
+                        lock.release()
+            except Exception:
+                cache.set(lock.name, 'failed')
+                raise
+            if preserve or ownership_lost:
+                # 故障哨兵使该范围的租约失效，旧持有者不能释放；重建缓存后再恢复准入。
+                cache.set(lock.name, 'failed')
+        if ownership_lost:
+            raise RuntimeError('Tournament admission pause ownership lost')
+
+    def synchronize_admission(self, tournament_id, user_id=None):
+        if user_id is None:
+            tournament = Tournament.objects.filter(pk=tournament_id).first()
+            if tournament is None:
+                self.remove_tournament(tournament_id)
+            else:
+                self.update_tournament(tournament)
+        else:
+            participant = TournamentParticipant.objects.filter(tournament_id=tournament_id, user_id=user_id).select_related('tournament', 'arbiter_identifier').first()
+            if participant is None:
+                self.remove_participant(user_id, tournament_id)
+            else:
+                self.update_participant(participant)
+
+    def clear_failed_admission_pauses(self):
+        for key in cache.scan_iter(match=f'{ADMISSION_PAUSE_PREFIX}*'):
+            def clear(pipe, key=key):
+                if pipe.pttl(key) != -1:
+                    return
+                pipe.multi()
+                pipe.delete(key)
+
+            cache.transaction(clear, key)
+
     def update_tournament(self, tournament: Tournament):
         tournament = tournament.select_subclass()
         if tournament.state == Tournament_TextChoices.State.NORMAL:
@@ -217,6 +331,13 @@ class TournamentCache:
             cache.hset(NORMAL_PARTICIPANT_CACHE_KEY, user_id, CachedNormalParticipant.schema().dumps(participants, many=True))
         else:
             cache.hdel(NORMAL_PARTICIPANT_CACHE_KEY, user_id)
+
+    def remove_user(self, user_id: int):
+        pipe = cache.pipeline()
+        pipe.hdel(NORMAL_PARTICIPANT_CACHE_KEY, user_id)
+        for key in TOURNAMENT_USER_CACHE_KEYS.values():
+            pipe.zrem(key, user_id)
+        pipe.execute()
 
     def _modify_participant_list(self, user_id, modify):
         def update(pipe):
@@ -414,6 +535,12 @@ class TournamentCache:
 
 
 def serialize_normal_tournament(tournament: Tournament):
+    if isinstance(tournament, GeneralTournament):
+        return CachedGeneralTournament(
+            id=tournament.id, state=tournament.state, subclass=tournament.subclass,
+            host_id=tournament.host_id, start_time=tournament.start_time, end_time=tournament.end_time,
+            live_update=tournament.live_update, weight=tournament.weight, allow_arbiter=tournament.allow_arbiter, data=CachedGeneralTournamentData(**tournament.data),
+        )
     if isinstance(tournament, MiniGSCTournament):
         return CachedMiniGSCTournament(
             id=tournament.id,
@@ -422,10 +549,13 @@ def serialize_normal_tournament(tournament: Tournament):
             host_id=tournament.host_id,
             start_time=tournament.start_time,
             end_time=tournament.end_time,
+            live_update=tournament.live_update,
+            weight=tournament.weight,
             data=CachedMiniGSCTournamentData(
                 order=tournament.order,
                 token=tournament.token,
             ),
+            allow_arbiter=tournament.allow_arbiter,
         )
     if isinstance(tournament, GSCTournament):
         return CachedGSCTournament(
@@ -435,17 +565,23 @@ def serialize_normal_tournament(tournament: Tournament):
             host_id=tournament.host_id,
             start_time=tournament.start_time,
             end_time=tournament.end_time,
+            live_update=tournament.live_update,
+            weight=tournament.weight,
             data=CachedGSCTournamentData(
                 order=tournament.order,
                 token=tournament.token,
             ),
+            allow_arbiter=tournament.allow_arbiter,
         )
     if isinstance(tournament, WeeklyEffTournament):
         return CachedWeeklyEffTournament(
             id=tournament.id, state=tournament.state,
             subclass=Tournament_TextChoices.Subclass.WEEKLY_EFF,
             host_id=tournament.host_id, start_time=tournament.start_time, end_time=tournament.end_time,
+            live_update=tournament.live_update,
+            weight=tournament.weight,
             data=CachedWeeklyEffTournamentData(year=tournament.year, week=tournament.week),
+            allow_arbiter=tournament.allow_arbiter,
         )
     return CachedWeeklyTournament(
         id=tournament.id,
@@ -454,17 +590,22 @@ def serialize_normal_tournament(tournament: Tournament):
         host_id=tournament.host_id,
         start_time=tournament.start_time,
         end_time=tournament.end_time,
+        live_update=tournament.live_update,
+        weight=tournament.weight,
         data=CachedWeeklyTournamentData(
             year=tournament.year,
             week=tournament.week,
             tournament_format=tournament.tournament_format,
         ),
+        allow_arbiter=tournament.allow_arbiter,
     )
 
 
 def deserialize_cached_tournament(value):
     json_value = maybe_bytes_to_str(value)
     raw_value = json.loads(json_value)
+    if raw_value['subclass'] == Tournament_TextChoices.Subclass.GENERAL:
+        return CachedGeneralTournament.from_json(json_value)
     if raw_value['subclass'] == Tournament_TextChoices.Subclass.MINIGSC:
         return CachedMiniGSCTournament.from_json(json_value)
     if raw_value['subclass'] == Tournament_TextChoices.Subclass.GSC:

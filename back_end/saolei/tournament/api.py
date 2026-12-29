@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from django.db import transaction
@@ -14,17 +14,20 @@ from ninja.orm import create_schema
 
 from config.text_choices import Tournament_TextChoices
 from tournament.cache import TOURNAMENT_USER_CACHE_KEYS, TournamentCache
-from tournament.models import GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser
-from tournament.schema import ParticipantOutBase
-from tournament.services import reset_participant_registration, with_participant_video_status
-from tournament.tasks import task_disqualify_participant
+from tournament.general.services import ensure_general_editable, general_data_available
+from tournament.general.tasks import task_general_reweight
+from tournament.locks import tournament_admission
+from tournament.models import GeneralTournament, GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser
+from tournament.schema import TournamentOut, TournamentParticipantOut
+from tournament.services import participant_removal_transaction, reset_participant_registration, validate_tournament_cancellation, with_participant_video_status
+from tournament.tasks import task_disqualify_participant, task_reveal_tournament
 from tournament.weekly.utils import WEEKLY_BEST_FIELDS, WEEKLY_TOTAL_FIELDS
 from userprofile.decorators import admin_csrf_required, login_required_error, staff_required
 from userprofile.models import UserProfile
 from utils.response import HttpResponseConflict
 from utils.schema import DBTaskOut, IdIn
 from videomanager.models import VideoModel
-from videomanager.schema import VideoBaseOut
+from videomanager.schema import VideoBaseOut, VideoFullOut
 
 router = Router()
 cache = TournamentCache()
@@ -36,7 +39,7 @@ class TournamentValidationIn(IdIn):
 
 class TournamentStaffSetIn(Schema):
     tournament_id: int
-    weight: int | None = None
+    weight: Annotated[int, Field(ge=0, le=4294967295)] | None = None
     host_id: int | None = None
 
 
@@ -52,32 +55,10 @@ class ParticipantListIn(Schema):
     user_id: int
 
 
-TournamentOut = create_schema(
-    Tournament,
-    fields=['id', 'start_time', 'end_time', 'state', 'subclass'],
-    custom_fields=[
-        ('host_id', int | None, None),
-        ('data', Any, {}),
-    ],
-)
-
-TournamentParticipantOut = create_schema(
-    TournamentParticipant,
-    fields=['id', 'token', 'start_time', 'end_time'],
-    custom_fields=[
-        ('user_id', int, 0),
-        ('tournament_id', int, 0),
-        ('has_videos', bool, False),
-        ('arbiter_identifier__identifier', str | None, Field(None, alias='arbiter_identifier.identifier')),
-    ],
-    base_class=ParticipantOutBase,
-)
-
-
 TournamentUserOut = create_schema(
     TournamentUser,
     fields=[
-        'score_current', 'last_updated', 'score_total',
+        'score_current', 'last_updated', 'score_total', 'general_total',
         'gsc_total', 'gsc_best',
         'minigsc_total', 'minigsc_best',
         'weekly_total', *WEEKLY_TOTAL_FIELDS, *WEEKLY_BEST_FIELDS,
@@ -164,6 +145,8 @@ def set_tournament(request: HttpRequest, data: TournamentSetIn = Form(...)):  # 
     主办方可修改比赛；GSC 和小金羊杯比赛也允许管理员修改。
     """
     tournament = get_object_or_404(Tournament, id=data.id).select_subclass()
+    if isinstance(tournament, GeneralTournament):
+        raise HttpError(403, 'Use the General configuration endpoint.')
     gsc_like = isinstance(tournament, (GSCTournament, MiniGSCTournament))
     if tournament.host != request.user and not (gsc_like and request.user.is_staff):
         return HttpResponseForbidden()
@@ -199,66 +182,64 @@ def set_tournament(request: HttpRequest, data: TournamentSetIn = Form(...)):  # 
 @router.post('/validate')
 @decorate_view(staff_required)
 def validate_tournament(request: HttpRequest, data: TournamentValidationIn = Form(...)):  # noqa: B008
-    tournament = get_object_or_404(Tournament, id=data.id).select_subclass()
     if not data.valid:
-        tournament.invalidate()
+        cancel_tournament(request, IdIn(id=data.id))
         return HttpResponse()
-    if not tournament.can_validate():
-        return {'type': 'error', 'object': 'tournament', 'category': 'invalid_time'}
-
-    update_fields = tournament.validate()
-    if update_fields:
-        tournament.save(update_fields=update_fields)
+    with transaction.atomic():
+        tournament = get_object_or_404(Tournament.objects.select_for_update(), id=data.id).select_subclass()
+        if isinstance(tournament, GeneralTournament):
+            ensure_general_editable(tournament)
+        if not tournament.can_validate():
+            return {'type': 'error', 'object': 'tournament', 'category': 'invalid_time'}
+        update_fields = tournament.validate()
+        if update_fields:
+            tournament.save(update_fields=update_fields)
     return HttpResponse()
 
 
 @router.post('/allow')
 @decorate_view(staff_required)
 def allow_tournament(request: HttpRequest, data: IdIn = Form(...)):  # noqa: B008
-    tournament = get_object_or_404(Tournament, id=data.id).select_subclass()
-    if not tournament.can_validate():
-        return {'type': 'error', 'object': 'tournament', 'category': 'invalid_time'}
-    if datetime.now(tz=timezone.utc) > tournament.start_time:
-        tournament.state = Tournament_TextChoices.State.CANCELLED
-        tournament.save(update_fields=['state'])
-        return {'type': 'error', 'object': 'tournament', 'category': 'missed_start_time'}
-
-    update_fields = tournament.validate()
-    if update_fields:
-        tournament.save(update_fields=update_fields)
-    return HttpResponse()
+    return validate_tournament(request, TournamentValidationIn(id=data.id, valid=True))
 
 
-@router.post('/cancel')
-@decorate_view(login_required_error, admin_csrf_required)
+@router.post('/cancel', response={202: DBTaskOut})
+@decorate_view(staff_required)
 def cancel_tournament(request: HttpRequest, data: IdIn = Form(...)):  # noqa: B008
     """
-    - login_required_error
-    - admin_csrf_required
+    - staff_required
     """
-    tournament = get_object_or_404(Tournament, id=data.id)
-    if not request.user.is_staff and tournament.host != request.user:
-        return HttpResponseForbidden()
-    tournament.state = Tournament_TextChoices.State.CANCELLED
-    tournament.save(update_fields=['state'])
-    return HttpResponse()
+    with tournament_admission(data.id, exclusive=True), transaction.atomic():
+        tournament = get_object_or_404(Tournament.objects.select_for_update(), id=data.id).select_subclass()
+        if isinstance(tournament, GeneralTournament):
+            ensure_general_editable(tournament)
+        validate_tournament_cancellation(tournament)
+        tournament.state = Tournament_TextChoices.State.CANCELLED
+        tournament.save(update_fields=['state'])
+        return 202, task_reveal_tournament.enqueue(tournament.id).db_result
 
 
-@router.post('/set_staff', response=TournamentOut)
+@router.post('/set_staff', response=TournamentOut | DBTaskOut)
 @decorate_view(staff_required)
 def set_tournament_staff(request: HttpRequest, data: TournamentStaffSetIn = Form(...)):  # noqa: B008
-    tournament = get_object_or_404(Tournament, id=data.tournament_id).select_subclass()
-
-    update_fields = []
-    if data.weight is not None:
-        tournament.weight = data.weight
-        update_fields.append('weight')
-    if data.host_id is not None:
-        tournament.host = get_object_or_404(UserProfile, id=data.host_id)
-        update_fields.append('host')
-    if update_fields:
-        tournament.save(update_fields=update_fields)
-    return tournament
+    with transaction.atomic():
+        tournament = get_object_or_404(Tournament.objects.select_for_update(), id=data.tournament_id).select_subclass()
+        if isinstance(tournament, GeneralTournament):
+            if data.host_id is not None:
+                raise HttpError(403, 'General host cannot be reassigned.')
+            if tournament.state == Tournament_TextChoices.State.AWARDED and data.weight is not None:
+                return task_general_reweight.enqueue(tournament.id, data.weight).db_result
+            ensure_general_editable(tournament)
+        update_fields = []
+        if data.weight is not None:
+            tournament.weight = data.weight
+            update_fields.append('weight')
+        if data.host_id is not None:
+            tournament.host = get_object_or_404(UserProfile, id=data.host_id)
+            update_fields.append('host')
+        if update_fields:
+            tournament.save(update_fields=update_fields)
+        return tournament
 
 
 @router.get('/participants', response=list[TournamentParticipantOut])
@@ -280,7 +261,12 @@ def reset_participant(request: HttpRequest, participant_id: int):
     participant = get_object_or_404(TournamentParticipant.objects.select_related('tournament'), id=participant_id)
     if not request.user.is_staff and participant.tournament.host_id != request.user.id:
         raise HttpError(403, 'Only the tournament host or staff may delete a participant.')
-    reset_participant_registration(participant)
+    with participant_removal_transaction(participant) as tournament:
+        if not request.user.is_staff and tournament.host_id != request.user.id:
+            raise HttpError(403, 'Only the tournament host or staff may delete a participant.')
+        participant = get_object_or_404(TournamentParticipant, id=participant_id)
+        participant.tournament = tournament
+        reset_participant_registration(participant)
     return 204, None
 
 
@@ -299,6 +285,8 @@ def disqualify_tournament_participant(request: HttpRequest, participant_id: int)
         raise HttpError(403, 'Only the tournament host may disqualify a participant.')
     if participant.tournament.state != Tournament_TextChoices.State.AWARDED:
         raise HttpError(403, 'Only awarded tournament participants can be disqualified.')
+    if participant.tournament.subclass == Tournament_TextChoices.Subclass.GENERAL:
+        raise HttpError(403, 'General participants cannot be disqualified after award.')
     task = task_disqualify_participant.enqueue(participant.id, participant.tournament_id)
     return 202, task.db_result
 
@@ -360,16 +348,28 @@ def get_participant_videos(request: HttpRequest, tournament_id: int, user_id: in
     return participant.videos if participant else []
 
 
-@router.get('/get_videos/tournament', response=list[VideoBaseOut])
-@decorate_view(ratelimit(key='ip', rate='1/5s'))
-def get_tournament_videos(request: HttpRequest, tournament_id: int):
+class TournamentVideosOut(Schema):
+    videos: list[VideoFullOut]
+    next_cursor: int | None
+    total: int
+
+
+@router.get('/get_videos/tournament', response=TournamentVideosOut)
+@decorate_view(ratelimit(key='ip', rate='1/s', block=True))
+def get_tournament_videos(request: HttpRequest, tournament_id: int, after_id: int = 0, limit: int = 100):
     """
-    - `ratelimit(key='ip', rate='1/5s')`
+    - `ratelimit(key='ip', rate='1/s', block=True)`
     """
-    tournament = get_object_or_404(Tournament, id=tournament_id)
-    if tournament.state != Tournament_TextChoices.State.AWARDED:
-        return HttpResponseForbidden()
-    return tournament.videos.all()
+    tournament = get_object_or_404(Tournament, id=tournament_id).select_subclass()
+    if tournament.state != Tournament_TextChoices.State.AWARDED and not (isinstance(tournament, GeneralTournament) and request.user.is_authenticated and request.user.id == tournament.host_id and general_data_available(tournament)):
+        raise HttpError(403, 'Tournament data is not accessible.')
+    if after_id < 0 or not 1 <= limit <= 100:
+        raise HttpError(422, 'Invalid cursor or limit.')
+    queryset = tournament.videos.select_related('video').order_by('id')
+    videos = list(queryset.filter(id__gt=after_id)[:limit + 1])
+    has_more = len(videos) > limit
+    videos = videos[:limit]
+    return {'videos': videos, 'next_cursor': videos[-1].id if has_more else None, 'total': queryset.count()}
 
 
 @router.get('/get_news', response=TournamentNewsOut)

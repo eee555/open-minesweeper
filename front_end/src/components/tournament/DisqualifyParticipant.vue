@@ -35,18 +35,18 @@ import { actionSuccessNotification, httpErrorNotification } from '@/components/N
 import PlayerName from '@/components/PlayerName.vue';
 import DjangoTaskResultStatusBadge from '@/components/widgets/DjangoTaskResultStatusBadge.vue';
 import { disqualifyParticipant, fetchDisqualificationTask } from '@/services/tournamentService';
-import type { ParticipantDisqualificationTask } from '@/services/tournamentService';
+import type { TournamentTask } from '@/services/tournamentService';
 import { TournamentParticipant } from '@/utils/tournaments';
 
 const props = defineProps({ participant: { type: TournamentParticipant, required: true } });
 const emit = defineEmits<{ deleted: [id: number] }>();
 const visible = ref(false);
 const busy = ref(false);
-const task = ref<ParticipantDisqualificationTask>();
+const task = ref<TournamentTask>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;
 
-function updateTask(value: ParticipantDisqualificationTask) {
+function updateTask(value: TournamentTask) {
     if (disposed) return;
     task.value = value;
     if (value.status === 'SUCCESSFUL') {

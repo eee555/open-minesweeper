@@ -5,7 +5,7 @@ description: "Puntos, identificadores, reglas de visibilidad de repeticiones y s
 
 # Torneos de Buscaminas
 
-El sitio web soporta Copas de la Oveja de Oro, Mini Copas de la Oveja de Oro, Torneos Rápidos Semanales y Torneos de Eficiencia Semanales. Contáctate con los desarrolladores para organizar otros formatos de torneo.
+El sitio web soporta Copas de la Oveja de Oro, Mini Copas de la Oveja de Oro, Torneos Rápidos Semanales, Torneos de Eficiencia Semanales y [torneos personalizados](./general-tournament.md). Los jugadores pueden solicitar organizar estos últimos y enviar sus resultados; el sitio no los calcula automáticamente.
 
 Para registrarte o subir repeticiones de torneo necesitas tener un nombre real en tu perfil o ser verificado por un jugador verificado. Un jugador verificado puede verificarte introduciendo tu ID de sitio: no hay solicitud ni aprobación, y no puedes eliminar la relación tú mismo. Los roles de personal o superusuario no otorgan acceso. La verificación está gestionada por administradores; si se elimina, un usuario con nombre real puede seguir participando.
 

@@ -1,5 +1,11 @@
 # tournament TODO
 
+## 自定义比赛
+
+TODO：部署前备份数据库，暂停相关写入与 worker，由服务器执行 `makemigrations tournament`、`migrate`，再重建比赛/报名与用户积分缓存。比赛缓存新增必填 allow_arbiter，旧缓存需重建后再恢复请求。没有 General 历史记录，不做旧数据转换；同步部署 Nginx/uWSGI 的删除、取消超时配置。
+
+TODO：由用户运行 `src/views/TournamentView/general/*.cy.ts` 组件测试和 `cypress/e2e/general-tournament.cy.ts`，验收真实文件导入、串行保存失败后续传、取数权限、主办方手动颁奖及 `general_total`。实现边界见[自定义比赛维护说明](./general/README.md)。
+
 ## 竞速打卡赛模式扩展
 
 TODO：按[竞速赛制首次上线步骤](../../../vitepress_doc/zh/guide/development/management-commands.md#weekly-formats-deployment)完成生产迁移、用户汇总刷新及缓存重建，并由用户运行相关 Cypress 组件/E2E 测试。
@@ -76,7 +82,3 @@ TODO: 迁移后，`get_tournament_list` 可以逐步退化为轻量索引接口�
   - 如果未来需要补录或批量隐藏比赛录像，再按同样原则设计批处理。
 - TODO: `refresh_ongoing_tournament_for_range(start_id, end_id)` 暂非必要。
   - 数据修复需求出现后再实现分段重算。
-
-## 待处理问题
-
-- TODO: 明确比赛取消、状态回滚时应在哪些入口调用 `reveal_videos_for_tournament`。

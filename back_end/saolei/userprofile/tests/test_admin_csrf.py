@@ -7,6 +7,7 @@ from django.test import Client, override_settings, RequestFactory, TestCase
 
 from config.tournaments import GSC_Defaults
 from tournament.gsc.decorators import GSC_admin_required
+from tournament.models import Tournament
 from ..decorators import admin_csrf_required, banned_blocked, login_required_error
 from ..models import UserProfile
 
@@ -73,6 +74,9 @@ class AdminCsrfTests(TestCase):
             ('post', '/api/tournament/weekly/new'), ('post', '/api/tournament/weekly/set'),
             ('post', '/api/tournament/weekly-eff/new'),
             ('post', '/api/tournament/set'), ('post', '/api/tournament/cancel'),
+            ('post', '/api/tournament/general/new'), ('post', '/api/tournament/general/set'),
+            ('post', '/api/tournament/general/results'), ('post', '/api/tournament/general/award'),
+            ('post', '/api/tournament/general/participant/supplement'), ('delete', '/api/tournament/general/participant/1'),
             ('post', '/api/tournament/participant/1/reset'), ('post', '/api/tournament/participant/1/disqualify'),
             ('post', '/api/tournament/gsc/new'), ('post', '/api/tournament/gsc/task/finish'),
             ('post', '/api/tournament/gsc/history/prepare'), ('post', '/api/tournament/gsc/history/participants/1/identifier'),
@@ -103,17 +107,35 @@ class AdminCsrfTests(TestCase):
                 cleanup.assert_not_called()
 
     def test_ordinary_host_keeps_csrf_free_contract_on_shared_endpoint(self):
-        tournament = SimpleNamespace(host=self.ordinary, state='p', save=Mock())
+        tournament = Tournament.objects.create(host=self.ordinary, state='p')
         self.client.force_login(self.ordinary)
-        with patch('tournament.api.get_object_or_404', return_value=tournament):
-            response = self.client.post('/api/tournament/cancel', {'id': 1})
+        response = self.client.post('/api/tournament/set', {'id': tournament.pk, 'start_time': '2030-01-01T00:00:00Z'})
         self.assertEqual(response.status_code, 200, response.content)
-        tournament.save.assert_called_once()
-        tournament.save.reset_mock()
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.start_time.isoformat(), '2030-01-01T00:00:00+00:00')
         self.client.force_login(self.staff)
-        with patch('tournament.api.get_object_or_404', return_value=tournament):
-            self.assertEqual(self.client.post('/api/tournament/cancel', {'id': 1}).status_code, 403)
-        tournament.save.assert_not_called()
+        self.assertEqual(self.client.post('/api/tournament/set', {'id': tournament.pk}).status_code, 403)
+
+    def test_cancellation_requires_staff_and_csrf_even_for_the_host(self):
+        tournament = Tournament.objects.create(host=self.ordinary, state='p')
+        url = '/api/tournament/cancel'
+        for user in (None, self.ordinary):
+            with self.subTest(user=user), patch('tournament.api.tournament_admission') as admission:
+                if user is None:
+                    self.client.logout()
+                else:
+                    self.client.force_login(user)
+                self.assertEqual(self.client.post(url, {'id': tournament.pk}).status_code, 403)
+                admission.assert_not_called()
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.state, 'p')
+        token = self.get_token()
+        self.assertEqual(self.client.post(url, {'id': tournament.pk}).status_code, 403)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, {'id': tournament.pk}, HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(response.status_code, 202, response.content)
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.state, 'c')
 
     def test_ordinary_user_decorators_do_not_add_csrf_even_for_staff_accounts(self):
         for user in (self.ordinary, self.staff, self.superuser):
