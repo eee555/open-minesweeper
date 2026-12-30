@@ -1,16 +1,12 @@
-from contextlib import contextmanager
 from dataclasses import dataclass, field as dataclass_field
 from datetime import datetime
 import json
-import logging
-from threading import Event, Thread
 from typing import Iterable, Literal
 
 from dataclasses_json import dataclass_json
 from django_redis import get_redis_connection
 
 from config.text_choices import Tournament_TextChoices
-from config.tournaments import TOURNAMENT_MANAGEMENT_TIMEOUT
 from utils.cache import maybe_bytes_to_str
 from videomanager.models import VideoModel
 from .models import GeneralTournament, GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser, WeeklyEffTournament
@@ -23,8 +19,6 @@ NORMAL_TOURNAMENT_CACHE_KEY = 'tournament:normal'
 NORMAL_PARTICIPANT_CACHE_KEY = 'tournament:normal:participants'
 MINIGSC_PUBLICIZE_CACHE_KEY = 'tournament:minigsc:publicize'
 TOURNAMENT_USER_SCORE_CURRENT_TIME_KEY = 'tournament:user:score_current:last_updated'
-ADMISSION_PAUSE_PREFIX = 'tournament:admission:pause:'
-logger = logging.getLogger('tournament')
 
 TOURNAMENT_USER_CACHE_KEYS = {
     'score_current': 'tournament:user:score_current',
@@ -169,93 +163,7 @@ class CachedNormalParticipant:
     end_time: datetime
 
 
-class AdmissionCacheSyncError(RuntimeError):
-    pass
-
-
 class TournamentCache:
-    @staticmethod
-    def admission_pause_key(tournament_id, user_id=None):
-        suffix = str(tournament_id) if user_id is None else f'{tournament_id}:user:{user_id}'
-        return f'{ADMISSION_PAUSE_PREFIX}{suffix}'
-
-    def admission_paused(self, tournament_id, user_id=None):
-        keys = [self.admission_pause_key(tournament_id)]
-        if user_id is not None:
-            keys.append(self.admission_pause_key(tournament_id, user_id))
-        return any(value is not None for value in cache.mget(keys))
-
-    @contextmanager
-    def pause_admission(self, tournament_id, user_id=None):
-        # 独立于报名 JSON，正常缓存刷新不会覆盖暂停意图。令牌防止释放其他请求的标记。
-        lease = TOURNAMENT_MANAGEMENT_TIMEOUT * 3
-        lock = cache.lock(self.admission_pause_key(tournament_id, user_id), timeout=lease, thread_local=False)
-        if not lock.acquire(blocking=False):
-            yield None
-            return
-        stopped = Event()
-        lost = Event()
-        preserve = False
-        ownership_lost = False
-
-        def renew():
-            while not stopped.wait(lease / 3):
-                try:
-                    lock.extend(lease, replace_ttl=True)
-                except Exception:
-                    lost.set()
-                    logger.exception('比赛准入暂停标记续期失败 tournament=%s user=%s', tournament_id, user_id)
-                    return
-
-        thread = Thread(target=renew, daemon=True)
-        thread.start()
-        try:
-            yield lock
-        except AdmissionCacheSyncError:
-            preserve = True
-            raise
-        finally:
-            stopped.set()
-            thread.join()
-            ownership_lost = lost.is_set()
-            try:
-                if not preserve and not ownership_lost:
-                    ownership_lost = not lock.owned()
-                    if not ownership_lost:
-                        lock.release()
-            except Exception:
-                cache.set(lock.name, 'failed')
-                raise
-            if preserve or ownership_lost:
-                # 故障哨兵使该范围的租约失效，旧持有者不能释放；重建缓存后再恢复准入。
-                cache.set(lock.name, 'failed')
-        if ownership_lost:
-            raise RuntimeError('Tournament admission pause ownership lost')
-
-    def synchronize_admission(self, tournament_id, user_id=None):
-        if user_id is None:
-            tournament = Tournament.objects.filter(pk=tournament_id).first()
-            if tournament is None:
-                self.remove_tournament(tournament_id)
-            else:
-                self.update_tournament(tournament)
-        else:
-            participant = TournamentParticipant.objects.filter(tournament_id=tournament_id, user_id=user_id).select_related('tournament', 'arbiter_identifier').first()
-            if participant is None:
-                self.remove_participant(user_id, tournament_id)
-            else:
-                self.update_participant(participant)
-
-    def clear_failed_admission_pauses(self):
-        for key in cache.scan_iter(match=f'{ADMISSION_PAUSE_PREFIX}*'):
-            def clear(pipe, key=key):
-                if pipe.pttl(key) != -1:
-                    return
-                pipe.multi()
-                pipe.delete(key)
-
-            cache.transaction(clear, key)
-
     def update_tournament(self, tournament: Tournament):
         tournament = tournament.select_subclass()
         if tournament.state == Tournament_TextChoices.State.NORMAL:

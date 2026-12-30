@@ -60,7 +60,7 @@ Manual participants cover entries from other platforms or participation channels
 
 Site users are linked to an existing account by user ID. External players have no account on this website and use a case-sensitive name unique within this tournament: result files use `user_id: null` and `display_name`. Adding the same identity again returns the existing registration without replacing its window, token or results.
 
-The host may delete a registration **only if it has no tournament replays**. The player may then register again under the normal rules. For players with replays, adjust rank or raw score for penalties instead.
+The host may delete a registration **only if it has no tournament replays** and its personal window ended at least five minutes ago. Deletion is blocked while awards are queued or running. The player may then register again under the normal rules. For players with replays, adjust rank or raw score for penalties instead.
 
 ## Points and Awards
 
@@ -70,6 +70,6 @@ Administrators set the point budget, initially zero. Each player's points are:
 
 External players consume a share but receive no account credit. Rounding each share up can exceed the budget. Empty tournaments or a zero total raw score may still be awarded without distributing points.
 
-After the tournament ends, the host reviews the saved results and confirms awards. Unsaved imports are excluded. **Results and participants freeze after awards; disqualification is unavailable.** Administrators may still adjust the budget and recalculate points from the frozen raw scores.
+After the tournament ends, the host reviews the saved results and confirms awards. Unsaved imports are excluded. Processing starts no earlier than one hour after confirmation; edits are blocked while waiting or processing, but data remains readable. **Results and participants freeze after awards; disqualification is unavailable.** Administrators may still adjust the budget and recalculate points from the frozen raw scores.
 
 The end time alone does not reveal replays. Awards apply the [multi-tournament visibility rules](./tournament.md#tournament-replays). Only administrators may cancel a custom tournament; approved tournaments cannot be cancelled from one hour before the start until the end.

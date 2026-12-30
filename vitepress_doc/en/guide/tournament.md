@@ -38,6 +38,10 @@ Current points decay over time, halving every 2 years. Historical totals are una
 
 Tournament replays are hidden by default: they are excluded from public replay lists and leaderboards, but you can still view your own. They become public after awards, unless they also belong to another unawarded tournament. Cancelled tournaments do not prevent disclosure.
 
+After cancellation, a background task reveals the tournament's replays no earlier than one hour later. Replays kept hidden by another tournament remain hidden, and the task queue may delay publication further.
+
+New replays imported into an already-ended personal session are public immediately. If they also enter another personal session that has not ended, that session's hiding rules still apply.
+
 ### Visibility Across Multiple Tournaments
 
 If a replay belongs to multiple tournaments, once one is awarded, other users can see its results through that tournament's complete data export and individual participant pages, even if another tournament keeps it hidden.

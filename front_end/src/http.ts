@@ -9,14 +9,6 @@ const $axios = axios.create({
     timeout: 20000,
     withCredentials: true, // 必须指定这个参数，否则axios才能携带参数
 });
-$axios.interceptors.request.use((config) => {
-    const baseURL = config.baseURL === undefined || config.baseURL === '' ? 'http://localhost' : config.baseURL;
-    const path = new URL(config.url ?? '', baseURL).pathname;
-    if (config.method !== 'get' && (/^\/api\/tournament\/(?:cancel|validate|weekly\/set|participant\/\d+\/reset|general\/participant\/\d+)$/).test(path)) {
-        config.timeout = Math.max(config.timeout ?? 0, 25000);
-    }
-    return config;
-});
 $axios.interceptors.response.use(undefined, (error: Error) => {
     if (isRankingRefreshError(error)) httpErrorNotification(error);
     throw error;

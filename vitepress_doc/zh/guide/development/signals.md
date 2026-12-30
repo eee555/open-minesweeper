@@ -42,6 +42,10 @@ worker 跳过已删除或状态不再匹配的对象，以及已退订或无可�
 
 ## 模型信号概览
 
+`tournament.signals.checkin_video_before_create` 按报名缓存中的标识和 upload_time 匹配参赛区间，`add_created_video_to_checked_tournaments` 在创建后保存比赛关联。当前时间超过个人 end_time 的历史导入仍可关联，但不会因已结束区间而新增隐藏；若还匹配另一未结束区间则隐藏。上传和报名回填不再持有比赛准入锁。重置或 General 删除要求个人区间结束满五分钟且无录像；颁奖/取消用一小时缓冲覆盖在途提交。完整流程见[缓存结构](./cache.md#比赛上传准入与管理操作)。
+
+取消比赛保存 CANCELLED 后仍由 `update_cache_on_tournament_save` 在提交后移除比赛和报名缓存，不等待比赛准入锁。`enqueue_cancelled_tournament_reveal` 将公开任务安排在取消时刻一小时后，届时重新查询关联，包含在取消请求返回后才完成提交的旧准入录像；其他未颁奖比赛仍可阻止公开。该延迟不修改上传窗口，也不代替数据库行锁。
+
 `userprofile.signals.revoke_qq_login` 接收 `QQConnectIdentity.pre_delete`，在删除事务内锁定对应 `UserProfile` 并立即撤销当前 QQ 绑定 state。它与绑定回调使用同一行锁，不能改成提交后撤销，否则在途回调可能重建刚删除的身份。覆盖本人解绑、QuerySet 删除及用户级联删除；删除回滚时身份保留，但需重新授权。昵称／头像不会写入公共资料，也不保留 access token。
 
 `accountlink.signals.invalidate_github_authorizations_on_delete` 接收 `AccountGitHub.pre_delete`，显式读取并锁定对应 `UserProfile`，在删除事务内、释放用户行锁之前立即撤销当前 GitHub state，不使用 `on_commit`，避免解绑提交后、提交钩子执行前的在途回调重新建立关联。删除回滚时数据库关联保留，但授权仍失效，用户需重新发起授权。该用户行锁与 OAuth 提交共用，串行化依赖生产 MySQL 的行锁，SQLite 不提供该保证。本人专用解绑、旧通用解绑、管理员解绑、QuerySet 删除和用户级联删除均经过此信号。只影响未完成的 GitHub 授权，不撤销 GitHub 网站上的应用授权；相关临时键见 [缓存结构](./cache.md#github-授权临时状态)。

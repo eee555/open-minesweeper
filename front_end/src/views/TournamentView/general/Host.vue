@@ -45,7 +45,7 @@ import { Tournament } from '@/utils/tournaments';
 import type { TournamentParticipant } from '@/utils/tournaments';
 
 const props = defineProps({ tournament: { type: Tournament, required: true }, participants: { type: Array as PropType<TournamentParticipant[]>, required: true } });
-const emit = defineEmits<{ updated: [tournament: Tournament]; participant: [participant: TournamentParticipant] }>();
+const emit = defineEmits<{ updated: [tournament: Tournament]; participant: [participant: TournamentParticipant]; blocked: [value: boolean] }>();
 const state = computed(() => props.tournament.getDisplayState(globalNow.value));
 const editable = computed(() => props.tournament.state === TournamentState.Normal || state.value === TournamentState.Pending);
 const finished = computed(() => state.value === TournamentState.Finished);
@@ -63,6 +63,9 @@ const config = computed<GeneralConfig | undefined>(() => (props.tournament.gener
     : undefined));
 const task = shallowRef<TournamentTask | null>(null);
 const blocked = computed(() => task.value?.status === 'READY' || task.value?.status === 'RUNNING');
+watch(blocked, (value) => {
+    emit('blocked', value);
+}, { immediate: true });
 const selectedTab = ref('results');
 const results = shallowRef<GeneralParticipant[]>([]);
 const loading = ref(false);

@@ -5,6 +5,18 @@ import { Tournament, TournamentParticipant } from './tournaments';
 import { VideoAbstract } from './videoabstract';
 
 describe('TournamentParticipant', () => {
+    it('allows resetting only an empty session at least five minutes after its end', () => {
+        const now = new Date('2026-12-30T12:00:00Z');
+        const participant = new TournamentParticipant();
+        expect(participant.canResetRegistration(now)).toBe(false);
+        participant.end_time = new Date(now.getTime() - 5 * 60 * 1000 + 1);
+        expect(participant.canResetRegistration(now)).toBe(false);
+        participant.end_time = new Date(now.getTime() - 5 * 60 * 1000);
+        expect(participant.canResetRegistration(now)).toBe(true);
+        participant.has_videos = true;
+        expect(participant.canResetRegistration(now)).toBe(false);
+    });
+
     it('maintains replay presence for participant deletion controls when personal videos load or upload', () => {
         const participant = new TournamentParticipant({ has_videos: true });
         participant.videos = [];

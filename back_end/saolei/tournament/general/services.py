@@ -13,7 +13,6 @@ from identifier.utils import verify_identifier
 from msuser.models import UserMS
 from tournament.cache import TournamentCache
 from tournament.events import tournament_awarded
-from tournament.locks import tournament_admission
 from tournament.models import GeneralParticipant, GeneralTournament, TournamentUser
 from tournament.services import ensure_tournament_users, reveal_videos_for_tournament
 from utils.exceptions import ExceptionToResponse
@@ -187,7 +186,7 @@ def refresh_general_point_cache(tournament):
 
 
 def finish_general(tournament_id, task_id):
-    with tournament_admission(tournament_id, exclusive=True), transaction.atomic():
+    with transaction.atomic():
         tournament = GeneralTournament.objects.select_for_update().get(pk=tournament_id)
         if str(tournament.task_id) != str(task_id):
             raise ExceptionToResponse('general', 'task_replaced', status_code=409)

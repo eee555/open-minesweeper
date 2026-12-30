@@ -1,5 +1,6 @@
 from datetime import timedelta
 import json
+from unittest.mock import patch
 
 from django.test import Client
 from django.utils import timezone
@@ -173,15 +174,33 @@ class TestGeneralApi(GeneralTestCase):
         self.assertEqual(self.client.post('/api/tournament/general/new', ' ' + exact, content_type='application/json').status_code, 413)
 
     def test_award_pending_blocks_writes_and_staff_cannot_replace_the_host(self):
-        self.participant(user=self.user, score=1, rank=1)
-        self.assertEqual(self.post('award', {'tournament_id': self.general.id}).status_code, 202)
+        participant = self.participant(user=self.user, score=1, rank=1)
+        requested_at = timezone.now()
+        with patch('django.utils.timezone.now', return_value=requested_at):
+            response = self.post('award', {'tournament_id': self.general.id})
+        self.assertEqual(response.status_code, 202, response.content)
+        self.assertEqual(DBTaskResult.objects.get(pk=response.json()['id']).run_after, requested_at + timedelta(hours=1))
         self.assertEqual(self.post('award', {'tournament_id': self.general.id}).status_code, 409)
         self.assertEqual(self.post('results', self.result()).status_code, 409)
         self.assertEqual(self.post('set', {'tournament_id': self.general.id, **self.config()}).status_code, 409)
         self.assertEqual(self.post('columns', {'tournament_id': self.general.id, 'row_type': []}).status_code, 409)
+        self.assertEqual(self.post('participant/supplement', self.registration(user_id=None, display_name='Late entry')).status_code, 409)
+        self.assertEqual(self.client.delete(f'/api/tournament/general/participant/{participant.id}').status_code, 409)
+        self.assertEqual(self.client.get('/api/tournament/general/results', {'tournament_id': self.general.id}).status_code, 200)
         client, headers = self.staff()
         self.assertEqual(client.post('/api/tournament/set_staff', {'tournament_id': self.general.id, 'host_id': self.user.id}, **headers).status_code, 403)
         self.assertEqual(client.get('/api/tournament/general/results', {'tournament_id': self.general.id}).status_code, 403)
+
+    def test_general_deletion_requires_five_full_minutes_after_the_personal_window(self):
+        participant = self.participant(user=self.user)
+        now = timezone.now()
+        url = f'/api/tournament/general/participant/{participant.id}'
+        for elapsed in (timedelta(minutes=-1), timedelta(minutes=5) - timedelta(microseconds=1), timedelta(minutes=5)):
+            with self.subTest(elapsed=elapsed), patch('django.utils.timezone.now', return_value=now), self.captureOnCommitCallbacks(execute=True):
+                participant.end_time = now - elapsed
+                participant.save(update_fields=['end_time'])
+                response = self.client.delete(url)
+                self.assertEqual(response.status_code, 204 if elapsed == timedelta(minutes=5) else 403, response.content)
 
     def test_reweight_api_only_enqueues_and_restart_references_are_checked(self):
         self.participant(user=self.user, score=1, rank=1)
@@ -221,10 +240,11 @@ class TestGeneralApi(GeneralTestCase):
         GeneralTournament.objects.filter(pk=self.general.id).update(host=None)
         self.assertEqual(Client().get('/api/tournament/general/results', {'tournament_id': self.general.id}).status_code, 403)
 
-    def test_only_staff_can_cancel_general_and_enqueue_reveal(self):
+    def test_only_staff_can_cancel_general_and_enqueue_delayed_reveal(self):
         self.assertEqual(self.client.post('/api/tournament/cancel', {'id': self.general.id}).status_code, 403)
         client, headers = self.staff()
-        with self.captureOnCommitCallbacks(execute=True):
+        cancelled_at = timezone.now()
+        with patch('django.utils.timezone.now', return_value=cancelled_at), self.captureOnCommitCallbacks(execute=True):
             response = client.post('/api/tournament/cancel', {'id': self.general.id}, **headers)
         self.assertEqual(response.status_code, 202, response.content)
         self.general.refresh_from_db()
@@ -233,6 +253,7 @@ class TestGeneralApi(GeneralTestCase):
         task = DBTaskResult.objects.get(pk=response.json()['id'])
         self.assertEqual(task.task_path, 'tournament.tasks.task_reveal_tournament')
         self.assertEqual(task.args_kwargs['args'], [self.general.id])
+        self.assertEqual(task.run_after, cancelled_at + timedelta(hours=1))
 
     def test_empty_award_is_allowed(self):
         response = self.post('award', {'tournament_id': self.general.id})

@@ -835,11 +835,11 @@ digraph cache {
 
 报名 HSET 的 field 仍按用户划分；`update_participant`、`remove_participant` 及比赛结束清理用同一 `WATCH / MULTI / EXEC` 读改写路径。清理扫描只枚举用户，修改时重读当前列表，避免覆盖另一场新报名；同时监听 NORMAL 比赛 HSET，避免比赛已移出缓存后迟到的保存回调重新加入报名。删除回调携带旧 participant ID，不删除同场后来重新创建的报名。这里没有新增 Redis 锁 key。
 
-已颁奖取消资格由仅主办方可调用的 API 排队，`task_disqualify_participant` 在同一个串行 worker 中执行删除及积分/best 信号；API 受理不等于任务成功。比赛中重置仅允许主办方或管理员操作个人窗口已结束且无任意本场录像的报名，在请求内完成，不与取消资格共用状态分支。
+已颁奖取消资格由仅主办方可调用的 API 排队，`task_disqualify_participant` 在同一个串行 worker 中执行删除及积分/best 信号；API 受理不等于任务成功。比赛中重置仅允许主办方或管理员操作个人窗口结束满五分钟且无任意本场录像的报名，在请求内完成，不与取消资格共用状态分支。
 
 结算、积分、best 和取消资格任务共用单 worker 串行执行；人工重算和缓存重建应避开这些写任务。取消资格只删除对应报名并撤回本人积分，不重排其他选手；后续任务重新查询现存报名，重复取消不重复扣分。未来增加 worker 或允许人工维护并行时，须重新评估跨场积分与 best 一致性。
 
-自动结算赛种的结束任务最早在原 `end_time + 1 小时` 执行，期间保留 NORMAL 和报名缓存；GSC 重启同样遵守该下限。这里只缓冲截止前已经进入保存流程的上传，不延长比赛/个人窗口，不改变积分衰减时间。报名重置与取消另按下方准入机制等待在途上传。
+自动结算赛种的结束任务最早在原 `end_time + 1 小时` 执行，期间保留 NORMAL 和报名缓存；GSC 重启同样遵守该下限。这里只缓冲截止前已经进入保存流程的上传，不延长比赛/个人窗口，不改变积分衰减时间。报名重置使用个人截止后五分钟缓冲；取消立即清理缓存，并将公开任务延迟至取消时刻一小时后。
 
 ### General 自定义比赛
 
@@ -849,47 +849,49 @@ General 复用两个 NORMAL hash，不单独缓存 row_data 或名次/原始分�
 
 正常报名及赛后补建复用保存信号：站内创建 TournamentUser、同步用户报名缓存并在创建事务内回填既有录像；站外不进该缓存，不匹配全部无主录像。站内 display_name 在库中为 NULL，报名及成绩 API 仍输出空字符串，不改变缓存结构；父表普通 `(tournament, display_name)` 唯一约束保证同场站外名称唯一，并保留 `(tournament, user)` 约束。名称、描述、赛程、报名形式、个人时长、live_update、allow_arbiter 在审核通过后冻结；NORMAL 的配置修改仅允许列定义，更新比赛缓存，但不读取或重写既有 row_data。成绩单行保存不回填录像、不发积分、不更新 best 或报名缓存。NORMAL 即使已结束也不设 TTL，不通过清缓存公开录像。
 
-allow_arbiter 作为比赛公共布尔属性出现在缓存和 TournamentOut 顶层，只有 General 存数据库字段（默认 False）；GSC/小金羊杯固定 True，竞速/效率固定 False。General 关闭时，注册 Arbiter 标识在绑定前返回 403。AVF 实时 checkin 在准入锁内对原本要查的比赛批量 select_subclasses，并按该属性排除禁用比赛，不为每场单独查库；非 AVF 保持原父表查询。报名回填有 Arbiter FK 时会定向子类检查该属性，必要时额外查询子表，禁用时不读取标识文本、不关联 AVF。禁止的是本场收集，普通录像上传不受影响。
+allow_arbiter 作为比赛公共布尔属性出现在缓存和 TournamentOut 顶层，只有 General 存数据库字段（默认 False）；GSC/小金羊杯固定 True，竞速/效率固定 False。General 关闭时，注册 Arbiter 标识在绑定前返回 403。AVF 实时 checkin 对原本要查的比赛批量 select_subclasses，并按该属性排除禁用比赛，不为每场单独查库；非 AVF 保持原父表查询。报名回填有 Arbiter FK 时会定向子类检查该属性，必要时额外查询子表，禁用时不读取标识文本、不关联 AVF。禁止的是本场收集，普通录像上传不受影响。
 
-手动颁奖任务在同一数据库事务中按冻结原始分向上取整发放实际积分并进入 AWARDED，之后刷新积分 zset 和公开录像。AWARDED 后改权重任务重新读旧 weight，按新旧目标积分差额更新 TournamentUser 并保存新 weight；原始 rank_score 不变。两类任务共用现有单 worker。提交后失败不重复发分，重跑幂等收尾或按当前数据重建缓存。重启旧改权重任务仍代表重新提交旧目标，不按请求时间拒绝。
+General 确认颁奖后，任务最早在确认时刻一小时后执行；READY/RUNNING 期间禁止主办方继续写入，读取不受影响。任务在同一数据库事务中按冻结原始分向上取整发放实际积分并进入 AWARDED，之后刷新积分 zset 和公开录像。AWARDED 后改权重任务重新读旧 weight，按新旧目标积分差额更新 TournamentUser 并保存新 weight；原始 rank_score 不变。两类任务共用现有单 worker。提交后失败不重复发分，重跑幂等收尾或按当前数据重建缓存。重启旧改权重任务仍代表重新提交旧目标，不按请求时间拒绝。
 
 账号删除在 tournament 信号中保留 General 记录和原始成绩、生成本场不重名的注销名称，提交后清理旧 user_id 的报名及积分缓存，刷新失去主办方的比赛缓存。维护删除 AWARDED General 记录时，先用删除前的完整原始分总和计算实际撤分；正常 NORMAL 删除不撤回尚未发放的原始分。详见[信号触发关系](./signals.md)与[自定义比赛指南](../general-tournament.md)。
 
 ### 比赛上传准入与管理操作
 
-| key | 数据及生命周期 |
-| --- | --- |
-| `tournament:admission:pause:{tournament_id}` | 整场暂停的 Redis Lock 所有权令牌，供取消和 General 手动颁奖使用；故障时改存无 TTL 的 `failed` 哨兵。 |
-| `tournament:admission:pause:{tournament_id}:user:{user_id}` | 本场对应选手的暂停令牌，供删除或重置报名使用；故障时改存无 TTL 的 `failed` 哨兵，不暂停同场其他选手或其他比赛。 |
+比赛准入不使用额外文件锁或 Redis 暂停键。`checkin_with_token` / `checkin_with_arbiter` 只从报名缓存按标识和 upload_time 匹配窗口，再批量读取比赛；缓存未命中不回落数据库。当前时间超过个人 end_time 的历史导入仍可归档，但不会因为该场而设 ongoing_tournament；同时匹配其他未结束个人窗口时仍隐藏。上传响应仍只返回录像 ID 与 state，不增加前端校正请求。
 
-暂停只增加独立控制键，不提前删除 `tournament:normal` 或报名列表，所以命中暂停的录像不会被误当作普通上传。普通租期 60 秒，每 20 秒续期；管理进程异常退出后自动过期。准入在读取比赛报名后、取得锁后分别检查控制键。实际上传持有整场及用户级 `filelock.ReadWriteLock` 共享锁，覆盖录像、比赛关联、数据库提交及同步回调；不是用 Redis 租约证明上传已完成。共享上传可并行，不因读者同时进入而返回冲突；无比赛命中不获取比赛锁，未命中不回落数据库。
+重置及 General 删除在事务内锁定比赛行，复核权限、状态及实际录像关联，要求个人 end_time 已过满五分钟且没有任意本场录像，否则返回 403；提交后移除对应报名缓存。普通赛种还要求整场仍在进行，General 要求 NORMAL 且没有 READY/RUNNING 颁奖任务。报名、配置、成绩和状态写入保留数据库行锁，上传不会等待比赛准入锁。
 
-删除先暂停目标选手，取消仅允许管理员调用并先暂停整场，再等待相应独占锁，当前等待上限 10 秒，与普通上传 uWSGI 请求预算一致。排空后才开启数据库事务，重新检查权限、状态、时间和实际录像关联；删除发现录像返回 403。超时返回 409，不删除报名、不改状态、不创建取消任务，解除本次暂停；新命中的上传在暂停期间立即收到可重试 409，已经准入的上传继续完成。管理侧 uWSGI/Nginx/前端超时分别为 20/22/25 秒，部署时须一同更新。
+取消比赛事务内写 CANCELLED，提交后的比赛信号移除比赛及报名缓存。通用取消、审核拒绝和周赛状态修改中的取消共用 `enqueue_cancelled_tournament_reveal`，将 `task_reveal_tournament` 安排在取消时刻一小时后，重新查询录像关联，覆盖此前已匹配、稍后才提交的录像；其他未颁奖比赛仍可阻止公开。General 手动颁奖同样等待一小时，期间冻结主办方写操作但不停止读取。
 
-成功提交后先同步相应缓存再解除暂停。数据库提交后回调失败不能视作回滚：准入作用域会重新读当前数据库，修复对应比赛或报名缓存。同步失败、续期失败、退出时所有权校验失败（含租约丢失）或释放失败，均在原暂停键写入无 TTL 的 `failed` 故障哨兵；即使旧令牌已过期或已被其他请求持有，也会关闭该范围并使原租约失效，旧持有者不能续期或删除故障哨兵。暂停相关写入后执行 `rebuild_tournament_cache` 修复；命令仅解除无 TTL 的失败标记，不清除正在续期的正常操作。正常拒绝、事务回滚和等锁超时仅在租约正常时恢复准入。比赛与选手的正常缓存更新不会覆盖暂停键。
+五分钟和一小时是业务缓冲，不是严格排空保证：异常超长事务及与重置同时发生的历史时间导入仍可能产生迟到关联，需人工核对；新历史导入直接公开避免漏收尾后永久隐藏。缓存故障由显式 `rebuild_tournament_cache` 修复，不增加自动数据库回落。
 
 ```dot
 digraph tournament_admission {
     rankdir=LR;
-    upload [label="上传 / 导入 / 报名回填"];
+    upload [label="新录像上传 / 导入"];
     participants [label="报名缓存", shape=cylinder];
-    pause [label="比赛或选手暂停键", shape=cylinder];
-    shared [label="整场 + 选手共享准入"];
+    visibility [label="当前个人窗口未结束：隐藏\n历史时间导入：公开"];
+    ordinary [label="未匹配时\n按普通录像保存", shape=cylinder];
     videos [label="录像及比赛关联提交", shape=cylinder];
-    management [label="删除 / 取消"];
-    drain [label="等待对应独占准入\n最多 10 秒"];
-    recheck [label="事务内复核及修改数据库"];
-    sync [label="同步缓存，再解除暂停"];
-    upload -> participants [label="checkin_with_admission"];
-    participants -> pause [label="admission_paused"];
-    pause -> shared [label="未暂停"];
-    shared -> videos [label="resource_scope"];
-    management -> pause [label="pause_admission"];
-    management -> drain [label="tournament_admission"];
-    videos -> drain [label="在途上传退出"];
-    drain -> recheck;
-    recheck -> sync [label="synchronize_admission"];
-    sync -> pause [label="释放本次令牌"];
+    management [label="删除 / 重置报名"];
+    recheck [label="事务内锁比赛行\n个人结束满五分钟且无录像"];
+    sync [label="提交后移除报名缓存"];
+    cancel [label="取消比赛"];
+    cancelled [label="事务内写入 CANCELLED\n仅数据库行锁", shape=cylinder];
+    normal_cache [label="移除比赛及报名缓存", shape=cylinder];
+    delayed_reveal [label="公开任务\n取消时刻 + 1 小时"];
+    reveal [label="按执行时录像关联公开\n仍受其他比赛约束"];
+    upload -> participants [label="checkin_with_token / checkin_with_arbiter"];
+    participants -> visibility [label="匹配 upload_time 与标识"];
+    participants -> ordinary [label="未匹配"];
+    visibility -> videos [label="checkin_matched_participants"];
+    management -> recheck [label="validate_participant_removal"];
+    recheck -> sync [label="post_delete -> on_commit"];
+    cancel -> cancelled [label="select_for_update"];
+    cancelled -> normal_cache [label="post_save -> on_commit"];
+    cancelled -> delayed_reveal [label="enqueue_cancelled_tournament_reveal"];
+    delayed_reveal -> reveal [label="task_reveal_tournament"];
+    videos -> reveal [label="包括迟到的比赛关联"];
 }
 ```
 
@@ -942,7 +944,7 @@ GSC、竞速及效率 finish 任务先补齐用户汇总，再清理无录像参
 
 `refresh_tournament_user_stats` 重建各类 total 与 best（含四套竞速分项和效率 best 年/周），不修改 score_current；`rebuild_tournament_user_cache` 重建全部积分 zset。`refresh_tournament_scores` 支持四类已颁奖比赛及全部四种竞速赛制，从现存录像按各赛种规则重算，并修正积分差额和所属赛制 best；不会恢复已删除报名。
 
-GSC 历史补录不新增缓存，管理接口不画入公共 API 图。创建参赛者仍执行默认 TournamentUser 创建及 best 更新；匿名选手不写用户积分 zset。标识绑定、录像创建或提前上传时间仍通过原信号维护队列和排行，HTTP 准入锁覆盖准备、单标识绑定与上传请求的事务及提交回调。列表的 `has_videos` 使用相关 EXISTS 子查询，GSC 结果标识使用 `select_related('arbiter_identifier')`，不逐人读取用户表。完整流程见 [GSC 历史录像补录](./gsc-history-import.md)。
+GSC 历史补录不新增缓存，管理接口不画入公共 API 图。创建参赛者仍执行默认 TournamentUser 创建及 best 更新；匿名选手不写用户积分 zset。标识绑定、录像创建或提前上传时间仍通过原信号维护队列和排行；已结束个人窗口的历史导入不会新增隐藏约束。列表的 `has_videos` 使用相关 EXISTS 子查询，GSC 结果标识使用 `select_related('arbiter_identifier')`，不逐人读取用户表。完整流程见 [GSC 历史录像补录](./gsc-history-import.md)。
 
 小金羊杯（MiniGSC）沿用 GSC 的报名、标识绑定、补录和结算流程，但使用独立模型、独立积分与历史最佳字段（`minigsc_total` / `minigsc_best`），不写 `gsc_total` / `gsc_best`。成绩取 10B+5I+3E，`t18` 是数据库持久化 generated field 并建立索引；`bt_videos` / `it_videos` / `et_videos` 三个 JSON 字段保存完整的 `[录像ID, 毫秒成绩]` 列表，缺项用 `(0, 默认值)` 占位。求和字段仍保留用于排名，但赛后公开成绩接口只返回每名用户的 18 条 ID+成绩，不返回求和字段。比赛积分 300，标识为 `k` 加四位数字。主办方按时间游标取本场录像的接口只向小金羊杯主办方或管理员开放；参赛者是否公开成绩只在比赛期间写入 `tournament:minigsc:publicize:{tournament_id}`，不增加数据库字段。写入接口只从 `tournament:normal:participants` 判断参赛者是否存在，不查参赛者表；公开读取接口直接查库枚举该届参赛者，非高频路径以简化逻辑。
 

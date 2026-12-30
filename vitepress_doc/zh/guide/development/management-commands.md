@@ -370,7 +370,7 @@ python manage.py rebuild_top_soft_ranks
 
 位置：`tournament/management/commands/rebuild_tournament_cache.py`
 
-清空并重建 `tournament:normal` 和 `tournament:normal:participants`，包含 `NORMAL` 状态的全部比赛子类及其参赛关系（包括 General 自定义比赛）。完成后解除准入缓存同步失败留下的无 TTL 暂停键，不清除仍在续期的正常暂停。小金羊杯的成绩公开选择只存 Redis，不在此命令重建范围。执行时暂停上传、报名及比赛状态写入，避免全量重建覆盖增量更新。
+清空并重建 `tournament:normal` 和 `tournament:normal:participants`，包含 `NORMAL` 状态的全部比赛子类及其参赛关系（包括 General 自定义比赛）。小金羊杯的成绩公开选择只存 Redis，不在此命令重建范围。执行时暂停上传、报名及比赛状态写入，避免全量重建覆盖增量更新。
 
 ```bash
 python manage.py rebuild_tournament_cache

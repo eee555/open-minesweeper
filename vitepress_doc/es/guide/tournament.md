@@ -36,6 +36,10 @@ Los puntos actuales se devalúan con el tiempo, reduciéndose a la mitad cada 2 
 
 Las repeticiones de torneo están ocultas por defecto: no aparecen en listas públicas de repeticiones ni en clasificaciones, pero aún puedes ver las tuyas. Se vuelven públicas tras la entrega de premios, a menos que también pertenezcan a otro torneo no otorgado. Los torneos cancelados no impiden su divulgación.
 
+Tras cancelar un torneo, una tarea en segundo plano publica sus repeticiones como mínimo una hora después. Las que sigan ocultas por otro torneo permanecen ocultas, y la cola de tareas puede retrasar más la publicación.
+
+Las nuevas repeticiones importadas a una sesión personal ya finalizada se publican de inmediato. Si también entran en otra sesión personal que aún no ha terminado, siguen sujetas a sus reglas de ocultación.
+
 ### Visibilidad en múltiples torneos
 
 Si una repetición pertenece a varios torneos, una vez que uno de ellos reciba una recompensa, otros usuarios pueden ver sus resultados a través del exportado completo de datos de ese torneo y las páginas individuales de participantes, incluso si otro torneo mantiene oculta la repetición.

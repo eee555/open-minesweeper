@@ -121,13 +121,13 @@ class AdminCsrfTests(TestCase):
         tournament = Tournament.objects.create(host=self.ordinary, state='p')
         url = '/api/tournament/cancel'
         for user in (None, self.ordinary):
-            with self.subTest(user=user), patch('tournament.api.tournament_admission') as admission:
+            with self.subTest(user=user), patch('tournament.api.enqueue_cancelled_tournament_reveal') as enqueue:
                 if user is None:
                     self.client.logout()
                 else:
                     self.client.force_login(user)
                 self.assertEqual(self.client.post(url, {'id': tournament.pk}).status_code, 403)
-                admission.assert_not_called()
+                enqueue.assert_not_called()
         tournament.refresh_from_db()
         self.assertEqual(tournament.state, 'p')
         token = self.get_token()

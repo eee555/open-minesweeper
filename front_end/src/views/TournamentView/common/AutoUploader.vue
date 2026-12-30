@@ -31,12 +31,6 @@
                 <slot name="filter" />
             </div>
         </div>
-        <BaseButton v-if="retryFiles.length" :disabled="processingQueue || !canSelectDirectory" @click="retryConflicts">
-            <template #icon>
-                <i class="pi pi-refresh" aria-hidden="true" />
-            </template>
-            {{ t('local.retryConflicts', { count: retryFiles.length }) }}
-        </BaseButton>
 
         <div class="auto-uploader__control text-regular">
             <BaseTagSupport v-if="!directoryPickerSupported" :support="false">
@@ -107,7 +101,6 @@ import { sleep } from '@/utils';
 import { globalNow } from '@/utils/datetime';
 import { createDirectoryNewFileEmitter, extract_stat, load_video_file } from '@/utils/fileIO';
 import type { DirectoryNewFileEmitter, DirectoryNewFileEvent } from '@/utils/fileIO';
-import { isTournamentBusyError } from '@/utils/tournamentErrors';
 import { TournamentParticipant } from '@/utils/tournaments';
 
 const props = defineProps({
@@ -143,7 +136,6 @@ const uploadedCount = ref(0);
 const failedCount = ref(0);
 const skippedCount = ref(0);
 const scannedCount = ref(0);
-const retryFiles = shallowRef<{ file: File; owner: TournamentParticipant; generation: number }[]>([]);
 
 const directoryPickerSupported = computed(() => typeof window !== 'undefined' && typeof (window as DirectoryPickerWindow).showDirectoryPicker === 'function');
 const participantWindowOpen = computed(() => {
@@ -163,7 +155,6 @@ async function selectDirectory() {
         const selectedDirectory = await picker({ mode: 'read' });
         if (currentGeneration !== generation || !canSelectDirectory.value) return;
         directoryName.value = selectedDirectory.name;
-        retryFiles.value = [];
         emitter.value?.stop();
         emitter.value = createDirectoryNewFileEmitter(selectedDirectory);
         emitter.value.onFile(processEvent);
@@ -221,23 +212,6 @@ function cancelScan() {
     directoryName.value = '';
     scanDialog.value = false;
     fullScanning.value = false;
-    retryFiles.value = [];
-}
-
-async function retryConflicts() {
-    if (!canSelectDirectory.value || processingQueue.value) return;
-    const pending = retryFiles.value;
-    retryFiles.value = [];
-    processingQueue.value = true;
-    try {
-        for (const item of pending) {
-            failedCount.value -= 1;
-            scannedCount.value -= 1;
-            await processFile(item.file, item.owner, item.generation);
-        }
-    } finally {
-        processingQueue.value = false;
-    }
 }
 
 async function processEvent(event: DirectoryNewFileEvent) {
@@ -286,10 +260,6 @@ async function processFile(file: File, owner: TournamentParticipant, currentGene
     } catch (error) {
         console.error(error);
         failedCount.value += 1;
-        if (isTournamentBusyError(error) && currentGeneration === generation && !disposed) {
-            retryFiles.value = [...retryFiles.value, { file, owner, generation: currentGeneration }];
-            pauseWatching();
-        }
         logUpload('upload error', video);
     }
 }
@@ -355,7 +325,6 @@ onBeforeUnmount(() => {
 
 const i18nMessages = {
     'zh-cn': { local: {
-        retryConflicts: '重试因比赛操作暂停的上传（{count}）',
         existingFiles: '文件夹中有 {count} 个文件',
         scanTitle: '选择上传范围',
         scanAll: '包含已有录像',
@@ -377,7 +346,6 @@ const i18nMessages = {
         unsupported: '当前浏览器无法访问录像文件夹',
     } },
     en: { local: {
-        retryConflicts: 'Retry paused tournament uploads ({count})',
         existingFiles: '{count} files in this folder',
         scanTitle: 'Choose upload scope',
         scanAll: 'Include existing replays',
@@ -399,7 +367,6 @@ const i18nMessages = {
         unsupported: 'Folder access is unavailable in this browser',
     } },
     es: { local: {
-        retryConflicts: 'Reintentar subidas pausadas del torneo ({count})',
         existingFiles: '{count} archivos en esta carpeta',
         scanTitle: 'Elegir alcance de subida',
         scanAll: 'Incluir repeticiones existentes',

@@ -257,7 +257,7 @@ def create_gsc_participant(request: HttpRequest, data: GSCOrderIn = Form(...)): 
     if not has_identity_access(user):
         return identity_access_required_response()
     tournament = get_object_or_404(GSCTournament, order=data.order)
-    with participant_registration_transaction(tournament, user.id) as tournament:
+    with participant_registration_transaction(tournament) as tournament:
         if tournament.state != Tournament_TextChoices.State.NORMAL or tournament.end_time is None or timezone.now() >= tournament.end_time or not tournament._token:
             return HttpResponseForbidden()
         GSCParticipant.objects.get_or_create(

@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from django.db import transaction
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
 from ninja import Field, Router, Schema
 from ninja.decorators import decorate_view
@@ -12,14 +13,14 @@ from ninja.orm import create_schema
 from pydantic import AwareDatetime, ConfigDict, StrictBool, StrictInt, StrictStr
 
 from config.text_choices import Tournament_TextChoices
-from tournament.locks import retain_tournament_admission, tournament_admission
 from tournament.models import GeneralParticipant, GeneralTournament
 from tournament.schema import ParticipantOutBase, TournamentOut, TournamentParticipantOut
+from tournament.services import validate_participant_removal
+from tournament.utils import TOURNAMENT_FINISH_DELAY
 from userprofile.decorators import admin_csrf_required, login_required_error
 from userprofile.models import UserProfile
 from userprofile.utils import has_identity_access
 from utils.exceptions import ExceptionToResponse
-from utils.resource_scope import resource_scope
 from utils.response import identity_access_required_response
 from utils.schema import DBTaskOut
 from .services import configure_general, configure_general_columns, ensure_general_editable, general_data_available, register_general_identifier, register_general_participant, save_general_result, supplement_general_participant, validate_general_award, validate_general_config, verify_general_config_text
@@ -165,16 +166,13 @@ def set_columns(request: HttpRequest, data: GeneralColumnsIn):
 
 @router.post('/participant', response=TournamentParticipantOut)
 @decorate_view(login_required_error, ratelimit(key='user', rate='30/m', block=True))
-@resource_scope()
 def create_participant(request: HttpRequest, data: GeneralIdIn):
     """
     - login_required_error
     - ratelimit(key='user', rate='30/m', block=True)
-    - resource_scope()
     """
     if not has_identity_access(request.user):
         return identity_access_required_response()
-    retain_tournament_admission([data.tournament_id], user_id=request.user.id)
     with transaction.atomic():
         tournament = get_object_or_404(GeneralTournament.objects.select_for_update(), pk=data.tournament_id)
         return register_general_participant(tournament, request.user)
@@ -182,14 +180,11 @@ def create_participant(request: HttpRequest, data: GeneralIdIn):
 
 @router.post('/participant/identifier', response=TournamentParticipantOut)
 @decorate_view(login_required_error, ratelimit(key='user', rate='30/m', block=True))
-@resource_scope()
 def register_identifier(request: HttpRequest, data: GeneralIdentifierIn):
     """
     - login_required_error
     - ratelimit(key='user', rate='30/m', block=True)
-    - resource_scope()
     """
-    retain_tournament_admission([data.tournament_id], user_id=request.user.id)
     with transaction.atomic():
         tournament = get_object_or_404(GeneralTournament.objects.select_for_update(), pk=data.tournament_id)
         participant = get_object_or_404(GeneralParticipant, tournament=tournament, user=request.user)
@@ -198,18 +193,15 @@ def register_identifier(request: HttpRequest, data: GeneralIdentifierIn):
 
 @router.post('/participant/supplement', response=TournamentParticipantOut)
 @decorate_view(login_required_error, admin_csrf_required, ratelimit(key='user', rate='30/m', block=True))
-@resource_scope()
 def supplement_participant(request: HttpRequest, data: GeneralSupplementIn):
     """
     - login_required_error
     - admin_csrf_required
     - ratelimit(key='user', rate='30/m', block=True)
-    - resource_scope()
     """
     host_tournament(request, data.tournament_id)
     if data.user_id is not None:
         get_object_or_404(UserProfile, pk=data.user_id)
-    retain_tournament_admission([data.tournament_id], user_id=data.user_id)
     with transaction.atomic():
         tournament = host_tournament(request, data.tournament_id, locked=True)
         return supplement_general_participant(tournament, data.model_dump(exclude={'tournament_id'}))
@@ -225,14 +217,13 @@ def delete_participant(request: HttpRequest, participant_id: int):
     """
     participant = get_object_or_404(GeneralParticipant, pk=participant_id)
     host_tournament(request, participant.tournament_id)
-    with tournament_admission(participant.tournament_id, user_id=participant.user_id, exclusive=True), transaction.atomic():
+    with transaction.atomic():
         tournament = host_tournament(request, participant.tournament_id, locked=True)
         ensure_general_editable(tournament)
         if tournament.state != Tournament_TextChoices.State.NORMAL:
             raise ExceptionToResponse('general', 'not_normal', status_code=403)
         participant = get_object_or_404(GeneralParticipant, pk=participant_id)
-        if participant.user_id is not None and participant.videos.exists():
-            raise ExceptionToResponse('participant', 'has_videos', status_code=403)
+        validate_participant_removal(participant)
         participant.delete()
     return 204, None
 
@@ -272,7 +263,7 @@ def award(request: HttpRequest, data: GeneralIdIn):
     with transaction.atomic():
         tournament = host_tournament(request, data.tournament_id, locked=True)
         validate_general_award(tournament)
-        tournament.task = task_general_award.enqueue(tournament.id).db_result
+        tournament.task = task_general_award.using(run_after=timezone.now() + TOURNAMENT_FINISH_DELAY).enqueue(tournament.id).db_result
         tournament.save(update_fields=['task'])
         return 202, tournament.task
 

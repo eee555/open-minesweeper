@@ -1,7 +1,5 @@
-from contextlib import contextmanager
 from unittest.mock import patch
 
-from tournament.locks import tournament_admission
 from tournament.models import TournamentParticipant, TournamentUser, WeeklyParticipant
 from tournament.services import award_tournament_rank_scores
 from tournament.tasks import task_disqualify_participant
@@ -74,24 +72,18 @@ class TestParticipantActions(TournamentTestCaseBase):
         self.assertEqual(self.client.post(self.reset_url).status_code, 403)
         self.assertEqual(self.client.post(self.disqualify_url).status_code, 403)
 
-    def test_reset_rechecks_upload_completed_while_waiting_and_restores_admission(self):
-        video = self.create_video(tournament_identifier=[])
-        self.assertFalse(self.participant.videos.exists())
+    def test_reset_requires_five_full_minutes_after_the_personal_window(self):
+        now = timezone.now()
+        self.participant.end_time = now - timedelta(minutes=5) + timedelta(microseconds=1)
+        self.participant.save(update_fields=['end_time'])
         self.client.force_login(self.host)
-
-        @contextmanager
-        def after_upload(*args, **kwargs):
-            with tournament_admission(*args, **kwargs):
-                self.weekly.videos.add(video)
-                yield
-
-        with patch('tournament.services.tournament_admission', after_upload):
-            response = self.client.post(self.reset_url)
-        self.assertEqual(response.status_code, 403, response.content)
-        self.assertEqual(response.json()['category'], 'has_videos')
-        self.assertTrue(TournamentParticipant.objects.filter(pk=self.participant.id).exists())
-        self.assertFalse(self.tournament_cache.admission_paused(self.weekly.id, self.user.id))
-        self.assertTrue(self.tournament_cache.has_participant(self.user.id, self.weekly.id))
+        with patch('django.utils.timezone.now', return_value=now), self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(self.reset_url).status_code, 403)
+            self.assertTrue(TournamentParticipant.objects.filter(pk=self.participant.id).exists())
+            self.participant.end_time = now - timedelta(minutes=5)
+            self.participant.save(update_fields=['end_time'])
+            self.assertEqual(self.client.post(self.reset_url).status_code, 204)
+        self.assertFalse(self.tournament_cache.has_participant(self.user.id, self.weekly.id))
 
     def test_host_disqualifies_with_video_via_idempotent_task(self):
         video = self.create_video(tournament_identifier=[])

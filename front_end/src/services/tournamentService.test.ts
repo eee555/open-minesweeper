@@ -41,24 +41,6 @@ describe('tournament list filters', () => {
     });
 });
 
-describe('tournament management drain timeout', () => {
-    it('extends only drain-capable writes and preserves longer explicit timeouts', async () => {
-        const timeouts: (number | undefined)[] = [];
-        $axios.defaults.adapter = (config) => {
-            timeouts.push(config.timeout);
-            return Promise.resolve({ data: null, status: 204, statusText: 'No Content', headers: new AxiosHeaders(), config });
-        };
-        await $axios.post('/api/tournament/cancel', { id: 1 });
-        await $axios.post('/api/tournament/participant/81/reset');
-        await $axios.delete('/api/tournament/general/participant/81');
-        await $axios.post('/api/tournament/weekly/set', { id: 1, state: 'c' });
-        await $axios.post('/api/tournament/validate', { id: 1, valid: false }, { timeout: 30000 });
-        await $axios.get('/api/tournament/participants');
-        await $axios.post('/api/common/uploadvideo');
-        expect(timeouts).toEqual([25000, 25000, 25000, 25000, 30000, 20000, 20000]);
-    });
-});
-
 describe('whole tournament export', () => {
     it('fetches full pages serially at one-second intervals and starts fresh each time', async () => {
         vi.useFakeTimers();

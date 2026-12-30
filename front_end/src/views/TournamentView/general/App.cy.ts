@@ -10,6 +10,7 @@ import { store } from '@/store';
 import { pinia } from '@/store/create';
 import { MS_Mode, TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { Tournament } from '@/utils/tournaments';
+import type { TournamentInfo } from '@/utils/tournaments';
 import { VideoAbstract } from '@/utils/videoabstract';
 import { hashRouter, installHashHistoryCleanup } from '@cy/support/hashHistory';
 
@@ -64,6 +65,35 @@ describe('<GeneralTournament />', () => {
         cy.mount(App, { props: { tournament: info }, global: { plugins: [pinia, i18n, router], config: { globalProperties: { $axios } } } });
         cy.contains('button', /^Register$/).should('be.disabled');
     });
+
+    for (const waitingForAward of [false, true]) {
+        it(`limits deletion to empty sessions past the buffer${waitingForAward ? ' and freezes it while awaiting awards' : ''}`, () => {
+            const info: TournamentInfo = {
+                id: 42,
+                host_id: 99,
+                subclass: TournamentSubclass.General,
+                state: TournamentState.Normal,
+                live_update: true,
+                start_time: '2000-01-01T00:00:00Z',
+                end_time: '2099-01-01T00:00:00Z',
+                data: { name: { en: 'Custom' }, description: { en: 'Rules' }, row_type: [], registration_mode: 'window', participant_duration: 7200 },
+            };
+            const participants = [
+                { end_time: '2099-01-01T00:00:00Z', has_videos: false },
+                { end_time: new Date(Date.now() - 4 * 60 * 1000).toISOString(), has_videos: false },
+                { end_time: '2000-01-01T02:00:00Z', has_videos: true },
+                { end_time: '2000-01-01T02:00:00Z', has_videos: false },
+            ].map((row, index) => ({ id: index + 1, user_id: 101 + index, tournament_id: 42, token: 'TEST', start_time: info.start_time, ...row }));
+            cy.intercept('GET', '**/api/tournament/participants*', { body: participants }).as('participants');
+            cy.intercept('GET', '**/api/tournament/get?*', { body: info }).as('info');
+            cy.intercept('GET', '**/api/tournament/general/task?*', { body: waitingForAward ? { id: 'award-task', status: 'READY' } : null }).as('task');
+            cy.intercept('GET', '**/api/tournament/general/results?*', { body: [] });
+            cy.mount(App, { props: { tournament: new Tournament(info) }, global: { plugins: [pinia, i18n, hashRouter()], config: { globalProperties: { $axios } } } });
+            cy.wait(['@participants', '@info', '@task']);
+            for (const index of [0, 1, 2]) cy.get('[data-cy=general-registered] tbody tr').eq(index).find('button[aria-label=Delete]').should('be.disabled');
+            cy.get('[data-cy=general-registered] tbody tr').eq(3).find('button[aria-label=Delete]').should(waitingForAward ? 'be.disabled' : 'be.enabled');
+        });
+    }
 
     for (const { allowArbiter, identifier } of [{ allowArbiter: true }, { allowArbiter: false }, { allowArbiter: false, identifier: 'Player TEST' }]) {
         it(`${allowArbiter ? 'allows' : 'blocks'} Arbiter registration and AVF auto-upload${identifier !== undefined ? ' even with a stored identifier' : ''}`, () => {

@@ -16,11 +16,10 @@ from config.text_choices import Tournament_TextChoices
 from tournament.cache import TOURNAMENT_USER_CACHE_KEYS, TournamentCache
 from tournament.general.services import ensure_general_editable, general_data_available
 from tournament.general.tasks import task_general_reweight
-from tournament.locks import tournament_admission
 from tournament.models import GeneralTournament, GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser
 from tournament.schema import TournamentOut, TournamentParticipantOut
 from tournament.services import participant_removal_transaction, reset_participant_registration, validate_tournament_cancellation, with_participant_video_status
-from tournament.tasks import task_disqualify_participant, task_reveal_tournament
+from tournament.tasks import enqueue_cancelled_tournament_reveal, task_disqualify_participant
 from tournament.weekly.utils import WEEKLY_BEST_FIELDS, WEEKLY_TOTAL_FIELDS
 from userprofile.decorators import admin_csrf_required, login_required_error, staff_required
 from userprofile.models import UserProfile
@@ -209,14 +208,14 @@ def cancel_tournament(request: HttpRequest, data: IdIn = Form(...)):  # noqa: B0
     """
     - staff_required
     """
-    with tournament_admission(data.id, exclusive=True), transaction.atomic():
+    with transaction.atomic():
         tournament = get_object_or_404(Tournament.objects.select_for_update(), id=data.id).select_subclass()
         if isinstance(tournament, GeneralTournament):
             ensure_general_editable(tournament)
         validate_tournament_cancellation(tournament)
         tournament.state = Tournament_TextChoices.State.CANCELLED
         tournament.save(update_fields=['state'])
-        return 202, task_reveal_tournament.enqueue(tournament.id).db_result
+        return 202, enqueue_cancelled_tournament_reveal(tournament.id)
 
 
 @router.post('/set_staff', response=TournamentOut | DBTaskOut)
@@ -256,7 +255,7 @@ def reset_participant(request: HttpRequest, participant_id: int):
     - `admin_csrf_required`
     - `ratelimit(key='user', rate='30/m', block=True)`
 
-    主办方或管理员重置个人窗口已结束且没有录像的报名，整场比赛必须仍在进行。
+    主办方或管理员重置个人窗口结束满五分钟且没有录像的报名，整场比赛必须仍在进行。
     """
     participant = get_object_or_404(TournamentParticipant.objects.select_related('tournament'), id=participant_id)
     if not request.user.is_staff and participant.tournament.host_id != request.user.id:

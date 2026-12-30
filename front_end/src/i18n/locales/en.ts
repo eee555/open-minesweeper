@@ -559,7 +559,6 @@ export default {
         },
     },
     tournament: {
-        busy: 'Another tournament operation is in progress. Please retry shortly.',
         downloadAll: 'Download all videos',
         endsBy: 'Ends By',
         host: 'Host',

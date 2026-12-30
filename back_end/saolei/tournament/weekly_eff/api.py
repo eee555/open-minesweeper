@@ -80,7 +80,7 @@ def create_weekly_eff_participant(request: HttpRequest, data: IdIn = Form(...)):
     if not has_identity_access(request.user):
         return identity_access_required_response()
     tournament = get_object_or_404(WeeklyEffTournament, id=data.id)
-    with participant_registration_transaction(tournament, request.user.id) as tournament:
+    with participant_registration_transaction(tournament) as tournament:
         if not tournament.is_ongoing():
             raise HttpError(403, 'The tournament is not ongoing.')
         now = timezone.now()

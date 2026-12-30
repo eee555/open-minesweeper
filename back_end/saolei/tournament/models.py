@@ -25,7 +25,6 @@ from tournament.utils import (
 from tournament.weekly.utils import WEEKLY_CLASSIC_DEFAULT_SCORE, WEEKLY_FORMAT_NAMES, WEEKLY_SCORE_CATEGORIES
 from tournament.weekly_eff.utils import default_weekly_eff_et, default_weekly_eff_it, WEEKLY_EFF_DEFAULT_SCORE
 from userprofile.models import UserProfile
-from utils.resource_scope import resource_scope
 from videomanager.models import VideoModel
 
 
@@ -374,7 +373,6 @@ class TournamentParticipant(models.Model):
         unique_together = ('tournament', 'user')
         constraints = [models.UniqueConstraint(fields=['tournament', 'display_name'], name='tournament_display_name_unique')]
 
-    @resource_scope()
     def save(self, *args, **kwargs):
         """创建参赛者时生成唯一的token"""
         if self._state.adding and not self.token:

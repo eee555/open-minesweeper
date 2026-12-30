@@ -29,7 +29,7 @@
             </td>
             <td v-if="canManage" class="registered-actions">
                 <BaseButton
-                    v-if="!row.has_videos && row.end_time && globalNow > row.end_time" type="danger" plain :aria-label="t('local.deleteParticipant')"
+                    v-if="row.canResetRegistration(globalNow)" type="danger" plain :aria-label="t('local.deleteParticipant')"
                     :disabled="deleting" data-cy="delete-participant" @click="requestDeletion(row)"
                 >
                     <BaseIconDelete />

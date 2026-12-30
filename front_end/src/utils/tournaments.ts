@@ -22,6 +22,10 @@ export class TournamentParticipant {
         Object.assign(this, init);
     }
 
+    public canResetRegistration(now: Date): boolean {
+        return !this.has_videos && this.end_time !== undefined && now.getTime() >= this.end_time.getTime() + 5 * 60 * 1000;
+    }
+
     public get videos(): VideoAbstract[] | undefined {
         return this._videos;
     }

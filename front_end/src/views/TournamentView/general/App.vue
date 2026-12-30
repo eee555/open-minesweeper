@@ -42,7 +42,7 @@
                         {{ row.arbiter_identifier__identifier }}
                     </td>
                     <td v-if="isHost">
-                        <BaseButton :disabled="row.has_videos" :aria-label="t('button.delete')" :title="t('button.delete')" @click="deleteTarget = row">
+                        <BaseButton :disabled="hostBlocked || !row.canResetRegistration(globalNow)" :aria-label="t('button.delete')" :title="t('button.delete')" @click="deleteTarget = row">
                             <i class="pi pi-trash" />
                         </BaseButton>
                     </td>
@@ -53,7 +53,7 @@
             <span />
         </template>
     </PublicTournament>
-    <Host v-if="isHost" :key="`${tournament.id}:${store.user.id}`" :tournament="tournament" :participants="participants" @updated="updated" @participant="registered(new GeneralParticipant($event))" />
+    <Host v-if="isHost" :key="`${tournament.id}:${store.user.id}`" :tournament="tournament" :participants="participants" @updated="updated" @participant="registered(new GeneralParticipant($event))" @blocked="hostBlocked = $event" />
     <ElDialog v-if="registrationDialog" v-model="registrationDialog" :title="t('local.register')">
         <p>{{ t('local.confirmRegistration') }}</p>
         <template #footer>
@@ -69,7 +69,7 @@
         <template #footer>
             <BaseButton @click="deleteTarget = null">
                 {{ t('button.cancel') }}
-            </BaseButton><BaseButton :loading="deleting" @click="remove">
+            </BaseButton><BaseButton :disabled="hostBlocked" :loading="deleting" @click="remove">
                 {{ t('button.confirm') }}
             </BaseButton>
         </template>
@@ -119,6 +119,7 @@ const registrationDialog = ref(false);
 const identifier = ref('');
 const deleteTarget = shallowRef<GeneralParticipant | null>(null);
 const deleting = ref(false);
+const hostBlocked = ref(false);
 const guideUrl = getDocsUrl('guide/general-tournament');
 let generation = 0;
 watch([() => props.tournament.id, () => store.user.id, () => store.login_status], () => {
@@ -165,7 +166,7 @@ async function registerIdentifier() {
     }
 }
 async function remove() {
-    if (!deleteTarget.value) return;
+    if (!deleteTarget.value || hostBlocked.value) return;
     deleting.value = true;
     try {
         const { id } = deleteTarget.value; await deleteGeneralParticipant(id); deleted(id); deleteTarget.value = null;

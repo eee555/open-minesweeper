@@ -125,31 +125,6 @@ describe('<Common AutoUploader />', () => {
         });
     });
 
-    it('retains a tournament-conflict file for an explicit retry without rescanning or automatic retries', () => {
-        const directory = new FakeDirectoryHandle();
-        const participant = new TournamentParticipant({ start_time: new Date('2000-01-01'), end_time: new Date('2099-01-01') });
-        setDirectoryPicker(directory);
-        let attempts = 0;
-        cy.intercept('POST', '/api/common/uploadvideo', (req) => {
-            attempts += 1;
-            if (attempts === 1) req.reply({ statusCode: 409, body: { type: 'error', object: 'tournament', category: 'busy' } });
-            else req.reply({ body: { type: 'success', object: 'videomodel', category: 'upload', data: { id: 912, state: MS_State.Official } } });
-        }).as('upload');
-        cy.mount(UploaderHost, { props: { participant }, global: { plugins: [i18n] } });
-        setPollInterval(1);
-        cy.contains('button', 'Select folder').click();
-        cy.contains('.el-dialog button', 'Upload new replays only').click();
-        addReplay(directory, 'conflict.evf');
-        cy.wait('@upload').its('response.statusCode').should('eq', 409);
-        cy.contains('Auto-upload paused: videos').should('be.visible');
-        cy.get('@upload.all').should('have.length', 1);
-        cy.contains('button', 'Retry paused tournament uploads (1)').should('be.enabled').click();
-        cy.wait('@upload').its('response.statusCode').should('eq', 200);
-        cy.contains('button', 'Retry paused tournament uploads').should('not.exist');
-        cy.then(() => expect(participant.videos?.map((video) => video.id)).to.deep.equal([912]));
-        cy.get('@showDirectoryPicker').should('have.been.calledOnce');
-    });
-
     it('resumes with files added while paused, without uploading the baseline or previous files again', () => {
         const directory = new FakeDirectoryHandle();
         const participant = new TournamentParticipant({ start_time: new Date('2000-01-01'), end_time: new Date('2099-01-01') });

@@ -13,11 +13,10 @@ from speedranking.services import add_videos_to_speed_ranks
 from tournament.cache import TournamentCache
 from tournament.events import tournament_awarded
 from tournament.general.utils import general_points
-from tournament.locks import retain_tournament_admission, tournament_admission, TournamentBusy
+from tournament.utils import PARTICIPANT_RESET_DELAY
 from tournament.weekly.utils import WEEKLY_SCORE_CATEGORIES, WEEKLY_TOTAL_FIELDS
 from utils.exceptions import ExceptionToResponse
 from utils.ranking_lock import ranking_access
-from utils.resource_scope import resource_scope
 from videomanager.events import videos_bulk_changed
 from videomanager.models import VideoModel
 from .models import (
@@ -46,11 +45,9 @@ def validate_tournament_cancellation(tournament):
 
 
 @contextmanager
-def participant_registration_transaction(tournament, user_id):
-    with resource_scope():
-        retain_tournament_admission([tournament.id], user_id=user_id)
-        with transaction.atomic():
-            yield type(tournament).objects.select_for_update().get(pk=tournament.pk)
+def participant_registration_transaction(tournament):
+    with transaction.atomic():
+        yield type(tournament).objects.select_for_update().get(pk=tournament.pk)
 
 
 def with_participant_video_status(participants):
@@ -58,20 +55,17 @@ def with_participant_video_status(participants):
 
 
 def checkin_with_arbiter(video: VideoModel, arbiter_identifier: str):
-    return checkin_with_admission(video, lambda: cache.checkin_arbiter(video, arbiter_identifier))
+    return checkin_matched_participants(video, cache.checkin_arbiter(video, arbiter_identifier))
 
 
 def checkin_with_token(video: VideoModel, tokens: list[str]):
-    return checkin_with_admission(video, lambda: cache.checkin_token(video, tokens))
+    return checkin_matched_participants(video, cache.checkin_token(video, tokens))
 
 
-def checkin_with_admission(video, match):
-    tournament_ids = {participant.tournament for participant in match()}
-    retain_tournament_admission(tournament_ids, user_id=video.player_id)
-    current_ids = {participant.tournament for participant in match()}
-    if current_ids != tournament_ids:
-        # 匹配期间报名变化时不沿用旧关联，也不把取消/删除中的命中静默降为普通上传。
-        raise TournamentBusy()
+def checkin_matched_participants(video, participants):
+    if not participants:
+        return []
+    tournament_ids = {participant.tournament for participant in participants}
     tournaments = Tournament.objects.filter(id__in=tournament_ids)
     if video.software == MS_TextChoices.Software.AVF:
         tournaments = [
@@ -81,12 +75,14 @@ def checkin_with_admission(video, match):
         ]
     else:
         tournaments = list(tournaments)
-    if tournaments:
+    # 历史时间导入仍可归档，但已结束的个人窗口不再让新录像隐藏。
+    now = timezone.now()
+    accepted_ids = {tournament.id for tournament in tournaments}
+    if any(participant.tournament in accepted_ids and now <= participant.end_time for participant in participants):
         video.ongoing_tournament = True
     return tournaments
 
 
-@resource_scope()
 def add_existing_videos_to_participant_tournament(participant: TournamentParticipant):
     if participant.tournament.subclass in {
         Tournament_TextChoices.Subclass.GSC,
@@ -95,7 +91,6 @@ def add_existing_videos_to_participant_tournament(participant: TournamentPartici
         return 0
     if participant.user_id is None or participant.start_time is None or participant.end_time is None:
         return 0
-    retain_tournament_admission([participant.tournament_id], user_id=participant.user_id)
     if participant.tournament.state == Tournament_TextChoices.State.CANCELLED:
         return 0
 
@@ -308,16 +303,22 @@ def award_tournament_rank_scores(tournament: Tournament, *, batch_size=1000):
 
 @contextmanager
 def participant_removal_transaction(participant):
-    with tournament_admission(participant.tournament_id, user_id=participant.user_id, exclusive=True), transaction.atomic():
+    with transaction.atomic():
         yield Tournament.objects.select_for_update().get(pk=participant.tournament_id)
+
+
+def validate_participant_removal(participant):
+    if participant.end_time is None or timezone.now() < participant.end_time + PARTICIPANT_RESET_DELAY:
+        raise ExceptionToResponse('participant', 'reset_not_available', status_code=403)
+    if participant.user_id is not None and participant.videos.exists():
+        raise ExceptionToResponse('participant', 'has_videos', status_code=403)
 
 
 def reset_participant_registration(participant: TournamentParticipant):
     tournament = participant.tournament
-    if tournament.subclass == Tournament_TextChoices.Subclass.GENERAL or not tournament.is_ongoing() or participant.end_time is None or timezone.now() <= participant.end_time:
+    if tournament.subclass == Tournament_TextChoices.Subclass.GENERAL or not tournament.is_ongoing():
         raise ExceptionToResponse('participant', 'reset_not_available', status_code=403)
-    if participant.videos.exists():
-        raise ExceptionToResponse('participant', 'has_videos', status_code=403)
+    validate_participant_removal(participant)
     participant.delete()
 
 

@@ -11,11 +11,10 @@ from ninja.orm import create_schema
 
 from config.text_choices import Tournament_TextChoices
 from config.tournaments import TournamentWeights
-from tournament.locks import tournament_admission
 from tournament.models import WeeklyParticipant, WeeklyTournament
 from tournament.schema import ParticipantOutBase
 from tournament.services import participant_registration_transaction, validate_tournament_cancellation
-from tournament.tasks import task_reveal_tournament
+from tournament.tasks import enqueue_cancelled_tournament_reveal
 from tournament.utils import get_next_week_window, TOURNAMENT_FINISH_DELAY
 from userprofile.decorators import admin_csrf_required, login_required_error, staff_required
 from userprofile.utils import has_identity_access
@@ -94,14 +93,14 @@ def set_weekly_tournament(request: HttpRequest, data: WeeklySetIn = Form(...)): 
     if data.state not in Tournament_TextChoices.State.values:
         return HttpResponseBadRequest()
     if data.state == Tournament_TextChoices.State.CANCELLED:
-        with tournament_admission(tournament.id, exclusive=True), transaction.atomic():
+        with transaction.atomic():
             tournament = get_object_or_404(WeeklyTournament.objects.select_for_update(), id=data.id)
             if not request.user.is_staff and tournament.host_id != request.user.id:
                 return HttpResponseForbidden()
             validate_tournament_cancellation(tournament)
             tournament.state = Tournament_TextChoices.State.CANCELLED
             tournament.save(update_fields=['state'])
-            task_reveal_tournament.enqueue(tournament.id)
+            enqueue_cancelled_tournament_reveal(tournament.id)
         return HttpResponse()
 
     if data.state == Tournament_TextChoices.State.NORMAL:
@@ -144,7 +143,7 @@ def create_weekly_participant(request: HttpRequest, data: IdIn = Form(...)):  # 
     if not has_identity_access(user):
         return identity_access_required_response()
     tournament = get_object_or_404(WeeklyTournament, id=data.id)
-    with participant_registration_transaction(tournament, user.id) as tournament:
+    with participant_registration_transaction(tournament) as tournament:
         if not tournament.is_ongoing():
             return HttpResponseForbidden()
         now = timezone.now()

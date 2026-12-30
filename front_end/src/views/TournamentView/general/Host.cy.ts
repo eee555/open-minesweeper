@@ -32,6 +32,7 @@ function mountHost(tournamentInfo: TournamentInfo = info) {
             participants: ['A', 'B', 'C'].map((displayName, index) => new TournamentParticipant({ id: index + 1, display_name: displayName })),
             onUpdated: cy.stub().as('updated'),
             onParticipant: cy.stub().as('participant'),
+            onBlocked: cy.stub().as('blocked'),
         },
         global: { plugins: [pinia, i18n, hashRouter()], config: { globalProperties: { $axios } } },
     });
@@ -155,6 +156,7 @@ describe('<GeneralHost />', () => {
         cy.contains('.el-dialog button', 'Confirm').click();
         cy.wait('@award');
         cy.get('.host-actions [role=status]').should('have.text', 'READY');
+        cy.get('@blocked').should('have.been.calledWith', true);
         cy.contains('button', 'Download JSON template').should('be.disabled');
         cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Manual participants').should('have.class', 'is-disabled');
     });
