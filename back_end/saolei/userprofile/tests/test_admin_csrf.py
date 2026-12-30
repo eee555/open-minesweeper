@@ -75,6 +75,7 @@ class AdminCsrfTests(TestCase):
             ('post', '/api/tournament/weekly-eff/new'),
             ('post', '/api/tournament/set'), ('post', '/api/tournament/cancel'),
             ('post', '/api/tournament/general/new'), ('post', '/api/tournament/general/set'),
+            ('post', '/api/tournament/general/columns'),
             ('post', '/api/tournament/general/results'), ('post', '/api/tournament/general/award'),
             ('post', '/api/tournament/general/participant/supplement'), ('delete', '/api/tournament/general/participant/1'),
             ('post', '/api/tournament/participant/1/reset'), ('post', '/api/tournament/participant/1/disqualify'),

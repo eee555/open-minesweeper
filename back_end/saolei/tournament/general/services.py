@@ -37,7 +37,6 @@ def general_data_available(tournament):
 def validate_general_config(data):
     validate_localized(data['name'], 100)
     validate_localized(data['description'], 10000)
-    validate_columns(data['row_type'])
     if data['start_time'] >= data['end_time']:
         raise invalid('invalid_time')
     duration = data['participant_duration']
@@ -56,9 +55,6 @@ def verify_general_config_text(data, previous=None):
         translations = {language: text for language, text in data[field].items() if text.strip() and text not in existing}
         if translations:
             pending[field] = translations
-    labels = list(dict.fromkeys(column['label'] for column in data['row_type']))
-    if any(label not in existing for label in labels):
-        pending['labels'] = labels
     if pending:
         verify_general_text(json.dumps(pending, ensure_ascii=False, separators=(',', ':')))
 
@@ -80,6 +76,18 @@ def configure_general(tournament, data):
     for field, value in values.items():
         setattr(tournament, field, value)
     tournament.save(update_fields=list(values))
+    return tournament
+
+
+def configure_general_columns(tournament, row_type):
+    validate_columns(row_type)
+    ensure_general_editable(tournament)
+    existing = set(tournament.name.values()) | set(tournament.description.values()) | {column['label'] for column in tournament.row_type}
+    labels = list(dict.fromkeys(column['label'] for column in row_type))
+    if any(label not in existing for label in labels):
+        verify_general_text(json.dumps({'labels': labels}, ensure_ascii=False, separators=(',', ':')))
+    tournament.row_type = row_type
+    tournament.save(update_fields=['row_type'])
     return tournament
 
 

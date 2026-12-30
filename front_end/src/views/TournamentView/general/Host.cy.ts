@@ -88,8 +88,31 @@ describe('<GeneralHost />', () => {
         });
     }
 
-    it('preserves frozen timestamps and clears the imported draft after saving columns without resetting the result view', () => {
+    it('saves metadata without column definitions', () => {
+        const tournamentInfo: TournamentInfo = { ...info, state: TournamentState.Pending, data: { name: { en: 'Custom' }, description: { en: 'Rules' }, row_type: [{ key: 'score', label: 'Score', type: 'number' }], registration_mode: 'fixed', participant_duration: null } };
+        cy.intercept('POST', '**/api/tournament/general/set', { body: tournamentInfo }).as('set');
+        cy.intercept('POST', '**/api/tournament/general/columns', { body: tournamentInfo }).as('columns');
+        mountHost(tournamentInfo);
+        cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Metadata').click();
+        cy.contains('.general-config button', /^Save$/).click();
+        cy.wait('@set').its('request.body').should('deep.equal', {
+            tournament_id: 42,
+            name: { en: 'Custom' },
+            description: { en: 'Rules' },
+            start_time: '2000-01-01T00:00:00.000Z',
+            end_time: '2000-01-02T00:00:00.000Z',
+            registration_mode: 'fixed',
+            participant_duration: null,
+            live_update: false,
+            allow_arbiter: true,
+        });
+        cy.get('@columns.all').should('have.length', 0);
+        cy.get('@updated').should('have.been.calledTwice');
+    });
+
+    it('saves columns without metadata and clears the imported draft without resetting the result view', () => {
         cy.intercept('POST', '**/api/tournament/general/set', { body: info }).as('set');
+        cy.intercept('POST', '**/api/tournament/general/columns', { body: info }).as('columns');
         const tournamentInfo = { ...info, start_time: '2000-01-01T00:00:00.123456Z', end_time: '2000-01-02T00:00:00.987654Z' };
         mountHost(tournamentInfo);
         const results: GeneralResultInput[] = [{ user_id: null, display_name: 'A', rank: 1, rank_score: 7, row_data: {} }];
@@ -100,7 +123,8 @@ describe('<GeneralHost />', () => {
         cy.contains('button', 'Add column').click();
         cy.get('[aria-label="Column label 1"]').type('New column');
         cy.get('[data-cy=general-columns-save]').click();
-        cy.wait('@set').its('request.body').should('include', { live_update: false, start_time: tournamentInfo.start_time, end_time: tournamentInfo.end_time }).its('row_type').should('have.length', 1).its('0').should('include', { label: 'New column', type: 'string' });
+        cy.wait('@columns').its('request.body').should('have.all.keys', ['tournament_id', 'row_type']).and('include', { tournament_id: 42 }).its('row_type').should('have.length', 1).its('0').should('include', { label: 'New column', type: 'string' });
+        cy.get('@set.all').should('have.length', 0);
         cy.closeElNotifications();
         cy.get('[data-cy=general-import-preview]').should('not.exist');
         cy.get('[data-cy=general-results-view]').should('contain.text', 'JSON');

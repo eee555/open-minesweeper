@@ -32,24 +32,22 @@ class GeneralTextBatchTests(SimpleTestCase):
 
 @override_settings(BAIDU_VERIFY_SKIP=False)
 class TestGeneralCensorship(GeneralTestCase):
-    def test_application_bundles_all_translations_and_labels_in_one_review(self):
+    def test_application_bundles_all_name_and_description_translations_in_one_review(self):
         data = self.config(
             name={'en': 'Custom', 'es': 'Personalizado', 'zh-cn': '自定义比赛'},
             description={'en': 'Rules', 'es': 'Reglas'},
-            row_type=[{'key': key, 'label': 'Result', 'type': 'string'} for key in ('first', 'second')],
         )
         with patch('tournament.general.utils.verify_text', return_value=True) as verify:
             response = self.post('new', data)
         self.assertEqual(response.status_code, 200, response.content)
         verify.assert_called_once()
-        self.assertEqual(json.loads(verify.call_args.args[0]), {'name': data['name'], 'description': data['description'], 'labels': ['Result']})
+        self.assertEqual(json.loads(verify.call_args.args[0]), {'name': data['name'], 'description': data['description']})
 
     def test_rejected_application_text_does_not_create_a_tournament(self):
         count = GeneralTournament.objects.count()
         for overrides in (
             {'name': {'en': 'Custom', 'es': 'blocked'}},
             {'description': {'en': 'Rules', 'zh-cn': 'blocked'}},
-            {'row_type': [{'key': 'result', 'label': 'blocked', 'type': 'string'}]},
         ):
             with self.subTest(fields=tuple(overrides)), patch('tournament.general.utils.verify_text', side_effect=lambda text: 'blocked' not in text):
                 response = self.post('new', self.config(**overrides))
@@ -70,18 +68,19 @@ class TestGeneralCensorship(GeneralTestCase):
         self.assertEqual(self.general.name, {'en': 'Custom'})
 
     def test_column_updates_only_review_changed_text_and_rejection_preserves_database_and_cache(self):
-        columns = [{'key': 'score', 'label': 'Rejected label', 'type': 'number'}]
+        columns = [{'key': key, 'label': 'Rejected label', 'type': 'number'} for key in ('score', 'second')]
         with patch('tournament.general.utils.verify_text', return_value=False) as verify:
-            response = self.post('set', {'tournament_id': self.general.id, **self.config(row_type=columns)})
+            response = self.post('columns', {'tournament_id': self.general.id, 'row_type': columns})
         self.assertEqual(response.status_code, 400)
         verify.assert_called_once()
         self.assertEqual(json.loads(verify.call_args.args[0]), {'labels': ['Rejected label']})
         self.general.refresh_from_db()
         self.assertEqual(self.general.row_type, [{'key': 'score', 'label': 'Score', 'type': 'number'}])
         self.assertEqual(self.tournament_cache.get_tournament(self.general.id).data.row_type, self.general.row_type)
-        columns[0]['label'] = 'Approved label'
+        for column in columns:
+            column['label'] = 'Approved label'
         with patch('tournament.general.utils.verify_text', return_value=True) as verify:
-            response = self.post('set', {'tournament_id': self.general.id, **self.config(row_type=columns)})
+            response = self.post('columns', {'tournament_id': self.general.id, 'row_type': columns})
         self.assertEqual(response.status_code, 200, response.content)
         verify.assert_called_once()
         self.assertEqual(json.loads(verify.call_args.args[0]), {'labels': ['Approved label']})
@@ -90,7 +89,7 @@ class TestGeneralCensorship(GeneralTestCase):
     def test_unchanged_text_is_not_reviewed_when_only_column_type_changes(self):
         columns = [{'key': 'score', 'label': 'Score', 'type': 'boolean'}]
         with patch('tournament.general.utils.verify_text') as verify:
-            response = self.post('set', {'tournament_id': self.general.id, **self.config(row_type=columns)})
+            response = self.post('columns', {'tournament_id': self.general.id, 'row_type': columns})
         self.assertEqual(response.status_code, 200, response.content)
         verify.assert_not_called()
 
@@ -114,7 +113,7 @@ class TestGeneralCensorship(GeneralTestCase):
         count = GeneralTournament.objects.count()
         cases = (
             ('new', self.config()),
-            ('set', {'tournament_id': self.general.id, **self.config(row_type=[{'key': 'result', 'label': 'New label', 'type': 'string'}])}),
+            ('columns', {'tournament_id': self.general.id, 'row_type': [{'key': 'result', 'label': 'New label', 'type': 'string'}]}),
             ('participant/supplement', self.registration(user_id=None, display_name='External player')),
         )
         for path, data in cases:

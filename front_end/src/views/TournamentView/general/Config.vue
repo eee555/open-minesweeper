@@ -209,7 +209,7 @@ async function save() {
     try {
         if (!start.value || !end.value || start.value >= end.value) throw new Error('general.invalid_time');
         if (mode.value === 'window' && (!Number.isInteger(minutes.value * 60) || minutes.value <= 0)) throw new Error('general.invalid_duration');
-        value = { name: serializeTournamentTranslations(names.value), description: serializeTournamentTranslations(descriptions.value), row_type: props.value?.row_type ?? [], start_time: start.value.toISOString(), end_time: end.value.toISOString(), registration_mode: mode.value, participant_duration: mode.value === 'window' ? minutes.value * 60 : null, live_update: liveUpdate.value, allow_arbiter: allowArbiter.value };
+        value = { name: serializeTournamentTranslations(names.value), description: serializeTournamentTranslations(descriptions.value), start_time: start.value.toISOString(), end_time: end.value.toISOString(), registration_mode: mode.value, participant_duration: mode.value === 'window' ? minutes.value * 60 : null, live_update: liveUpdate.value, allow_arbiter: allowArbiter.value };
     } catch {
         error.value = true;
         return;

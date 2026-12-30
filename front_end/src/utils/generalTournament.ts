@@ -8,7 +8,7 @@ export interface GeneralTournamentData {
     registration_mode: 'fixed' | 'window';
     participant_duration: number | null;
 }
-export interface GeneralConfig extends GeneralTournamentData {
+export interface GeneralConfig extends Omit<GeneralTournamentData, 'row_type'> {
     start_time: string;
     end_time: string;
     live_update: boolean;

@@ -1,10 +1,11 @@
 import { AxiosHeaders } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createWeeklyParticipant, fetchParticipantList, fetchTournamentList, fetchTournamentVideos, saveGeneralResult } from './tournamentService';
+import { createGeneralTournament, createWeeklyParticipant, fetchParticipantList, fetchTournamentList, fetchTournamentVideos, saveGeneralResult, setGeneralTournament, setGeneralTournamentColumns } from './tournamentService';
 import type { TournamentParticipantResponse } from './tournamentService';
 
 import $axios from '@/http';
+import type { GeneralColumn, GeneralConfig } from '@/utils/generalTournament';
 import { MS_Mode, MS_State, TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { TournamentParticipant } from '@/utils/tournaments';
 import { VideoAbstract } from '@/utils/videoabstract';
@@ -96,6 +97,36 @@ describe('whole tournament export', () => {
         await vi.advanceTimersByTimeAsync(1000);
         await pending;
         expect(calls).toBe(2);
+    });
+});
+
+describe('general configuration writes', () => {
+    const metadata: GeneralConfig = { name: { en: 'Custom' }, description: { en: 'Rules' }, start_time: '2030-01-01T00:00:00Z', end_time: '2030-01-02T00:00:00Z', registration_mode: 'fixed', participant_duration: null, live_update: false, allow_arbiter: false };
+
+    it('creates and updates metadata without column definitions', async () => {
+        const requests: { url: string | undefined; data: unknown }[] = [];
+        $axios.defaults.adapter = (config) => {
+            expect(config.headers.getContentType()).toContain('application/json');
+            requests.push({ url: config.url, data: JSON.parse(String(config.data)) });
+            return Promise.resolve({ data: { id: 42 }, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config });
+        };
+        expect(await createGeneralTournament(metadata)).toEqual({ id: 42 });
+        expect(await setGeneralTournament(42, metadata)).toEqual({ id: 42 });
+        expect(requests).toEqual([
+            { url: '/api/tournament/general/new', data: metadata },
+            { url: '/api/tournament/general/set', data: { ...metadata, tournament_id: 42 } },
+        ]);
+    });
+
+    it('saves columns through their own JSON endpoint without metadata', async () => {
+        const columns: GeneralColumn[] = [{ key: 'score', label: 'Score', type: 'number' }];
+        $axios.defaults.adapter = (config) => {
+            expect(config.url).toBe('/api/tournament/general/columns');
+            expect(config.headers.getContentType()).toContain('application/json');
+            expect(JSON.parse(String(config.data))).toEqual({ tournament_id: 42, row_type: columns });
+            return Promise.resolve({ data: { id: 42 }, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config });
+        };
+        expect(await setGeneralTournamentColumns(42, columns)).toEqual({ id: 42 });
     });
 });
 

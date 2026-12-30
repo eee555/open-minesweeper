@@ -30,8 +30,11 @@ class TestGeneralApi(GeneralTestCase):
         self.assertEqual((tournament.state, tournament.host_id, tournament.weight), ('p', self.user.id, 0))
         self.assertFalse(tournament.allow_arbiter)
         self.assertFalse(response.json()['allow_arbiter'])
+        self.assertEqual(tournament.row_type, [])
+        self.assertEqual(response.json()['data']['row_type'], [])
         self.assertEqual(self.post('new', self.config()).status_code, 409)
         self.assertEqual(self.post('new', self.config(weight=100)).status_code, 422)
+        self.assertEqual(self.post('new', self.config(row_type=[])).status_code, 422)
         self.assertEqual(self.post('new', self.config(start_time='2026-01-01T00:00:00')).status_code, 422)
 
     def test_application_fields_freeze_on_approval_even_without_participants(self):
@@ -68,18 +71,18 @@ class TestGeneralApi(GeneralTestCase):
             ({'allow_arbiter': True}, 'arbiter_frozen'),
         ):
             with self.subTest(fields=tuple(overrides)):
-                response = self.post('set', {'tournament_id': tournament_id, **values, **overrides, 'row_type': []})
+                response = self.post('set', {'tournament_id': tournament_id, **values, **overrides})
                 self.assertEqual(response.status_code, 409, response.content)
                 self.assertEqual(response.json()['category'], category)
                 tournament.refresh_from_db()
                 self.assertEqual({field: getattr(tournament, field) for field in values}, saved)
 
-    def test_configuration_changes_columns_without_touching_existing_results(self):
+    def test_columns_update_without_metadata_or_rewriting_existing_results(self):
         participant = self.participant(user=self.user, score=1, rank=1)
         participant.row_data = {'score': {'value': 5, 'text': 'Old'}}
         participant.save(update_fields=['row_data'])
         columns = [{'key': 'renamed', 'label': 'New', 'type': 'boolean'}]
-        response = self.post('set', {'tournament_id': self.general.id, **self.config(row_type=columns)})
+        response = self.post('columns', {'tournament_id': self.general.id, 'row_type': columns})
         self.assertEqual(response.status_code, 200, response.content)
         self.general.refresh_from_db()
         self.assertEqual(self.general.row_type, columns)
@@ -88,6 +91,39 @@ class TestGeneralApi(GeneralTestCase):
         self.assertEqual(participant.row_data, {'score': {'value': 5, 'text': 'Old'}})
         self.assertEqual(self.post('results', self.result()).status_code, 422)
         self.assertEqual(self.client.post('/api/tournament/set', {'id': self.general.id, 'start_time': timezone.now().isoformat()}).status_code, 403)
+
+    def test_metadata_and_column_saves_cannot_overwrite_each_other(self):
+        self.general.state = Tournament_TextChoices.State.PENDING
+        self.general.save(update_fields=['state'])
+        metadata = self.config(name={'en': 'New name'})
+        columns = [{'key': 'new', 'label': 'New column', 'type': 'string'}]
+        self.assertEqual(self.post('columns', {'tournament_id': self.general.id, 'row_type': columns}).status_code, 200)
+        response = self.post('set', {'tournament_id': self.general.id, **metadata})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['data']['row_type'], columns)
+        self.assertEqual(self.post('set', {'tournament_id': self.general.id, **metadata, 'row_type': []}).status_code, 422)
+        self.assertEqual(self.post('columns', {'tournament_id': self.general.id, 'row_type': [], 'name': {'en': 'Other'}}).status_code, 422)
+        response = self.post('columns', {'tournament_id': self.general.id, 'row_type': []})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['data']['name'], metadata['name'])
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.row_type, [])
+        self.assertEqual(self.general.name, metadata['name'])
+
+    def test_columns_require_the_host_and_freeze_after_awarding_or_cancellation(self):
+        values = {'tournament_id': self.general.id, 'row_type': []}
+        self.assertEqual(Client().post('/api/tournament/general/columns', values, content_type='application/json').status_code, 403)
+        client, headers = self.staff()
+        self.assertEqual(client.post('/api/tournament/general/columns', values, content_type='application/json', **headers).status_code, 403)
+        for state, status in (
+            (Tournament_TextChoices.State.PENDING, 200), (Tournament_TextChoices.State.NORMAL, 200),
+            (Tournament_TextChoices.State.AWARDED, 409), (Tournament_TextChoices.State.CANCELLED, 409),
+        ):
+            with self.subTest(state=state):
+                self.general.state = state
+                self.general.save(update_fields=['state'])
+                response = self.post('columns', values)
+                self.assertEqual(response.status_code, status, response.content)
 
     def test_changing_pending_tournament_to_fixed_generates_a_shared_hidden_token_on_approval(self):
         self.general.state = Tournament_TextChoices.State.PENDING
@@ -127,6 +163,10 @@ class TestGeneralApi(GeneralTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         response = self.client.post('/api/tournament/general/results', ' ' + exact, content_type='application/json')
         self.assertEqual(response.status_code, 413)
+        data = json.dumps({'tournament_id': self.general.id, 'row_type': []})
+        exact = ' ' * (16384 - len(data.encode())) + data
+        self.assertEqual(self.client.post('/api/tournament/general/columns', exact, content_type='application/json').status_code, 200)
+        self.assertEqual(self.client.post('/api/tournament/general/columns', ' ' + exact, content_type='application/json').status_code, 413)
         data = json.dumps(self.config())
         exact = ' ' * (262144 - len(data.encode())) + data
         self.assertEqual(self.client.post('/api/tournament/general/new', exact, content_type='application/json').status_code, 200)
@@ -138,6 +178,7 @@ class TestGeneralApi(GeneralTestCase):
         self.assertEqual(self.post('award', {'tournament_id': self.general.id}).status_code, 409)
         self.assertEqual(self.post('results', self.result()).status_code, 409)
         self.assertEqual(self.post('set', {'tournament_id': self.general.id, **self.config()}).status_code, 409)
+        self.assertEqual(self.post('columns', {'tournament_id': self.general.id, 'row_type': []}).status_code, 409)
         client, headers = self.staff()
         self.assertEqual(client.post('/api/tournament/set_staff', {'tournament_id': self.general.id, 'host_id': self.user.id}, **headers).status_code, 403)
         self.assertEqual(client.get('/api/tournament/general/results', {'tournament_id': self.general.id}).status_code, 403)

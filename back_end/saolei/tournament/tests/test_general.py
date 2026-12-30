@@ -38,7 +38,7 @@ class GeneralTestCase(TournamentTestCaseBase):
 
     def config(self, **overrides):
         values = {
-            'name': self.general.name, 'description': self.general.description, 'row_type': self.general.row_type,
+            'name': self.general.name, 'description': self.general.description,
             'start_time': self.general.start_time.isoformat(), 'end_time': self.general.end_time.isoformat(),
             'registration_mode': 'fixed', 'participant_duration': None, 'live_update': False, 'allow_arbiter': self.general.allow_arbiter,
         }

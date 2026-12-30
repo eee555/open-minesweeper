@@ -3,7 +3,7 @@ import { sleep } from '@/utils';
 import type { DjangoTaskResultStatus } from '@/utils/common/structInterface';
 import { toDate } from '@/utils/datetime';
 import { GeneralParticipant } from '@/utils/generalParticipant';
-import type { GeneralConfig, GeneralResult, GeneralResultInput } from '@/utils/generalTournament';
+import type { GeneralColumn, GeneralConfig, GeneralResult, GeneralResultInput } from '@/utils/generalTournament';
 import { GSCParticipant } from '@/utils/gsc';
 import { MiniGSCParticipant } from '@/utils/minigsc';
 import type { TournamentState, TournamentSubclass } from '@/utils/ms_const';
@@ -305,6 +305,9 @@ export async function createGeneralTournament(config: GeneralConfig): Promise<To
 }
 export async function setGeneralTournament(id: number, config: GeneralConfig): Promise<TournamentInfo> {
     return (await $axios.post<TournamentInfo>('/api/tournament/general/set', { ...config, tournament_id: id }, generalJson)).data;
+}
+export async function setGeneralTournamentColumns(id: number, columns: GeneralColumn[]): Promise<TournamentInfo> {
+    return (await $axios.post<TournamentInfo>('/api/tournament/general/columns', { tournament_id: id, row_type: columns }, generalJson)).data;
 }
 export async function createGeneralParticipant(id: number): Promise<TournamentParticipant> {
     return tournamentParticipantFromResponse((await $axios.post<TournamentParticipantResponse>('/api/tournament/general/participant', { tournament_id: id }, generalJson)).data);

@@ -34,7 +34,7 @@ import ResultEntry from './ResultEntry.vue';
 
 import BaseButton from '@/components/common/BaseButton.vue';
 import { actionSuccessNotification, httpErrorNotification } from '@/components/Notifications';
-import { fetchGeneralResults, fetchGeneralTask, fetchTournament, setGeneralTournament } from '@/services/tournamentService';
+import { fetchGeneralResults, fetchGeneralTask, fetchTournament, setGeneralTournament, setGeneralTournamentColumns } from '@/services/tournamentService';
 import type { TournamentTask } from '@/services/tournamentService';
 import { store } from '@/store';
 import { globalNow } from '@/utils/datetime';
@@ -51,7 +51,14 @@ const editable = computed(() => props.tournament.state === TournamentState.Norma
 const finished = computed(() => state.value === TournamentState.Finished);
 const config = computed<GeneralConfig | undefined>(() => (props.tournament.generalData && props.tournament.startDate && props.tournament.endDate
     ? {
-        ...props.tournament.generalData, start_time: props.tournament.rawStartTime ?? props.tournament.startDate.toISOString(), end_time: props.tournament.rawEndTime ?? props.tournament.endDate.toISOString(), live_update: props.tournament.live_update, allow_arbiter: props.tournament.allow_arbiter,
+        name: props.tournament.generalData.name,
+        description: props.tournament.generalData.description,
+        registration_mode: props.tournament.generalData.registration_mode,
+        participant_duration: props.tournament.generalData.participant_duration,
+        start_time: props.tournament.rawStartTime ?? props.tournament.startDate.toISOString(),
+        end_time: props.tournament.rawEndTime ?? props.tournament.endDate.toISOString(),
+        live_update: props.tournament.live_update,
+        allow_arbiter: props.tournament.allow_arbiter,
     }
     : undefined));
 const task = shallowRef<TournamentTask | null>(null);
@@ -91,8 +98,11 @@ async function saveConfig(value: GeneralConfig) {
     actionSuccessNotification();
 }
 async function saveColumns(columns: GeneralColumn[]) {
-    if (!config.value) throw new Error('general.invalid_config');
-    await saveConfig({ ...config.value, row_type: columns });
+    const request = generation;
+    const info = await setGeneralTournamentColumns(props.tournament.id, columns);
+    if (request !== generation) return;
+    emit('updated', new Tournament(info));
+    actionSuccessNotification();
 }
 async function addedParticipant(participant: TournamentParticipant) {
     emit('participant', participant);

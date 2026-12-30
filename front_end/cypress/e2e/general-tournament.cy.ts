@@ -27,6 +27,7 @@ describe('General tournament', () => {
         cy.intercept('GET', '**/api/tournament/participants*').as('generalParticipants');
         cy.intercept('POST', '**/api/tournament/general/participant/supplement').as('generalManualParticipant');
         cy.intercept('POST', '**/api/tournament/general/results').as('generalSave');
+        cy.intercept('POST', '**/api/tournament/general/columns').as('generalColumns');
         cy.intercept('POST', '**/api/tournament/general/award').as('generalAward');
         cy.intercept('GET', '**/api/tournament/general/results*').as('generalResults');
         cy.then(() => cy.visit(`/#/tournament/${tournamentId}`));
@@ -49,6 +50,11 @@ describe('General tournament', () => {
         cy.get('[data-cy=general-registered] tbody').extractTableData().should('have.length', 2);
         cy.contains('[data-cy=general-host-tabs] [role=tab]', '结果展示').click();
         cy.get('[data-cy=general-column-editor]').should('be.visible');
+        cy.get('[aria-label="列标题 1"]').clear();
+        cy.get('[aria-label="列标题 1"]').type('成绩');
+        cy.get('[data-cy=general-columns-save]').click();
+        cy.wait('@generalColumns').its('response.statusCode').should('eq', 200);
+        cy.closeElNotifications();
         cy.then(() => {
             const data = { tournament_id: tournamentId,
                 results: [

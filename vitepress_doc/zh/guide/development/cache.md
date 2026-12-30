@@ -269,6 +269,7 @@ digraph cache {
         get_tournament_videos [label="GET /api/tournament/get_videos/tournament\ncursor + total"];
         create_general [label="POST /api/tournament/general/new"];
         configure_general [label="POST /api/tournament/general/set"];
+        configure_general_columns [label="POST /api/tournament/general/columns"];
         create_general_participant [label="POST /api/tournament/general/participant\n/participant/supplement"];
         register_general_identifier [label="POST /api/tournament/general/participant/identifier"];
         save_general_result [label="POST /api/tournament/general/results"];
@@ -555,11 +556,13 @@ digraph cache {
     video_db -> get_tournament_videos [label="select_related(video); cursor page + count"];
     userprofile_db -> create_general [label="host SELECT FOR UPDATE"];
     tournament_db -> create_general [label="pending quota check"];
-    create_general -> tournament_db [label="create PENDING"];
+    create_general -> tournament_db [label="create PENDING; empty row_type"];
     tournament_db -> configure_general [label="SELECT FOR UPDATE"];
-    participant_db -> configure_general [label="schedule change: exists"];
-    video_db -> configure_general [label="schedule change: exists"];
-    configure_general -> tournament_db [label="save config; no row_data rewrite"];
+    task_db -> configure_general [label="task status FK query"];
+    configure_general -> tournament_db [label="save metadata; preserve row_type"];
+    tournament_db -> configure_general_columns [label="SELECT FOR UPDATE; state check"];
+    task_db -> configure_general_columns [label="task status FK query"];
+    configure_general_columns -> tournament_db [label="save row_type only; preserve metadata / row_data"];
     tournament_db -> create_general_participant [label="SELECT FOR UPDATE"];
     participant_db -> create_general_participant [label="identity lookup"];
     create_general_participant -> participant_db [label="get_or_create; shared post_save"];

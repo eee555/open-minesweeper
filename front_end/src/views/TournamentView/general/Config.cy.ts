@@ -4,12 +4,11 @@ import type { ComponentProps } from 'vue-component-type-helpers';
 import Config from './Config.vue';
 
 import i18n from '@/i18n';
-import type { GeneralColumn, GeneralConfig } from '@/utils/generalTournament';
+import type { GeneralConfig } from '@/utils/generalTournament';
 
 const config: GeneralConfig = {
     name: { en: 'Custom tournament' },
     description: { en: 'Rules' },
-    row_type: [],
     start_time: '2030-01-01T00:00:00.000Z',
     end_time: '2030-01-02T00:00:00.000Z',
     registration_mode: 'fixed',
@@ -17,7 +16,6 @@ const config: GeneralConfig = {
     live_update: false,
     allow_arbiter: true,
 };
-const columns: GeneralColumn[] = [{ key: 'replay', label: 'Replay', type: 'video' }, { key: 'score', label: 'Score', type: 'number' }];
 
 function mountConfig(props: Partial<ComponentProps<typeof Config>> = {}, saveConfig = cy.stub().as('saveConfig').resolves()) {
     cy.mount(Config, { props: { value: config, ...props, saveConfig }, global: { plugins: [i18n], stubs: { transition: false } } });
@@ -38,7 +36,7 @@ describe('<GeneralConfig />', () => {
     });
 
     it('discloses each configuration section editing rule without hiding controls or saving', () => {
-        mountConfig({ value: { ...config, row_type: columns } });
+        mountConfig();
         cy.get('.general-config details.general-edit-rules').should('have.length', 4);
         for (const { id, summary, rule } of [
             { id: 'general-text-rules', summary: 'Name and description editing rules', rule: 'Approval freezes the text' },
@@ -80,7 +78,7 @@ describe('<GeneralConfig />', () => {
     });
 
     it('freezes metadata after approval while preserving language preview', () => {
-        const value: GeneralConfig = { ...config, name: { en: ' Custom tournament ', es: '' }, description: { es: 'Reglas' }, start_time: '2030-01-01T00:00:00.123456Z', end_time: '2030-01-02T00:00:00.987654Z', registration_mode: 'window', participant_duration: 5400, row_type: columns, live_update: true };
+        const value: GeneralConfig = { ...config, name: { en: ' Custom tournament ', es: '' }, description: { es: 'Reglas' }, start_time: '2030-01-01T00:00:00.123456Z', end_time: '2030-01-02T00:00:00.987654Z', registration_mode: 'window', participant_duration: 5400, live_update: true };
         mountConfig({ value, applicationFrozen: true });
         cy.get('[data-cy=localized-text]').should('have.length', 4).each(($input) => {
             cy.wrap($input).should('be.disabled');
@@ -246,7 +244,7 @@ describe('<GeneralConfig />', () => {
 
     it('reloads all non-language fields when a different saved configuration is supplied', () => {
         mountConfig();
-        const value: GeneralConfig = { ...config, start_time: '2031-02-01T01:02:03.000Z', end_time: '2031-02-02T04:05:06.000Z', registration_mode: 'window', participant_duration: 3600, live_update: true, allow_arbiter: false, row_type: columns };
+        const value: GeneralConfig = { ...config, start_time: '2031-02-01T01:02:03.000Z', end_time: '2031-02-02T04:05:06.000Z', registration_mode: 'window', participant_duration: 3600, live_update: true, allow_arbiter: false };
         cy.get<ComponentWrapper<typeof Config>>('@vue').then((wrapper) => wrapper.setProps({ value }));
         cy.get('[data-cy=start-time] input').should('have.value', '2031-02-01 09:02:03');
         cy.get('[data-cy=end-time] input').should('have.value', '2031-02-02 12:05:06');
@@ -264,7 +262,7 @@ describe('<GeneralConfig />', () => {
         const saveConfig = cy.stub().as('saveConfig');
         saveConfig.onFirstCall().returns(pending.promise);
         saveConfig.onSecondCall().resolves();
-        mountConfig({ value: { ...config, registration_mode: 'window', participant_duration: 7200, row_type: columns } }, saveConfig);
+        mountConfig({ value: { ...config, registration_mode: 'window', participant_duration: 7200 } }, saveConfig);
         cy.get('[data-cy=live-update]').check();
         cy.contains('button', /^Save$/).click();
         cy.get('@saveConfig').should('have.been.calledOnce');
@@ -281,12 +279,12 @@ describe('<GeneralConfig />', () => {
         cy.get('[data-cy=live-update]').should('be.checked').and('not.be.disabled');
         cy.contains('button', /^Save$/).click();
         cy.get('@saveConfig').should('have.been.calledTwice');
-        cy.get('@saveConfig').its('secondCall.args.0').should('deep.equal', { ...config, registration_mode: 'window', participant_duration: 7200, live_update: true, row_type: columns });
+        cy.get('@saveConfig').its('secondCall.args.0').should('deep.equal', { ...config, registration_mode: 'window', participant_duration: 7200, live_update: true });
         cy.contains('button', /^Save$/).should('not.be.disabled').and('not.have.attr', 'aria-busy');
     });
 
     it('disables every editing and save control when the whole configuration is read-only', () => {
-        mountConfig({ value: { ...config, registration_mode: 'window', participant_duration: 7200, row_type: columns }, disabled: true });
+        mountConfig({ value: { ...config, registration_mode: 'window', participant_duration: 7200 }, disabled: true });
         cy.get('.general-config').find('input, textarea, select, button').each(($control) => {
             cy.wrap($control).should('be.disabled');
         });

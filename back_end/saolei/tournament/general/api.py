@@ -22,7 +22,7 @@ from utils.exceptions import ExceptionToResponse
 from utils.resource_scope import resource_scope
 from utils.response import identity_access_required_response
 from utils.schema import DBTaskOut
-from .services import configure_general, ensure_general_editable, general_data_available, register_general_identifier, register_general_participant, save_general_result, supplement_general_participant, validate_general_award, validate_general_config, verify_general_config_text
+from .services import configure_general, configure_general_columns, ensure_general_editable, general_data_available, register_general_identifier, register_general_participant, save_general_result, supplement_general_participant, validate_general_award, validate_general_config, verify_general_config_text
 from .tasks import task_general_award
 from .utils import participant_identity
 
@@ -41,7 +41,6 @@ class GeneralIdIn(GeneralInput):
 class GeneralConfigIn(GeneralInput):
     name: dict[str, StrictStr]
     description: dict[str, StrictStr]
-    row_type: list[dict[str, StrictStr]]
     start_time: AwareDatetime
     end_time: AwareDatetime
     live_update: StrictBool = False
@@ -52,6 +51,10 @@ class GeneralConfigIn(GeneralInput):
 
 class GeneralSetIn(GeneralConfigIn, GeneralIdIn):
     pass
+
+
+class GeneralColumnsIn(GeneralIdIn):
+    row_type: list[dict[str, StrictStr]]
 
 
 class GeneralIdentityIn(GeneralIdIn):
@@ -144,6 +147,20 @@ def set_general(request: HttpRequest, data: GeneralSetIn):
     with transaction.atomic():
         tournament = host_tournament(request, data.tournament_id, locked=True)
         return configure_general(tournament, data.model_dump(exclude={'tournament_id'}))
+
+
+@router.post('/columns', response=TournamentOut)
+@decorate_view(login_required_error, admin_csrf_required, ratelimit(key='user', rate='30/m', block=True), body_limit(16384))
+def set_columns(request: HttpRequest, data: GeneralColumnsIn):
+    """
+    - login_required_error
+    - admin_csrf_required
+    - ratelimit(key='user', rate='30/m', block=True)
+    - body_limit(16384)
+    """
+    with transaction.atomic():
+        tournament = host_tournament(request, data.tournament_id, locked=True)
+        return configure_general_columns(tournament, data.row_type)
 
 
 @router.post('/participant', response=TournamentParticipantOut)
