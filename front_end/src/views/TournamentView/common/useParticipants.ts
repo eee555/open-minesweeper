@@ -32,7 +32,7 @@ export function useParticipants<T extends TournamentParticipant>(tournament: () 
         const currentRequest = ++request;
         const { id } = tournament();
         const awarded = state.value === TournamentState.Awarded;
-        const preparingRanked = state.value === TournamentState.Preparing && [TournamentSubclass.GSC, TournamentSubclass.MiniGSC].includes(tournament().subclass);
+        const preparingRanked = state.value === TournamentState.Preparing && [TournamentSubclass.GSC, TournamentSubclass.MiniGSC, TournamentSubclass.General].includes(tournament().subclass);
         if (!awarded && !preparingRanked && state.value !== TournamentState.Ongoing && state.value !== TournamentState.Finished) {
             participants.value = [];
             loading.value = false;

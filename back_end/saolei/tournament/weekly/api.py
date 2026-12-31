@@ -1,6 +1,7 @@
 
 from datetime import timedelta
 
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -12,6 +13,8 @@ from config.text_choices import Tournament_TextChoices
 from config.tournaments import TournamentWeights
 from tournament.models import WeeklyParticipant, WeeklyTournament
 from tournament.schema import ParticipantOutBase
+from tournament.services import participant_registration_transaction, validate_tournament_cancellation
+from tournament.tasks import enqueue_cancelled_tournament_reveal
 from tournament.utils import get_next_week_window, TOURNAMENT_FINISH_DELAY
 from userprofile.decorators import admin_csrf_required, login_required_error, staff_required
 from userprofile.utils import has_identity_access
@@ -89,6 +92,16 @@ def set_weekly_tournament(request: HttpRequest, data: WeeklySetIn = Form(...)): 
         return HttpResponseForbidden()
     if data.state not in Tournament_TextChoices.State.values:
         return HttpResponseBadRequest()
+    if data.state == Tournament_TextChoices.State.CANCELLED:
+        with transaction.atomic():
+            tournament = get_object_or_404(WeeklyTournament.objects.select_for_update(), id=data.id)
+            if not request.user.is_staff and tournament.host_id != request.user.id:
+                return HttpResponseForbidden()
+            validate_tournament_cancellation(tournament)
+            tournament.state = Tournament_TextChoices.State.CANCELLED
+            tournament.save(update_fields=['state'])
+            enqueue_cancelled_tournament_reveal(tournament.id)
+        return HttpResponse()
 
     if data.state == Tournament_TextChoices.State.NORMAL:
         if not tournament.can_validate():
@@ -130,18 +143,13 @@ def create_weekly_participant(request: HttpRequest, data: IdIn = Form(...)):  # 
     if not has_identity_access(user):
         return identity_access_required_response()
     tournament = get_object_or_404(WeeklyTournament, id=data.id)
-    if not tournament.is_ongoing():
-        return HttpResponseForbidden()
-
-    now = timezone.now()
-    participant = WeeklyParticipant.objects.get_or_create(
-        tournament=tournament,
-        user=user,
-        defaults={
-            'start_time': now,
-            'end_time': min(now + timedelta(hours=2), tournament.end_time),
-        },
-    )
-    participant = participant[0]
-    participant.has_videos = VideoModel.objects.filter(tournaments=tournament, player=user).exists()
-    return participant
+    with participant_registration_transaction(tournament) as tournament:
+        if not tournament.is_ongoing():
+            return HttpResponseForbidden()
+        now = timezone.now()
+        participant, _ = WeeklyParticipant.objects.get_or_create(
+            tournament=tournament, user=user,
+            defaults={'start_time': now, 'end_time': min(now + timedelta(hours=2), tournament.end_time)},
+        )
+        participant.has_videos = VideoModel.objects.filter(tournaments=tournament, player=user).exists()
+        return participant

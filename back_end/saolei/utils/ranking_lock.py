@@ -10,6 +10,7 @@ from django.conf import settings
 from filelock import ReadWriteLock, Timeout
 
 from .exceptions import ExceptionToResponse
+from .resource_scope import resource_scope
 
 logger = logging.getLogger('speedranking')
 _access = ContextVar('top_ranking_access', default=None)
@@ -17,6 +18,7 @@ _write_paths = re.compile(
     r'^/(?:api/common/uploadvideo/?|video/(?:set/|update/|update/batch/)|'
     r'identifier/(?:add/|del/|add/staff/|del/staff/)|'
     r'api/accountlink/msgames/videos/\d+/import/?|api/tournament/video/\d+/reveal/?|'
+    r'api/tournament/general/participant/identifier/?|'
     r'api/video/admin/(?:delete|freeze|approve)/?|'
     r'api/common/admin/memorial/users/\d+/videos/?|'
     r'api/tournament/gsc/history/prepare/?|api/tournament/gsc/history/participants/\d+/(?:identifier|videos)/?|'
@@ -71,7 +73,8 @@ def ranking_access(*, exclusive=False, blocking=True, operation='top update', re
         raise
     token = _access.set((os.getpid(), exclusive))
     try:
-        yield
+        with resource_scope():
+            yield
     finally:
         _access.reset(token)
         try:
@@ -86,6 +89,10 @@ class TopRankingWriteMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        with resource_scope():
+            return self._call(request)
+
+    def _call(self, request):
         if request.method in {'GET', 'HEAD', 'OPTIONS'} or not (_write_paths.fullmatch(request.path_info) or request.path_info.startswith('/admin/')):
             return self.get_response(request)
         try:

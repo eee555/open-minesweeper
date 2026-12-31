@@ -11,19 +11,14 @@ from tournament.cache import (
     serialize_normal_participant,
     serialize_normal_tournament,
 )
-from tournament.models import GSCTournament, MiniGSCTournament, TournamentParticipant, WeeklyEffTournament, WeeklyTournament
+from tournament.models import Tournament, TournamentParticipant
 
 
 class Command(BaseCommand):
     help = '重建比赛 Redis 缓存，包括 NORMAL 比赛和当前 NORMAL 比赛参赛关系'
 
     def handle(self, *args, **options):
-        tournaments = [
-            *GSCTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-            *MiniGSCTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-            *WeeklyTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-            *WeeklyEffTournament.objects.filter(state=Tournament_TextChoices.State.NORMAL),
-        ]
+        tournaments = list(Tournament.objects.filter(state=Tournament_TextChoices.State.NORMAL).select_subclasses())
         tournament_mapping = {
             tournament.id: serialize_normal_tournament(tournament).to_json()
             for tournament in tournaments

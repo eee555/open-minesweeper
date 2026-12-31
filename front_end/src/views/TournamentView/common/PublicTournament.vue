@@ -16,7 +16,7 @@
             :participant="uploadParticipant" :filter="autoUploaderFilter" :enabled="!!participant && state === TournamentState.Ongoing && autoUploaderEnabled"
             :disabled="personalLoading" @busy="uploadBusy = $event"
         >
-            <template #filter>
+            <template v-if="$slots.autoUploaderFilter" #filter>
                 <slot name="autoUploaderFilter" />
             </template>
         </AutoUploader>
@@ -24,9 +24,10 @@
     <template v-if="state === TournamentState.Awarded || showLiveData || showPreparingParticipants">
         <h3 class="tournament-section-heading">
             {{ t('local.data') }}
-            <DataExporter v-if="state === TournamentState.Awarded" :key="tournament.id" v-model="allVideos" lazy :fetch-data="getVideos">
+            <DataExporter v-if="state === TournamentState.Awarded || exportAvailable" :key="tournament.id" v-model="allVideos" :fetch-data="getVideos">
                 {{ t('local.export') }}
             </DataExporter>
+            <span v-if="exportProgress !== null" role="status">{{ exportProgress }}%</span>
         </h3>
         <AllParticipants v-if="state === TournamentState.Awarded" :key="tournament.id" v-loading="loading" :result="participants">
             <template #allSummary="slotProps">
@@ -66,7 +67,7 @@
 <script setup lang="ts" generic="TParticipant extends TournamentParticipant">
 import '@/styles/vendors/element-plus-tabs.less';
 import { ElTabPane, ElTabs, vLoading } from 'element-plus';
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -78,13 +79,16 @@ import type { AutoUploadVideo } from './utils';
 
 import BaseButton from '@/components/common/BaseButton.vue';
 import { BaseIconRefresh } from '@/components/common/icon';
+import { httpErrorNotification } from '@/components/Notifications';
 import DataExporter from '@/components/widgets/DataExporter.vue';
 import { fetchTournamentVideos } from '@/services/tournamentService';
+import type { TournamentVideoData } from '@/services/tournamentService';
+import { store } from '@/store';
 import { globalNow } from '@/utils/datetime';
 import { getDocsUrl } from '@/utils/docs';
 import { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import type { Tournament, TournamentParticipant } from '@/utils/tournaments';
-import type { VideoAbstract, VideoAbstractData } from '@/utils/videoabstract';
+import type { VideoAbstract } from '@/utils/videoabstract';
 
 const props = defineProps({
     tournament: { type: Object as PropType<Tournament>, required: true },
@@ -93,25 +97,28 @@ const props = defineProps({
     loading: { type: Boolean, default: false },
     refreshParticipants: { type: Function as PropType<() => Promise<void>>, required: true },
     autoUploaderEnabled: { type: Boolean, default: false },
+    exportAvailable: { type: Boolean, default: false },
     autoUploaderFilter: { type: Function as PropType<(video: AutoUploadVideo) => boolean>, required: true },
 });
 defineSlots<{
     description: () => unknown;
     participationGuide: () => unknown;
-    autoUploaderFilter: () => unknown;
+    autoUploaderFilter?: () => unknown;
     allSummary: (props: { data: TParticipant[]; onParticipantSelect: (row: TParticipant) => void }) => unknown;
     personalSummary: (props: { videos: VideoAbstract[]; participant: TParticipant }) => unknown;
 }>();
 const state = computed(() => props.tournament.getDisplayState(globalNow.value));
 const showLiveData = computed(() => state.value === TournamentState.Ongoing || state.value === TournamentState.Finished);
-const showPreparingParticipants = computed(() => state.value === TournamentState.Preparing && [TournamentSubclass.GSC, TournamentSubclass.MiniGSC].includes(props.tournament.subclass));
+const showPreparingParticipants = computed(() => state.value === TournamentState.Preparing && [TournamentSubclass.GSC, TournamentSubclass.MiniGSC, TournamentSubclass.General].includes(props.tournament.subclass));
 const participant = computed<TParticipant | undefined>(() => props.participants[props.index]);
 const uploadParticipant = shallowRef<TParticipant>();
 const uploadBusy = ref(false);
 const personalLoading = ref(false);
 const personalView = useTemplateRef<{ refresh: () => Promise<void> }>('personalView');
 const selectedTab = ref('participants');
-const allVideos = ref<VideoAbstractData[]>([]);
+const allVideos = ref<TournamentVideoData[]>([]);
+const exportProgress = ref<number | null>(null);
+let exportController: AbortController | undefined;
 watch(participant, (value) => {
     if (value) uploadParticipant.value = value;
     else selectedTab.value = 'participants';
@@ -119,15 +126,38 @@ watch(participant, (value) => {
 watch(() => participant.value?.id, () => {
     personalLoading.value = false;
 }, { flush: 'sync' });
-watch(() => props.tournament.id, () => {
+function clearExport() {
+    exportController?.abort();
+    exportController = undefined;
     allVideos.value = [];
-});
+    exportProgress.value = null;
+}
+watch([() => props.tournament.id, () => store.user.id, () => store.login_status], clearExport);
+onScopeDispose(clearExport);
 
 async function getVideos() {
-    const { id } = props.tournament;
-    const videos = await fetchTournamentVideos(id);
-    if (props.tournament.id === id) allVideos.value = videos;
-    return videos;
+    clearExport();
+    const controller = new AbortController();
+    exportController = controller;
+    exportProgress.value = 0;
+    try {
+        const videos = await fetchTournamentVideos(props.tournament.id, {
+            signal: controller.signal,
+            onProgress: (progress) => {
+                if (!controller.signal.aborted) exportProgress.value = progress;
+            },
+        });
+        if (controller.signal.aborted) return [];
+        return videos;
+    } catch (error) {
+        if (!controller.signal.aborted) httpErrorNotification(error);
+        return [];
+    } finally {
+        if (exportController === controller) {
+            exportProgress.value = null;
+            exportController = undefined;
+        }
+    }
 }
 function ignoreSelection() {
     // Other participants' replays remain private before awards.

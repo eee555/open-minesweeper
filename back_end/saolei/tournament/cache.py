@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from datetime import datetime
 import json
 from typing import Iterable, Literal
@@ -9,7 +9,7 @@ from django_redis import get_redis_connection
 from config.text_choices import Tournament_TextChoices
 from utils.cache import maybe_bytes_to_str
 from videomanager.models import VideoModel
-from .models import GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser, WeeklyEffTournament
+from .models import GeneralTournament, GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser, WeeklyEffTournament
 from .utils import MAX_TOURNAMENT_BEST, tournament_score_decay_factor, tournament_score_reference_time
 from .weekly.utils import WEEKLY_BEST_FIELDS, WEEKLY_TOTAL_FIELDS
 
@@ -23,6 +23,7 @@ TOURNAMENT_USER_SCORE_CURRENT_TIME_KEY = 'tournament:user:score_current:last_upd
 TOURNAMENT_USER_CACHE_KEYS = {
     'score_current': 'tournament:user:score_current',
     'score_total': 'tournament:user:score_total',
+    'general_total': 'tournament:user:general_total',
     'gsc_total': 'tournament:user:gsc_total',
     'gsc_best': 'tournament:user:gsc_best',
     'minigsc_total': 'tournament:user:minigsc_total',
@@ -40,7 +41,7 @@ TOURNAMENT_USER_CACHE_KEYS = {
     'weekly_eff_best': 'tournament:user:weekly_eff_best',
 }
 TOURNAMENT_USER_RANK_FIELDS = (
-    'score_current', 'score_total',
+    'score_current', 'score_total', 'general_total',
     'gsc_total', 'gsc_best',
     'minigsc_total', 'minigsc_best',
     'weekly_total', *WEEKLY_TOTAL_FIELDS, *WEEKLY_BEST_FIELDS,
@@ -50,6 +51,7 @@ TOURNAMENT_USER_ASC_FIELDS = ('gsc_best', 'minigsc_best', *WEEKLY_BEST_FIELDS, '
 TOURNAMENT_USER_DEFAULT_VALUES = {
     'score_current': 0,
     'score_total': 0,
+    'general_total': 0,
     'gsc_total': 0,
     'gsc_best': MAX_TOURNAMENT_BEST,
     'minigsc_total': 0,
@@ -71,6 +73,26 @@ class CachedTournament:
     host_id: int | None
     start_time: datetime
     end_time: datetime
+    allow_arbiter: bool = dataclass_field(kw_only=True)
+    live_update: bool = dataclass_field(default=False, kw_only=True)
+    weight: int = dataclass_field(default=0, kw_only=True)
+
+
+@dataclass_json
+@dataclass
+class CachedGeneralTournamentData:
+    name: dict[str, str]
+    description: dict[str, str]
+    row_type: list[dict[str, str]]
+    registration_mode: str
+    participant_duration: int | None
+
+
+@dataclass_json
+@dataclass
+class CachedGeneralTournament(CachedTournament):
+    subclass: Literal[Tournament_TextChoices.Subclass.GENERAL]
+    data: CachedGeneralTournamentData
 
 
 @dataclass_json
@@ -217,6 +239,13 @@ class TournamentCache:
             cache.hset(NORMAL_PARTICIPANT_CACHE_KEY, user_id, CachedNormalParticipant.schema().dumps(participants, many=True))
         else:
             cache.hdel(NORMAL_PARTICIPANT_CACHE_KEY, user_id)
+
+    def remove_user(self, user_id: int):
+        pipe = cache.pipeline()
+        pipe.hdel(NORMAL_PARTICIPANT_CACHE_KEY, user_id)
+        for key in TOURNAMENT_USER_CACHE_KEYS.values():
+            pipe.zrem(key, user_id)
+        pipe.execute()
 
     def _modify_participant_list(self, user_id, modify):
         def update(pipe):
@@ -414,6 +443,12 @@ class TournamentCache:
 
 
 def serialize_normal_tournament(tournament: Tournament):
+    if isinstance(tournament, GeneralTournament):
+        return CachedGeneralTournament(
+            id=tournament.id, state=tournament.state, subclass=tournament.subclass,
+            host_id=tournament.host_id, start_time=tournament.start_time, end_time=tournament.end_time,
+            live_update=tournament.live_update, weight=tournament.weight, allow_arbiter=tournament.allow_arbiter, data=CachedGeneralTournamentData(**tournament.data),
+        )
     if isinstance(tournament, MiniGSCTournament):
         return CachedMiniGSCTournament(
             id=tournament.id,
@@ -422,10 +457,13 @@ def serialize_normal_tournament(tournament: Tournament):
             host_id=tournament.host_id,
             start_time=tournament.start_time,
             end_time=tournament.end_time,
+            live_update=tournament.live_update,
+            weight=tournament.weight,
             data=CachedMiniGSCTournamentData(
                 order=tournament.order,
                 token=tournament.token,
             ),
+            allow_arbiter=tournament.allow_arbiter,
         )
     if isinstance(tournament, GSCTournament):
         return CachedGSCTournament(
@@ -435,17 +473,23 @@ def serialize_normal_tournament(tournament: Tournament):
             host_id=tournament.host_id,
             start_time=tournament.start_time,
             end_time=tournament.end_time,
+            live_update=tournament.live_update,
+            weight=tournament.weight,
             data=CachedGSCTournamentData(
                 order=tournament.order,
                 token=tournament.token,
             ),
+            allow_arbiter=tournament.allow_arbiter,
         )
     if isinstance(tournament, WeeklyEffTournament):
         return CachedWeeklyEffTournament(
             id=tournament.id, state=tournament.state,
             subclass=Tournament_TextChoices.Subclass.WEEKLY_EFF,
             host_id=tournament.host_id, start_time=tournament.start_time, end_time=tournament.end_time,
+            live_update=tournament.live_update,
+            weight=tournament.weight,
             data=CachedWeeklyEffTournamentData(year=tournament.year, week=tournament.week),
+            allow_arbiter=tournament.allow_arbiter,
         )
     return CachedWeeklyTournament(
         id=tournament.id,
@@ -454,17 +498,22 @@ def serialize_normal_tournament(tournament: Tournament):
         host_id=tournament.host_id,
         start_time=tournament.start_time,
         end_time=tournament.end_time,
+        live_update=tournament.live_update,
+        weight=tournament.weight,
         data=CachedWeeklyTournamentData(
             year=tournament.year,
             week=tournament.week,
             tournament_format=tournament.tournament_format,
         ),
+        allow_arbiter=tournament.allow_arbiter,
     )
 
 
 def deserialize_cached_tournament(value):
     json_value = maybe_bytes_to_str(value)
     raw_value = json.loads(json_value)
+    if raw_value['subclass'] == Tournament_TextChoices.Subclass.GENERAL:
+        return CachedGeneralTournament.from_json(json_value)
     if raw_value['subclass'] == Tournament_TextChoices.Subclass.MINIGSC:
         return CachedMiniGSCTournament.from_json(json_value)
     if raw_value['subclass'] == Tournament_TextChoices.Subclass.GSC:

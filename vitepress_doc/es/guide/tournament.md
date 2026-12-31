@@ -5,7 +5,7 @@ description: "Puntos, identificadores, reglas de visibilidad de repeticiones y s
 
 # Torneos de Buscaminas
 
-El sitio web soporta Copas de la Oveja de Oro, Mini Copas de la Oveja de Oro, Torneos Rápidos Semanales y Torneos de Eficiencia Semanales. Contáctate con los desarrolladores para organizar otros formatos de torneo.
+El sitio web soporta Copas de la Oveja de Oro, Mini Copas de la Oveja de Oro, Torneos Rápidos Semanales, Torneos de Eficiencia Semanales y [torneos personalizados](./general-tournament.md). Los jugadores pueden solicitar organizar estos últimos y enviar sus resultados; el sitio no los calcula automáticamente.
 
 Para registrarte o subir repeticiones de torneo necesitas tener un nombre real en tu perfil o ser verificado por un jugador verificado. Un jugador verificado puede verificarte introduciendo tu ID de sitio: no hay solicitud ni aprobación, y no puedes eliminar la relación tú mismo. Los roles de personal o superusuario no otorgan acceso. La verificación está gestionada por administradores; si se elimina, un usuario con nombre real puede seguir participando.
 
@@ -35,6 +35,10 @@ Los puntos actuales se devalúan con el tiempo, reduciéndose a la mitad cada 2 
 ## Repeticiones de Torneo
 
 Las repeticiones de torneo están ocultas por defecto: no aparecen en listas públicas de repeticiones ni en clasificaciones, pero aún puedes ver las tuyas. Se vuelven públicas tras la entrega de premios, a menos que también pertenezcan a otro torneo no otorgado. Los torneos cancelados no impiden su divulgación.
+
+Tras cancelar un torneo, una tarea en segundo plano publica sus repeticiones como mínimo una hora después. Las que sigan ocultas por otro torneo permanecen ocultas, y la cola de tareas puede retrasar más la publicación.
+
+Las nuevas repeticiones importadas a una sesión personal ya finalizada se publican de inmediato. Si también entran en otra sesión personal que aún no ha terminado, siguen sujetas a sus reglas de ocultación.
 
 ### Visibilidad en múltiples torneos
 

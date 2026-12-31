@@ -405,9 +405,9 @@ describe('GSC tournament', () => {
         cy.login(STAFF.username, STAFF.password);
         cy.visit('/#/staff/tournament');
 
-        cy.contains('比赛 ID').get('input').filter(':visible').clear();
-        cy.contains('比赛 ID').get('input').filter(':visible').type('5{enter}');
-        cy.get('button').filter(':visible').contains('查询').click();
+        cy.get('[data-cy=tournament-query-id] input').clear();
+        cy.get('[data-cy=tournament-query-id] input').type('5{enter}');
+        cy.get('[data-cy=tournament-query]').click();
         cy.contains('第2届金羊杯');
         cy.contains('审核中');
         cy.get('button[aria-label="取消审核"]').click();
@@ -416,17 +416,17 @@ describe('GSC tournament', () => {
         cy.get('button[aria-label="通过审核"]').click();
         cy.contains('即将开始');
 
-        cy.contains('比赛 ID').get('input').filter(':visible').clear();
-        cy.contains('比赛 ID').get('input').filter(':visible').type('6{enter}');
-        cy.get('button').filter(':visible').contains('查询').click();
+        cy.get('[data-cy=tournament-query-id] input').clear();
+        cy.get('[data-cy=tournament-query-id] input').type('6{enter}');
+        cy.get('[data-cy=tournament-query]').click();
         cy.contains('第3届金羊杯');
         cy.contains('审核中');
         cy.get('button[aria-label="通过审核"]').click();
         cy.contains('进行中');
 
-        cy.contains('比赛 ID').get('input').filter(':visible').clear();
-        cy.contains('比赛 ID').get('input').filter(':visible').type('7{enter}');
-        cy.get('button').filter(':visible').contains('查询').click();
+        cy.get('[data-cy=tournament-query-id] input').clear();
+        cy.get('[data-cy=tournament-query-id] input').type('7{enter}');
+        cy.get('[data-cy=tournament-query]').click();
         cy.contains('第4届金羊杯');
         cy.contains('审核中');
         cy.get('button[aria-label="通过审核"]').click();

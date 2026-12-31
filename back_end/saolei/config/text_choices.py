@@ -95,6 +95,7 @@ class Tournament_TextChoices:
         MINIGSC = 'm', ('小金羊杯')
         WEEKLY = 'w', ('竞速打卡赛')
         WEEKLY_EFF = 'e', ('效率打卡赛')
+        GENERAL = 'u', ('自定义比赛')
 
     class State(TextChoices):
         PENDING = 'p', ('审核中')

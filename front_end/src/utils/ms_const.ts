@@ -44,7 +44,8 @@ export enum TournamentSubclass {
     MiniGSC = 'm',
     Weekly = 'w',
     WeeklyEff = 'e',
-    Unknown = 'u',
+    General = 'u',
+    Unknown = '?',
 }
 
 export const GSCDefaults = {

@@ -5,6 +5,18 @@ import { Tournament, TournamentParticipant } from './tournaments';
 import { VideoAbstract } from './videoabstract';
 
 describe('TournamentParticipant', () => {
+    it('allows resetting only an empty session at least five minutes after its end', () => {
+        const now = new Date('2026-12-30T12:00:00Z');
+        const participant = new TournamentParticipant();
+        expect(participant.canResetRegistration(now)).toBe(false);
+        participant.end_time = new Date(now.getTime() - 5 * 60 * 1000 + 1);
+        expect(participant.canResetRegistration(now)).toBe(false);
+        participant.end_time = new Date(now.getTime() - 5 * 60 * 1000);
+        expect(participant.canResetRegistration(now)).toBe(true);
+        participant.has_videos = true;
+        expect(participant.canResetRegistration(now)).toBe(false);
+    });
+
     it('maintains replay presence for participant deletion controls when personal videos load or upload', () => {
         const participant = new TournamentParticipant({ has_videos: true });
         participant.videos = [];
@@ -58,14 +70,17 @@ describe('Tournament', () => {
 
             expect(tournament.id).toBe(0);
             expect(tournament.name).toBe('');
-            expect(tournament.description).toBeUndefined();
+            expect(tournament.description).toBe('');
             expect(tournament.startDate).toBeUndefined();
             expect(tournament.endDate).toBeUndefined();
+            expect(tournament.rawStartTime).toBeUndefined();
+            expect(tournament.rawEndTime).toBeUndefined();
             expect(tournament.hostId).toBe(0);
             expect(tournament.hostName).toBe('');
             expect(tournament.state).toBe(TournamentState.Pending);
             expect(tournament.getDisplayState()).toBe(TournamentState.Pending);
             expect(tournament.subclass).toBe(TournamentSubclass.Unknown);
+            expect(tournament.allow_arbiter).toBe(false);
         });
 
         it('Uses camelCase fields', () => {
@@ -92,18 +107,22 @@ describe('Tournament', () => {
             expect(tournament.subclass).toBe(TournamentSubclass.Weekly);
         });
 
-        it('Uses snake_case fallback fields', () => {
+        it('Uses snake_case fallback fields and retains precise backend timestamps', () => {
             const tournament = new Tournament({
-                start_time: '2025-02-02T03:04:05Z',
-                end_time: '2025-02-03T04:05:06Z',
+                start_time: '2025-02-02T03:04:05.123456Z',
+                end_time: '2025-02-03T04:05:06.987654Z',
                 host_id: 11,
                 host_realname: 'Fallback Host',
+                allow_arbiter: true,
             });
 
-            expect(tournament.startDate).toEqual(new Date('2025-02-02T03:04:05Z'));
-            expect(tournament.endDate).toEqual(new Date('2025-02-03T04:05:06Z'));
+            expect(tournament.startDate).toEqual(new Date('2025-02-02T03:04:05.123Z'));
+            expect(tournament.endDate).toEqual(new Date('2025-02-03T04:05:06.987Z'));
+            expect(tournament.rawStartTime).toBe('2025-02-02T03:04:05.123456Z');
+            expect(tournament.rawEndTime).toBe('2025-02-03T04:05:06.987654Z');
             expect(tournament.hostId).toBe(11);
             expect(tournament.hostName).toBe('Fallback Host');
+            expect(tournament.allow_arbiter).toBe(true);
         });
 
         it('Derives GSC display fields from subclass data', () => {

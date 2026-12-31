@@ -133,7 +133,7 @@ describe('<PublicTournament />', () => {
 
     it('keeps finished tournament data accessible and exports only after awards', () => {
         cy.intercept('GET', '**/api/tournament/get_videos/participant*', { body: [] }).as('videos');
-        cy.intercept('GET', '**/api/tournament/get_videos/tournament*', { body: [] }).as('allVideos');
+        cy.intercept('GET', '**/api/tournament/get_videos/tournament*', { body: { videos: [], next_cursor: null, total: 0 } }).as('allVideos');
         const data = mountTournament();
         cy.wait('@videos');
         cy.then(() => {

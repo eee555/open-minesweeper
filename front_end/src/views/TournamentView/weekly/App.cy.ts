@@ -270,13 +270,14 @@ describe('<Weekly App />', () => {
         });
     }
 
-    it('hides reset for active sessions and participants with tournament videos', () => {
+    it('hides reset for active sessions, the five-minute buffer and participants with tournament videos', () => {
         mountWeekly({ loginStatus: LoginStatus.IsLogin,
             registered: false,
             isStaff: true,
             participants: [
                 weeklyParticipant({ user_id: 101, has_videos: true }),
                 weeklyParticipant({ id: 802, user_id: 102, end_time: '2099-01-01T10:00:00+08:00' }),
+                weeklyParticipant({ id: 803, user_id: 103, end_time: new Date(Date.now() - 4 * 60 * 1000).toISOString() }),
             ] });
         cy.get(participantTable).should('be.visible');
         cy.get('[data-cy=delete-participant]').should('not.exist');

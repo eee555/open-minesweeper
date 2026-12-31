@@ -34,12 +34,12 @@ describe('<TournamentView />', () => {
             { id: 5, name: 'Past speed', subclass: TournamentSubclass.Weekly, state: TournamentState.Awarded },
             { id: 6, name: 'Active efficiency', subclass: TournamentSubclass.WeeklyEff, state: TournamentState.Normal },
             { id: 7, name: 'Past efficiency', subclass: TournamentSubclass.WeeklyEff, state: TournamentState.Awarded },
-            { id: 8, name: 'Active other', subclass: TournamentSubclass.Unknown, state: TournamentState.Normal },
-            { id: 9, name: 'Past other', subclass: TournamentSubclass.Unknown, state: TournamentState.Awarded },
+            { id: 8, name: 'Active other', subclass: TournamentSubclass.General, state: TournamentState.Normal },
+            { id: 9, name: 'Past other', subclass: TournamentSubclass.General, state: TournamentState.Awarded },
             { id: 10, name: 'Pending GSC', subclass: TournamentSubclass.GSC, state: TournamentState.Pending },
             { id: 11, name: 'Cancelled speed', subclass: TournamentSubclass.Weekly, state: TournamentState.Cancelled },
             { id: 12, name: 'Pending efficiency', subclass: TournamentSubclass.WeeklyEff, state: TournamentState.Pending },
-            { id: 13, name: 'Cancelled other', subclass: TournamentSubclass.Unknown, state: TournamentState.Cancelled },
+            { id: 13, name: 'Cancelled other', subclass: TournamentSubclass.General, state: TournamentState.Cancelled },
         ];
         let requestCount = 0;
         let releaseRefresh!: () => void;

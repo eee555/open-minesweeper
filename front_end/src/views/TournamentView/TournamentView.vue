@@ -30,22 +30,31 @@
             <BaseIconRefresh :loading="refreshing" />
             <span>{{ t('action.refresh') }}</span>
         </BaseTextButton>
+        <BaseButton :disabled="!store.canSubmitReplays" @click="applicationOpen = true">
+            {{ t('local.host') }}
+        </BaseButton>
+        <ElDialog v-if="applicationOpen" v-model="applicationOpen" :title="t('local.host')" width="min(900px, 95vw)">
+            <GeneralConfig :save-config="apply" />
+        </ElDialog>
     </div>
     <GSCApp v-else-if="tournament?.subclass === TournamentSubclass.GSC" :tournament="tournament" />
     <MiniGSCApp v-else-if="tournament?.subclass === TournamentSubclass.MiniGSC" :tournament="tournament" />
     <WeeklyApp v-else-if="tournament?.subclass === TournamentSubclass.Weekly" :tournament="tournament" />
     <WeeklyEffApp v-else-if="tournament?.subclass === TournamentSubclass.WeeklyEff" :tournament="tournament" />
+    <GeneralApp v-else-if="tournament?.subclass === TournamentSubclass.General" :tournament="tournament" />
     <TournamentDetail v-else-if="tournament" :tournament="tournament" />
 </template>
 
 <script setup lang="ts">
 import '@/styles/vendors/element-plus-tabs.less';
 import type { TabPaneName } from 'element-plus';
-import { ElTabPane, ElTabs } from 'element-plus';
+import { ElDialog, ElTabPane, ElTabs } from 'element-plus';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
+import GeneralApp from './general/App.vue';
+import GeneralConfig from './general/Config.vue';
 import GSCApp from './gsc/App.vue';
 import MiniGSCApp from './minigsc/App.vue';
 import TournamentDetail from './TournamentDetail.vue';
@@ -53,11 +62,14 @@ import TournamentList from './TournamentList.vue';
 import WeeklyApp from './weekly/App.vue';
 import WeeklyEffApp from './weekly_eff/App.vue';
 
+import BaseButton from '@/components/common/BaseButton.vue';
 import BaseTextButton from '@/components/common/BaseTextButton.vue';
 import { BaseIconRefresh } from '@/components/common/icon';
 import { httpErrorNotification } from '@/components/Notifications';
-import { fetchTournament, fetchTournamentList } from '@/services/tournamentService';
+import { createGeneralTournament, fetchTournament, fetchTournamentList } from '@/services/tournamentService';
 import type { TournamentListCategory, TournamentListFilters } from '@/services/tournamentService';
+import { store } from '@/store';
+import type { GeneralConfig as GeneralConfigData } from '@/utils/generalTournament';
 import { TournamentState, TournamentSubclass } from '@/utils/ms_const';
 import { Tournament } from '@/utils/tournaments';
 
@@ -68,7 +80,7 @@ const listTabs: { name: ListTabName; category: TournamentListCategory; filters?:
     { name: 'gsc', category: 'all', filters: { subclass: [TournamentSubclass.GSC, TournamentSubclass.MiniGSC] } },
     { name: 'weekly', category: 'all', filters: { subclass: [TournamentSubclass.Weekly] } },
     { name: 'weeklyEff', category: 'all', filters: { subclass: [TournamentSubclass.WeeklyEff] } },
-    { name: 'other', category: 'all', filters: { subclass: [TournamentSubclass.Unknown] } },
+    { name: 'other', category: 'all', filters: { subclass: [TournamentSubclass.General] } },
     { name: 'pending', category: 'all', filters: { state: [TournamentState.Pending] } },
     { name: 'cancelled', category: 'all', filters: { state: [TournamentState.Cancelled] } },
 ];
@@ -107,6 +119,13 @@ function refreshCurrentTab() {
 }
 
 const route = useRoute();
+const router = useRouter();
+const applicationOpen = ref(false);
+async function apply(config: GeneralConfigData) {
+    const info = await createGeneralTournament(config);
+    applicationOpen.value = false;
+    await router.push(`/tournament/${info.id}`);
+}
 const tournament = ref<Tournament>();
 
 const tournamentId = computed(() => {
@@ -128,9 +147,9 @@ watch(tournamentId, async (newId) => {
 }, { immediate: true });
 
 const i18nMessages = {
-    'zh-cn': { local: { other: '其他' } },
-    en: { local: { other: 'Other' } },
-    es: { local: { other: 'Otro' } },
+    'zh-cn': { local: { other: '其他', host: '申请主办比赛' } },
+    en: { local: { other: 'Other', host: 'Host a tournament' } },
+    es: { local: { other: 'Otro', host: 'Organizar un torneo' } },
 };
 
 const { t } = useI18n({ messages: i18nMessages });

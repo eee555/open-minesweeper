@@ -13,6 +13,7 @@ from config.text_choices import Tournament_TextChoices
 from config.tournaments import TournamentWeights
 from tournament.models import WeeklyEffParticipant, WeeklyEffTournament
 from tournament.schema import ParticipantOutBase
+from tournament.services import participant_registration_transaction
 from tournament.utils import get_next_week_window, TOURNAMENT_FINISH_DELAY
 from userprofile.decorators import login_required_error, staff_required
 from userprofile.utils import has_identity_access
@@ -79,12 +80,13 @@ def create_weekly_eff_participant(request: HttpRequest, data: IdIn = Form(...)):
     if not has_identity_access(request.user):
         return identity_access_required_response()
     tournament = get_object_or_404(WeeklyEffTournament, id=data.id)
-    if not tournament.is_ongoing():
-        raise HttpError(403, 'The tournament is not ongoing.')
-    now = timezone.now()
-    participant, _ = WeeklyEffParticipant.objects.get_or_create(
-        user=request.user, tournament=tournament,
-        defaults={'start_time': now, 'end_time': min(now + timedelta(hours=2), tournament.end_time)},
-    )
-    participant.has_videos = participant.videos.exists()
-    return participant
+    with participant_registration_transaction(tournament) as tournament:
+        if not tournament.is_ongoing():
+            raise HttpError(403, 'The tournament is not ongoing.')
+        now = timezone.now()
+        participant, _ = WeeklyEffParticipant.objects.get_or_create(
+            user=request.user, tournament=tournament,
+            defaults={'start_time': now, 'end_time': min(now + timedelta(hours=2), tournament.end_time)},
+        )
+        participant.has_videos = participant.videos.exists()
+        return participant

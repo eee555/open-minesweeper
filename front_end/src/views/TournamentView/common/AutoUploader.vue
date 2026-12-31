@@ -26,7 +26,7 @@
                 <span class="auto-uploader__label">{{ t('local.pollInterval') }}</span>
                 <InputNumber v-model="pollIntervalSeconds" :min="1" :max="300" :disabled="running" :aria-label="t('local.pollInterval')" />
             </div>
-            <div class="auto-uploader__control">
+            <div v-if="$slots.filter" class="auto-uploader__control">
                 <span class="auto-uploader__label">{{ t('local.filter') }}</span>
                 <slot name="filter" />
             </div>

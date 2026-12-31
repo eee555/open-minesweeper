@@ -1,4 +1,5 @@
 import { toDate, toISODateTimeString } from './datetime';
+import type { GeneralTournamentData } from './generalTournament';
 import { TournamentState, TournamentSubclass } from './ms_const';
 import type { VideoAbstract } from './videoabstract';
 import { weeklyFormatNames, WeeklyTournamentFormat } from './weeklyFormat';
@@ -9,6 +10,7 @@ export class TournamentParticipant {
     public arbiter_identifier__identifier?: string;
     public tournament_id = 0;
     public user_id = 0;
+    public display_name = '';
     public start_time?: Date;
     public end_time?: Date;
     public rank?: number;
@@ -27,6 +29,10 @@ export class TournamentParticipant {
     public set videos(videos: VideoAbstract[] | undefined) {
         this._videos = videos;
         if (videos !== undefined) this.has_videos = videos.length > 0;
+    }
+
+    public canResetRegistration(now: Date): boolean {
+        return !this.has_videos && this.end_time !== undefined && now.getTime() >= this.end_time.getTime() + 5 * 60 * 1000;
     }
 
     public addVideo(video: VideoAbstract): void {
@@ -59,7 +65,7 @@ interface WeeklyEffTournamentData {
     week: number;
 }
 
-type TournamentData = GSCTournamentData | MiniGSCTournamentData | WeeklyTournamentData | WeeklyEffTournamentData | Record<string, never>;
+type TournamentData = GSCTournamentData | MiniGSCTournamentData | WeeklyTournamentData | WeeklyEffTournamentData | GeneralTournamentData | Record<string, never>;
 
 export interface TournamentInfo {
     [key: string]: unknown;
@@ -77,6 +83,9 @@ export interface TournamentInfo {
     hostName?: string;
     host_realname?: string;
     state?: TournamentState;
+    live_update?: boolean;
+    allow_arbiter?: boolean;
+    weight?: number;
 }
 
 export class Tournament {
@@ -96,11 +105,16 @@ export class Tournament {
     public description?: LocalizedString;
     public startDate?: Date;
     public endDate?: Date;
+    public readonly rawStartTime?: string;
+    public readonly rawEndTime?: string;
     public hostId: number;
     public hostName: string;
     public state: TournamentState;
     public subclass: TournamentSubclass;
     public data: TournamentData;
+    public live_update: boolean;
+    public allow_arbiter: boolean;
+    public weight: number;
 
     public constructor(info: TournamentInfo) {
         this.id = info.id ?? 0;
@@ -111,20 +125,28 @@ export class Tournament {
 
         this.startDate = toDate(info.startDate) ?? toDate(info.start_time);
         this.endDate = toDate(info.endDate) ?? toDate(info.end_time);
+        this.rawStartTime = typeof info.start_time === 'string' ? info.start_time : undefined;
+        this.rawEndTime = typeof info.end_time === 'string' ? info.end_time : undefined;
 
         this.hostId = info.hostId ?? info.host_id ?? 0;
         this.hostName = info.hostName ?? info.host_realname ?? '';
         this.state = info.state ?? TournamentState.Pending;
+        this.live_update = info.live_update ?? false;
+        this.allow_arbiter = info.allow_arbiter ?? false;
+        this.weight = info.weight ?? 0;
     }
 
     public get canValidate(): boolean {
+        if (this.subclass === TournamentSubclass.General && this.state !== TournamentState.Pending) return false;
         if (Tournament.cannotValidateStates.includes(this.state)) return false;
         if (!this.startDate || !this.endDate || this.startDate >= this.endDate) return false;
         return true;
     }
 
     public get canInvalidate(): boolean {
-        return !Tournament.cannotInvalidateStates.includes(this.state);
+        if (Tournament.cannotInvalidateStates.includes(this.state)) return false;
+        const now = new Date();
+        return this.state !== TournamentState.Normal || !this.startDate || !this.endDate || now < new Date(this.startDate.getTime() - 3600000) || now >= this.endDate;
     }
 
     public get gscData(): GSCTournamentData | undefined {
@@ -145,6 +167,10 @@ export class Tournament {
     public get weeklyEffData(): WeeklyEffTournamentData | undefined {
         if (this.subclass !== TournamentSubclass.WeeklyEff) return undefined;
         return this.data as WeeklyEffTournamentData;
+    }
+
+    public get generalData(): GeneralTournamentData | undefined {
+        return this.subclass === TournamentSubclass.General ? this.data as GeneralTournamentData : undefined;
     }
 
     public static localFallback(local: string | undefined): 'zh' | 'en' | undefined {
@@ -190,11 +216,11 @@ export class Tournament {
      */
     public getLocalDescription(local: string): string {
         if (this.description === undefined) return '';
-        return Tournament.getLocalString(this.description, local);
+        return Tournament.getLocalString(this.description, local) || (this.generalData ? Object.values(this.generalData.description).find((text) => text !== '') ?? '' : '');
     }
 
     public getLocalName(local?: string): string {
-        return Tournament.getLocalString(this.name, local);
+        return Tournament.getLocalString(this.name, local) || (this.generalData ? Object.values(this.generalData.name).find((text) => text !== '') ?? '' : '');
     }
 
     public buildName(): LocalizedString {
@@ -226,12 +252,12 @@ export class Tournament {
                     es: `Semanal de eficiencia ${this.weeklyEffData?.year ?? ''}#${this.weeklyEffData?.week ?? ''}`,
                 };
             default:
-                return '';
+                return this.generalData?.name ?? '';
         }
     }
 
     public buildDescription(): LocalizedString | undefined {
-        if (this.subclass === TournamentSubclass.Unknown) return undefined;
+        if (this.subclass === TournamentSubclass.General) return this.generalData?.description;
         return '';
     }
 
