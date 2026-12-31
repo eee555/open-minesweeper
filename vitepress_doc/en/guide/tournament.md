@@ -5,7 +5,7 @@ description: Points, identifiers, replay visibility rules and automatic uploadin
 
 # Minesweeper Tournaments
 
-The website supports Golden Sheep Cups, Mini Golden Sheep Cups, Speed Weekly and Efficiency Weekly tournaments. Contact the developers to host other tournament formats.
+The website supports Golden Sheep Cups, Mini Golden Sheep Cups, Speed Weekly, Efficiency Weekly and [Custom Tournaments](./general-tournament.md). Players can apply to host a custom tournament; its host submits results rather than having the website calculate them from replays.
 
 To register or upload tournament replays you need either a real name on your profile or verification by a verified player. A verified player can verify you by entering your site ID: there is no request or approval, and you cannot remove the relation yourself. Staff and superuser roles alone do not grant access. Verification is maintained by administrators; if it is removed, a real-name user can still take part.
 
@@ -21,6 +21,8 @@ Personal bests are tracked separately for Golden Sheep Cups, Mini Golden Sheep C
 
 Ranking points = tournament coefficient / rank. For example, 5th place in a Weekly Tournament earns 50 / 5 = 10 points.
 
+Custom tournaments instead distribute an administrator-set budget using the host's raw scores. They do not track personal bests.
+
 | Tournament | Coefficient |
 | --- | --- |
 | Golden Sheep Cup | 1000 |
@@ -35,6 +37,10 @@ Current points decay over time, halving every 2 years. Historical totals are una
 ## Tournament Replays
 
 Tournament replays are hidden by default: they are excluded from public replay lists and leaderboards, but you can still view your own. They become public after awards, unless they also belong to another unawarded tournament. Cancelled tournaments do not prevent disclosure.
+
+After cancellation, a background task reveals the tournament's replays no earlier than one hour later. Replays kept hidden by another tournament remain hidden, and the task queue may delay publication further.
+
+New replays imported into an already-ended personal session are public immediately. If they also enter another personal session that has not ended, that session's hiding rules still apply.
 
 ### Visibility Across Multiple Tournaments
 
@@ -53,6 +59,8 @@ On your profile's replay list, open a replay row's three-dot menu and choose "Re
 Automatic uploading requires a browser that supports folder access. During your participation window, select a replay folder, check interval and filter level to upload matching new replays. Each filter level includes all preceding conditions. Level 2 is the default.
 
 When first selecting a folder, choose whether to upload only new replays or also process existing ones. Keep the tournament page open; automatic uploading stops when you leave it.
+
+Unsupported or expired versions and review warnings skip automatic uploading. You can select these replays for manual upload on your profile page. Red status errors and unsupported modes cannot be uploaded.
 
 ### Weekly Tournaments
 

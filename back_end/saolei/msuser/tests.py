@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from config.text_choices import MS_TextChoices, Tournament_TextChoices
 from identifier.models import Identifier
-from tournament.models import Tournament, TournamentParticipant
+from tournament.models import GSCParticipant, GSCTournament, Tournament
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
 from .models import UserMS
@@ -266,13 +266,16 @@ class UserMSVideoTests(TestCase):
 
     def test_participant_backfill_waits_for_recount(self):
         video = self.create_video(file_size=123)
-        tournament = Tournament.objects.create(state=Tournament_TextChoices.State.NORMAL)
-        identifier = Identifier.objects.create(identifier='identifier')
-
-        TournamentParticipant.objects.create(
-            user=self.user, tournament=tournament, arbiter_identifier=identifier,
+        tournament = GSCTournament.objects.create(
+            order=1, state=Tournament_TextChoices.State.NORMAL, _token='G12345',
             start_time=video.upload_time - timedelta(minutes=1),
             end_time=video.upload_time + timedelta(minutes=1),
+        )
+        identifier = Identifier.objects.create(identifier='identifier')
+
+        GSCParticipant.objects.create(
+            user=self.user, tournament=tournament, arbiter_identifier=identifier,
+            token=tournament._token, start_time=tournament.start_time, end_time=tournament.end_time,
         )
 
         video.refresh_from_db()

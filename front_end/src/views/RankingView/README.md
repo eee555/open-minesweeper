@@ -22,7 +22,7 @@
 | `/ranking/minigame/missing-cell` | `sort`：本游戏 3 个榜单 key 之一 | `missing-cell-b-v1` |
 | `/ranking/minigame/reaction` | `sort`：本游戏 6 个榜单 key 之一 | `reaction-b-25-v1` |
 | `/ranking/density` | `level`：四种密度配置的 code | `c8_8_40` |
-| `/ranking/tournament/overall` | `sort`：`score_current/score_total/gsc_total/minigsc_total/weekly_total/weekly_eff_total` | `score_current` |
+| `/ranking/tournament/overall` | `sort`：`score_current/score_total/gsc_total/minigsc_total/weekly_total/weekly_eff_total/general_total` | `score_current` |
 | `/ranking/tournament/gsc` | `sort`：`gsc_total/gsc_best` | `gsc_total` |
 | `/ranking/tournament/minigsc` | `sort`：`minigsc_total/minigsc_best` | `minigsc_total` |
 | `/ranking/tournament/weekly` | `sort`：`weekly_total` 或 `weekly_{classic,nf,qwc,qwc_nf}_{total,best}`，共 9 种 | `weekly_total` |
@@ -51,7 +51,7 @@ top1 使用双行表头，按初级、中级、高级、总计分四组，每组
 
 比赛排行榜通过 select 切换总榜、GSC、小金羊杯、竞速打卡赛和效率打卡赛。旧 `/ranking/tournament` 入口跳转总榜并保留 query，再按该页可用列校验。各 total 降序、best 升序；GSC、小金羊杯和效率榜的 best 与对应届号分列，不单独按届号排序。GSC、小金羊杯和竞速 best 沿用前端整数解码，效率 best 直接显示原始浮点成绩及独立年/周字段，三位小数只用于展示。当前积分仍按 `globalNow` 衰减，Redis 顺序使用年度统一锚点。默认值不入对应榜，切换排序可能改变总人数。
 
-竞速打卡赛榜同时展示合并总积分 `weekly_total`，以及经典、NF、强无猜、强无猜NF 四个赛制各自的总积分和 best，共九个指标列，另保留名次与玩家列。九个指标均支持表头排序；每个 best 单元格内显示 `成绩 (YYYY-Www)`，不另设届号列，也不增加赛制选择器。比赛总榜的竞速部分只显示合并后的 `weekly_total`，不展开四个赛制分项。
+竞速打卡赛榜同时展示合并总积分 `weekly_total`，以及经典、NF、强无猜、强无猜NF 四个赛制各自的总积分和 best，共九个指标列，另保留名次与玩家列。九个指标均支持表头排序；每个 best 单元格内显示 `成绩 (YYYY-Www)`，不另设届号列，也不增加赛制选择器。比赛总榜的竞速部分只显示合并后的 `weekly_total`，不展开四个赛制分项。自定义比赛只在总榜增加 `general_total`，使用实际发放的累计积分，支持降序排序，不设独立榜或 best。
 
 效率分类使用 select 切换 Thrp、NF IOE、TPE 和 Path，默认 Thrp；共用刷新、配色开关与随选择切换的帮助提示。NF IOE 满分时括号显示比较用时（秒），sum 满分只显示高级用时，sum 按值除以 3 使用 IOE 色阶。TPE 按中级、高级、合计分组。Path 按初级、中级、高级、合计四组，各含 Path/CPath/EPath，API 原值除以 16 换算为格，title 保留换算后完整精度，完全不上色。成绩均显示三位小数，单项可预览录像，sum 不生成链接，不设置 NF 开关。
 

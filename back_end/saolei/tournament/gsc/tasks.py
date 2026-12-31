@@ -4,9 +4,8 @@ from django.tasks import task, TaskResultStatus
 from django.utils import timezone
 
 from config.text_choices import Tournament_TextChoices
-from tournament.events import tournament_awarded
 from tournament.models import GSCTournament
-from tournament.services import delete_participants_without_videos, ensure_tournament_users, reveal_videos_for_tournament
+from tournament.services import delete_participants_without_videos, ensure_tournament_users, publish_automatic_tournament_award, reveal_videos_for_tournament
 from tournament.tasks import task_award_tournament
 from tournament.utils import TOURNAMENT_FINISH_DELAY
 from .services import refresh_gsc_best_scores, refresh_gsc_scores_and_ranks
@@ -43,6 +42,8 @@ def helper_gsc_finish_tournament(tournament: GSCTournament):
 def _task_gsc_finish_impl(gsc_order: int):
     logger.info(f'GSC#{gsc_order} 结算任务开始')
     tournament = GSCTournament.objects.get(order=gsc_order)
+    if tournament.state == Tournament_TextChoices.State.CANCELLED:
+        return {'skipped': 'cancelled'}
     try:
         logger.info(
             f'GSC#{tournament.order} 结算开始，比赛#{tournament.id}，'
@@ -56,13 +57,8 @@ def _task_gsc_finish_impl(gsc_order: int):
         result = refresh_gsc_scores_and_ranks(tournament)
         result['tournament_users'] = tournament_user_count
         result['deleted_participants'] = deleted_participants
-        if tournament.state != Tournament_TextChoices.State.AWARDED:
-            tournament.state = Tournament_TextChoices.State.AWARDED
-            tournament.save(update_fields=['state'])
-            tournament_awarded.send_robust(sender=GSCTournament, tournament_id=tournament.id)
-            logger.info(f'GSC#{tournament.order} 状态已切换为 AWARDED')
-        else:
-            logger.info(f'GSC#{tournament.order} 状态已是 AWARDED，跳过状态切换')
+        if not publish_automatic_tournament_award(tournament):
+            return {'skipped': 'cancelled'}
         result['revealed_videos'] = reveal_videos_for_tournament(tournament)
         logger.info(f'GSC#{tournament.order} 录像公开完成，数量 {result["revealed_videos"]}')
         logger.info(f'GSC#{tournament.order} 结算完成，结果 {result}')

@@ -26,7 +26,7 @@ from .cache import video_updates_cache
 from .config import SHARE_PREVIEW_SITE_URL, SHARE_PREVIEW_VERSION
 from .files import original_file
 from .models import ExpandVideoModel, VideoModel
-from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoBoardOut, VideoBoardResolvers, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
+from .schema import ParsedVideoOut, PUBLIC_VIDEO_METADATA_FIELDS, PublicVideoMetadataOut, VIDEO_INFO_BATCH_LIMIT, VIDEO_METADATA_FIELDS, VideoBaseOut, VideoBoardOut, VideoFullOut, VideoLatestUpdatesOut, VideoMetadataOut, VideoQueryOut, VideoUpdatesOut
 from .services import approve_video_by_id, delete_video_by_id, freeze_video_by_id, query_videos, VideoApprovalError
 from .share_preview import ensure_preview, preview_board
 from .share_preview_text import parse_preview_stats, preview_text
@@ -432,28 +432,6 @@ def _video_file_response(request: HttpRequest, video_id: int, *, decompress=Fals
     response['Content-Disposition'] = f'attachment; filename="{file_name_uri}"'
     response['X-Replay-Container-Version'] = '0' if decompress else str(unpack_compression_format(video.compression_format)[0])
     return response
-
-
-VideoFullOut = create_schema(
-    VideoModel,
-    fields=[
-        'id', 'player',
-        'software', 'level', 'mode', 'state',
-        'timems', 'bv', 'path', 'flag', 'op', 'isl',
-        'board', 'version', 'cpath', 'epath', 'ebspw', 'etpw',
-        'upload_time', 'end_time', 'file_size',
-        'left', 'right', 'double', 'cl',
-        'left_ce', 'right_ce', 'double_ce', 'ce',
-        'cell0', 'cell1', 'cell2', 'cell3', 'cell4', 'cell5', 'cell6', 'cell7', 'cell8',
-    ],
-    custom_fields=[
-        ('board', str | None, None),
-        ('video__identifier', str, ''),
-        ('cl', int | None, None),
-        ('ce', int | None, None),
-    ],
-    base_class=VideoBoardResolvers,
-)
 
 
 @router.get('/preview')

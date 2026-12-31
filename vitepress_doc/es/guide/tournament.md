@@ -5,7 +5,7 @@ description: "Puntos, identificadores, reglas de visibilidad de repeticiones y s
 
 # Torneos de Buscaminas
 
-El sitio web soporta Copas de la Oveja de Oro, Mini Copas de la Oveja de Oro, Torneos Rápidos Semanales y Torneos de Eficiencia Semanales. Contáctate con los desarrolladores para organizar otros formatos de torneo.
+El sitio web soporta Copas de la Oveja de Oro, Mini Copas de la Oveja de Oro, Torneos Rápidos Semanales, Torneos de Eficiencia Semanales y [torneos personalizados](./general-tournament.md). Los jugadores pueden solicitar organizar estos últimos y enviar sus resultados; el sitio no los calcula automáticamente.
 
 Para registrarte o subir repeticiones de torneo necesitas tener un nombre real en tu perfil o ser verificado por un jugador verificado. Un jugador verificado puede verificarte introduciendo tu ID de sitio: no hay solicitud ni aprobación, y no puedes eliminar la relación tú mismo. Los roles de personal o superusuario no otorgan acceso. La verificación está gestionada por administradores; si se elimina, un usuario con nombre real puede seguir participando.
 
@@ -36,6 +36,10 @@ Los puntos actuales se devalúan con el tiempo, reduciéndose a la mitad cada 2 
 
 Las repeticiones de torneo están ocultas por defecto: no aparecen en listas públicas de repeticiones ni en clasificaciones, pero aún puedes ver las tuyas. Se vuelven públicas tras la entrega de premios, a menos que también pertenezcan a otro torneo no otorgado. Los torneos cancelados no impiden su divulgación.
 
+Tras cancelar un torneo, una tarea en segundo plano publica sus repeticiones como mínimo una hora después. Las que sigan ocultas por otro torneo permanecen ocultas, y la cola de tareas puede retrasar más la publicación.
+
+Las nuevas repeticiones importadas a una sesión personal ya finalizada se publican de inmediato. Si también entran en otra sesión personal que aún no ha terminado, siguen sujetas a sus reglas de ocultación.
+
 ### Visibilidad en múltiples torneos
 
 Si una repetición pertenece a varios torneos, una vez que uno de ellos reciba una recompensa, otros usuarios pueden ver sus resultados a través del exportado completo de datos de ese torneo y las páginas individuales de participantes, incluso si otro torneo mantiene oculta la repetición.
@@ -53,6 +57,8 @@ Las repeticiones reveladas no pueden volver a ocultarse, y la revelación se apl
 La subida automática requiere un navegador que soporte el acceso a carpetas. Durante tu periodo de participación, selecciona una carpeta de repeticiones, configura el intervalo y el nivel de filtro para subir nuevas repeticiones que coincidan. Cada nivel de filtro incluye todas las condiciones previas. El nivel 2 es el predeterminado.
 
 Al seleccionar por primera vez una carpeta, elige si subir solo repeticiones nuevas o también procesar las existentes. Mantén la página del torneo abierta; la subida automática se detiene cuando abandonas la página.
+
+Las versiones no compatibles o caducadas y las advertencias que requieren revisión se omiten en la subida automática. Puedes seleccionar estas repeticiones para subirlas manualmente desde tu perfil. Los errores de estado en rojo y los modos no compatibles impiden la subida.
 
 ### Torneos Semanales
 

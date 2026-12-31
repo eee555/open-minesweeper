@@ -310,7 +310,7 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', 'EPath Sum record: 12.346(2) → 0.000(1)').find('.video-preview-link').should('not.exist');
     });
 
-    it('shows PB derived values and historical ranks in the PB section', () => {
+    it('shows PB attachments only when formatted values or historical ranks change', () => {
         const events: NewsEvent[] = [{
             id: 'pb-derived',
             occurred_at: 1_000_000,
@@ -321,16 +321,21 @@ describe('<NewsQueue />', () => {
                 old: null,
                 new: { timems: 90000, video_id: 802, rank: 40 },
                 derived: [
-                    { ranking: 'skill', field: 'std:e:s4', old: { value: 1.2, rank: 50 }, new: { value: 1.5, rank: 45 } },
+                    { ranking: 'skill', field: 'std:e:s4', old: { value: 1.2, rank: 50 }, new: { value: 1.5, rank: 50 } },
+                    { ranking: 'skill', field: 'std:e:total', old: { value: 1.50001, rank: 45 }, new: { value: 1.50002, rank: 45 } },
+                    { ranking: 'typical_time', field: 'std:e:s4', old: { value: 100, rank: 20 }, new: { value: 100, rank: 20 } },
+                    { ranking: 'typical_time', field: 'std:e:total', old: { value: 100.00001, rank: 20 }, new: { value: 100.00002, rank: 19 } },
                     { ranking: 'collection', field: 'std:e:probability', old: { value: 0.1, rank: 20 }, new: { value: 0.2, rank: 15 } },
                     { ranking: 'collection', field: 'std:e:count', old: { value: 0, rank: null }, new: { value: 1, rank: 100 } },
                 ],
             },
         }];
         mountNews(events, 'pb');
-        cy.get('[data-cy=news-attachments]').should('contain.text', 'Expert 150-159 Skill: 1.200(50) → 1.500(45)').
+        cy.get('[data-cy=news-attachments]').should('contain.text', 'Expert 150-159 Skill: 1.200(50) → 1.500(50)').
+            and('contain.text', 'Expert TT: 100.000(20) → 100.000(19)').
             and('contain.text', 'BV Probability: 10%(20) → 20%(15)').
             and('contain.text', 'BV Count: 0(--) → 1(100)');
+        cy.get('[data-cy=news-attachments] .news-attachment').should('have.length', 4);
     });
 
     it('shows Top5 averages and linked Top1 scores in the LSF section', () => {
@@ -356,7 +361,7 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-attachments] a[href="#/video/902"]').should('contain.text', '36.000');
     });
 
-    it('renders TPE2 and TPE3 with their sums in the efficiency section', () => {
+    it('renders TPE2 and TPE3 and hides sums unchanged after formatting', () => {
         const events: NewsEvent[] = ['2', '3'].map((suffix) => ({
             id: `tpe-${suffix}`,
             occurred_at: 1_000_000,
@@ -366,15 +371,19 @@ describe('<NewsQueue />', () => {
                 field: `tpe:e${suffix}`,
                 old: null,
                 new: { value: 40, video_id: 802, rank: 25, count: null, timems: null },
-                sum: { field: `tpe:sum${suffix}`, old: null, new: { value: 60, video_id: null, rank: 30, count: null, timems: null } },
+                sum: {
+                    field: `tpe:sum${suffix}`,
+                    old: suffix === '3' ? { value: 60.00002, video_id: null, rank: 30, count: null, timems: null } : null,
+                    new: { value: 60.00001, video_id: null, rank: 30, count: null, timems: null },
+                },
             },
         }));
         mountNews(events, 'eff');
         cy.get('[data-cy=news-eff]').eq(0).should('contain.text', 'TPE2 Expert record: 40.000(25)');
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', 'TPE3 Expert record: 40.000(25)');
-        cy.get('[data-cy=news-attachments]').should('have.length', 2).each(($item) => {
-            cy.wrap($item).should('contain.text', 'Sum: 60.000(30)').find('.video-preview-link').should('not.exist');
-        });
+        cy.get('[data-cy=news-attachments]').should('have.length', 1).
+            and('contain.text', 'Sum: 60.000(30)').find('.video-preview-link').should('not.exist');
+        cy.get('[data-cy=news-eff]').eq(1).find('[data-cy=news-attachments]').should('not.exist');
     });
 
     it('renders ordinary and NF strict NG singles in general news', () => {

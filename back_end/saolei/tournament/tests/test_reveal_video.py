@@ -74,7 +74,7 @@ class TestRevealVideo(TournamentTestCaseBase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.post('/api/tournament/video/999999999/reveal').status_code, 404)
 
-    def test_tournament_video_lists_keep_base_schema(self):
+    def test_personal_videos_keep_base_schema_and_whole_export_returns_a_full_page(self):
         response = self.client.get('/api/tournament/get_videos/participant', {'tournament_id': self.tournament.id, 'user_id': self.user.id})
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('ongoing_tournament', response.json()[0])
@@ -82,7 +82,9 @@ class TestRevealVideo(TournamentTestCaseBase):
         self.tournament.save(update_fields=['state'])
         response = self.client.get('/api/tournament/get_videos/tournament', {'tournament_id': self.tournament.id})
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn('ongoing_tournament', response.json()[0])
+        self.assertNotIn('ongoing_tournament', response.json()['videos'][0])
+        self.assertIn('video__identifier', response.json()['videos'][0])
+        self.assertIsNone(response.json()['next_cursor'])
 
     def test_reveal_updates_custom_pluck_record(self):
         video = self.create_video(level=MS_TextChoices.Level.CUSTOM_8_8_40)

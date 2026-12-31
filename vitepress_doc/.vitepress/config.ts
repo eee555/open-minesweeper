@@ -117,6 +117,7 @@ export default defineConfig({
                                     items: [
                                         { text: '金羊杯', link: '/zh/guide/gsc' },
                                         { text: '打卡赛', link: '/zh/guide/weekly-tournament' },
+                                        { text: '自定义比赛', link: '/zh/guide/general-tournament' },
                                     ],
                                 },
                                 { text: '参与贡献', link: '/zh/guide/contribute' },
@@ -212,6 +213,7 @@ export default defineConfig({
                                     items: [
                                         { text: 'Copa de la Oveja de Oro', link: '/es/guide/gsc' },
                                         { text: 'Torneo semanal', link: '/es/guide/weekly-tournament' },
+                                        { text: 'Torneos personalizados', link: '/es/guide/general-tournament' },
                                     ],
                                 },
                                 { text: 'Cómo contribuir', link: '/es/guide/contribute' },
@@ -297,6 +299,7 @@ export default defineConfig({
                                     items: [
                                         { text: 'Golden Sheep Cup', link: '/en/guide/gsc' },
                                         { text: 'Weekly Tournament', link: '/en/guide/weekly-tournament' },
+                                        { text: 'Custom Tournaments', link: '/en/guide/general-tournament' },
                                     ],
                                 },
                                 { text: 'Contributing', link: '/en/guide/contribute' },

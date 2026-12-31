@@ -20,6 +20,7 @@ from tournament.utils import MAX_TOURNAMENT_BEST, tournament_score_decay_factor
 from tournament.weekly.utils import weekly_encode_best
 from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
+from videomanager.services import set_import_upload_time
 from ..cache import (
     cache,
     CachedNormalParticipant,
@@ -112,6 +113,7 @@ class TournamentTestCaseBase(TestCase):
         timems=1000,
         bv=10,
         flag=1,
+        upload_time=None,
     ):
         video_index = ExpandVideoModel.objects.count() + 1
         tournament_identifier = tournament_identifier if tournament_identifier is not None else [self.tournament.token]
@@ -140,7 +142,10 @@ class TournamentTestCaseBase(TestCase):
             op=1,
             isl=1,
         )
+        if upload_time is not None:
+            video.upload_time = upload_time
         video.save()  # noqa: DJM100
+        set_import_upload_time(video, upload_time, created=True)
         return video
 
     def create_cached_gsc_participant(self, *, user=None, tournament=None, token=None):

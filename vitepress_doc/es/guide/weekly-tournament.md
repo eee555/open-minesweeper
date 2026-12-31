@@ -15,7 +15,7 @@ La inscripción requiere un nombre real o verificación por parte de un jugador 
 
 El torneo comienza a las 00:00 UTC el lunes y termina a las 24:00 UTC el domingo. Puedes elegir un intervalo de dos horas por separado para cada torneo dentro de ese periodo. Durante el torneo, puedes registrarte en su página y recibir un identificador único de torneo. Después de registrarte, tendrás dos horas para subir las repeticiones del torneo. Si te registras después de las 22:00 UTC el domingo, la hora de finalización de tu torneo seguirá siendo las 24:00 UTC del domingo, así que ten cuidado con el tiempo.
 
-Tras la confirmación, tu sesión de dos horas comienza inmediatamente y no puede cancelarse ni elegirse nuevamente. Si te registraste por error y no tienes repeticiones del torneo, contacta al organizador o a un administrador tras finalizar tu ventana personal para reiniciarla. El torneo general debe seguir en curso.
+Tras la confirmación, tu sesión de dos horas comienza inmediatamente y no puede cancelarse ni elegirse nuevamente. Si te registraste por error y no tienes repeticiones del torneo, contacta al organizador o a un administrador para reiniciarla al menos cinco minutos después de finalizar tu ventana personal. El torneo general debe seguir en curso.
 
 Solo cuentan las repeticiones oficiales. El software debe admitir tokens de torneo.
 

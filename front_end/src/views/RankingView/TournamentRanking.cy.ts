@@ -11,6 +11,7 @@ function rankingRow(userId: number, init: Partial<TournamentUserRankingRow> = {}
         score_current: 12.5,
         last_updated: '2099-01-01T00:00:00Z',
         score_total: 100,
+        general_total: 0,
         gsc_total: 60,
         gsc_best: 123456007,
         minigsc_total: 30,
@@ -82,13 +83,13 @@ describe('<TournamentRanking />', () => {
         cy.get('body').should(($body) => {
             expect($body.find('.el-loading-mask:visible')).to.have.length(0);
         });
-        cy.get('.ranking-table thead button').should('have.length', 6);
+        cy.get('.ranking-table thead button').should('have.length', 7);
         cy.get('[data-sort-field="score_current"]').should('have.attr', 'aria-pressed', 'true');
         cy.get('.ranking-table thead .caret-wrapper, .ranking-table thead i, .ranking-table thead svg').should('not.exist');
         cy.contains('User#101').should('be.visible');
         cy.get('.ranking-table table').extractTableData().should('deep.equal', [
-            ['', 'Real Name', 'Current', 'History Total', 'GSC Total', 'Mini GSC Total', 'Speed Weekly Total', 'Efficiency Weekly Total'],
-            ['1', 'User#101', '12.50', '100', '60', '30', '40', '50'],
+            ['', 'Real Name', 'Current', 'History Total', 'GSC Total', 'Mini GSC Total', 'Speed Weekly Total', 'Efficiency Weekly Total', 'Custom Total'],
+            ['1', 'User#101', '12.50', '100', '60', '30', '40', '50', '0'],
         ]);
     });
 
@@ -141,7 +142,7 @@ describe('<TournamentRanking />', () => {
         cy.intercept('GET', '**/api/tournament/user-ranking*', { body: { total: 0, data: [] } }).as('ranking');
         mountTournamentRanking();
         cy.wait('@ranking');
-        cy.contains('.base-table-empty', 'No tournament ranking data').should('have.attr', 'colspan', '8');
+        cy.contains('.base-table-empty', 'No tournament ranking data').should('have.attr', 'colspan', '9');
     });
 
     it('renders all nine weekly metrics and sorts each format without a format selector', () => {

@@ -3,7 +3,26 @@ from unittest.mock import Mock, patch
 from django.test import override_settings, SimpleTestCase
 from requests.exceptions import Timeout
 
-from utils import verify_text
+from utils import TEXT_CENSOR_MAX_BYTES, TEXT_CENSOR_OVERLAP, verify_general_text, verify_text
+from utils.exceptions import ExceptionToResponse
+
+
+class GeneralTextBatchTests(SimpleTestCase):
+    def test_long_text_respects_utf8_limit_without_losing_characters(self):
+        text = 'a' * 19999 + '𠮷' + '中' * 4000
+        with patch('utils.verify_text', return_value=True) as verify:
+            self.assertEqual(verify_general_text(text), text)
+        chunks = [item.args[0] for item in verify.call_args_list]
+        self.assertEqual(len(chunks), 2)
+        self.assertTrue(all(len(chunk.encode('utf-8')) <= TEXT_CENSOR_MAX_BYTES for chunk in chunks))
+        self.assertEqual(chunks[0] + chunks[1][TEXT_CENSOR_OVERLAP:], text)
+
+    def test_overlapping_segments_keep_words_at_the_boundary_under_review(self):
+        with patch('utils.verify_text', side_effect=lambda text: 'blocked' not in text) as verify:
+            with self.assertRaises(ExceptionToResponse) as error:
+                verify_general_text('a' * 19998 + 'blocked')
+        self.assertEqual(verify.call_count, 2)
+        self.assertEqual(error.exception.body['category'], 'illegal')
 
 
 def response(body):

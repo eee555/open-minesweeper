@@ -4,13 +4,14 @@ from uuid import uuid4
 
 from django.core.files.base import ContentFile
 from django.core.validators import MaxValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models.functions import Power
 
 from config.global_settings import MaxSizes
 from config.text_choices import MS_TextChoices
 from userprofile.models import UserProfile
 from utils.parser import MSVideoParser
+from utils.resource_scope import resource_scope
 from .config import TARGET_COMPRESSION_FORMAT
 from .fields import RestrictedFileField
 from .files import compress_original, CompressionConfigurationError
@@ -205,7 +206,13 @@ class VideoModel(models.Model):
             models.Index(fields=['file'], name='video_file_idx'),
         ]
 
+    @resource_scope()
+    def save(self, *args, **kwargs):
+        return super().save(*args, **kwargs)  # noqa: DJM100
+
     @staticmethod
+    @resource_scope()
+    @transaction.atomic
     def create_from_parser(parser: MSVideoParser, user: UserProfile, *, original_hash: str, upload_time=None):
         """
         注意：

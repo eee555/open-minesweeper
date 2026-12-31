@@ -32,6 +32,7 @@
 | 位置 | 当前行为 | 后续需要处理的边界 |
 | --- | --- | --- |
 | `Tournament.videos` / `VideoModel.delete()` | 一个录像可以关联多场比赛；删除录像清除这些多对多关联，不删除 participant | 不增加自动重算信号；警告和通知必须覆盖所有关联比赛，不能依赖 `ongoing_tournament` 判断 |
+| General 自定义比赛 | `row_data` 中的录像 ID 仅为展示数据，不建立比赛录像关联；删除真实录像不重写主办方的 row_data、rank、原始 rank_score 或已发积分 | 不接入录像重算命令或 best；主办方在 AWARDED 前自行修正 JSON 成绩，AWARDED 后冻结，不开放取消资格。维护级联删除参赛者按删除前原整场分母及有效 weight 撤回实际积分，不直接撤回原始分 |
 | `GSCParticipant` / `WeeklyParticipant` / `WeeklyEffParticipant` | 保存汇总成绩、名次及 `rank_score`，录像删除不会更新这些字段 | 保留删除当下的结果；后续显式重算按赛种及成绩来源更新 |
 | `WeeklyParticipant.classic_et` / `classic_it` | JSON 内保存 `[video_id, timems]`，不是外键 | 删除后保留成绩，但不能把旧 ID 继续作为可用录像链接；当前周赛表格仅检查 ID 非零，仍会展示失效预览入口 |
 | `management/commands/refresh_tournament_scores.py` | 按类型分派 GSC / 竞速 / 效率赛服务，在数据库事务中刷新成绩、全场排名、积分及历史 best；GSC 跳过手工成绩重算 | 已删除录像不再贡献录像来源成绩；人工维护避免与结算重叠。GSC/竞速 best 的事务内 Redis 发布仍是待完善的旧路径 |

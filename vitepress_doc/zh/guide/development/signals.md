@@ -30,7 +30,7 @@ description: 开源扫雷网后端Django信号触发关系详解，包括录像�
 - `media.events.media_reviewed`：`verify_media` / `reject_media` 成功保存结果后发出。
 - `accountlink.events.account_linked`：人工审核或自动认证关联实际成功后发出；重复回调不发出。
 - `userprofile.events.players_verified`：`verify_player` 或站长批量操作实际新增认证关系时发出，传入认证人和被认证用户 ID。每条新关系都通知，不以用户此前是否已认证为条件；重复关系和仅修改认证状态不通知。
-- `tournament.events.tournament_awarded`：金羊杯、小羊杯、竞速打卡赛和效率打卡赛实际转入 `AWARDED` 后发出，传入父表比赛 ID。worker 读取参赛者并逐个发送，未参赛主办方不收信。后续新增结算入口应复用此事件。
+- `tournament.events.tournament_awarded`：金羊杯、小羊杯、竞速打卡赛、效率打卡赛及 General 实际转入 `AWARDED` 后发出，传入父表比赛 ID。worker 读取参赛者并逐个发送，未参赛主办方不收信；General 幂等收尾不重复发出事件。
 
 接收器只注册 `transaction.on_commit(..., robust=True)`，回调只写入现有 Tasks 队列。回滚不入队，提交后入队失败不改变 API 成功结果，也不回退为同步发信。收件人查询、源对象复查、模板构造、额度锁与 SMTP 均在独立 worker 中执行。
 
@@ -41,6 +41,10 @@ worker 跳过已删除或状态不再匹配的对象，以及已退订或无可�
 `QuerySet.update()`、`bulk_create()` 与 `bulk_update()` 不触发保存信号。当前进入 `FROZEN` / `PLAIN` 的写入走实例保存；新增批量入口时需显式发布等价通知，不能假定信号会覆盖。
 
 ## 模型信号概览
+
+`tournament.signals.checkin_video_before_create` 按报名缓存中的标识和 upload_time 匹配参赛区间，`add_created_video_to_checked_tournaments` 在创建后保存比赛关联。当前时间超过个人 end_time 的历史导入仍可关联，但不会因已结束区间而新增隐藏；若还匹配另一未结束区间则隐藏。上传和报名回填不再持有比赛准入锁。重置或 General 删除要求个人区间结束满五分钟且无录像；颁奖/取消用一小时缓冲覆盖在途提交。完整流程见[缓存结构](./cache.md#比赛上传准入与管理操作)。
+
+取消比赛保存 CANCELLED 后仍由 `update_cache_on_tournament_save` 在提交后移除比赛和报名缓存，不等待比赛准入锁。`enqueue_cancelled_tournament_reveal` 将公开任务安排在取消时刻一小时后，届时重新查询关联，包含在取消请求返回后才完成提交的旧准入录像；其他未颁奖比赛仍可阻止公开。该延迟不修改上传窗口，也不代替数据库行锁。
 
 `userprofile.signals.revoke_qq_login` 接收 `QQConnectIdentity.pre_delete`，在删除事务内锁定对应 `UserProfile` 并立即撤销当前 QQ 绑定 state。它与绑定回调使用同一行锁，不能改成提交后撤销，否则在途回调可能重建刚删除的身份。覆盖本人解绑、QuerySet 删除及用户级联删除；删除回滚时身份保留，但需重新授权。昵称／头像不会写入公共资料，也不保留 access token。
 
@@ -82,6 +86,8 @@ flowchart LR
     gsc_post_save[GSCTournament post_save]
     weekly_post_save[WeeklyTournament post_save]
     weekly_eff_post_save[WeeklyEffTournament post_save]
+    general_post_save[GeneralTournament post_save]
+    general_participant_post_save[GeneralParticipant post_save]
     participant_post_save[TournamentParticipant post_save]
     gsc_participant_post_save[GSCParticipant post_save]
     weekly_participant_post_save[WeeklyParticipant post_save]
@@ -125,12 +131,19 @@ flowchart LR
     gsc_post_save --> update_cache_on_tournament_save
     weekly_post_save --> update_cache_on_tournament_save
     weekly_eff_post_save --> update_cache_on_tournament_save
+    general_post_save --> update_cache_on_tournament_save
     tournament_post_delete --> update_cache_on_tournament_delete[删除比赛缓存]
 
     participant_post_save --> update_cache_on_participant_save[更新参赛缓存]
     gsc_participant_post_save --> update_cache_on_participant_save
     weekly_participant_post_save --> update_cache_on_participant_save
     weekly_eff_participant_post_save --> update_cache_on_participant_save
+    general_participant_post_save --> update_cache_on_participant_save
+    general_participant_post_save --> ensure_tournament_user_on_participant_create[创建用户比赛汇总]
+    participant_post_save --> ensure_tournament_user_on_participant_create
+    gsc_participant_post_save --> ensure_tournament_user_on_participant_create
+    weekly_participant_post_save --> ensure_tournament_user_on_participant_create
+    weekly_eff_participant_post_save --> ensure_tournament_user_on_participant_create
     weekly_eff_participant_post_save --> update_best_score_on_weekly_eff_participant_save[刷新效率赛历史最好]
     weekly_eff_participant_post_delete --> update_best_score_on_weekly_eff_participant_delete[重算效率赛历史最好]
     gsc_participant_post_save --> update_best_score_on_gsc_participant_save[刷新GSC历史最好]
@@ -143,7 +156,10 @@ flowchart LR
     select_weekly_tournament_before_participant_delete -.-> revoke_rank_score_on_participant_delete
     participant_post_delete --> remove_participant_cache_on_delete[删除参赛缓存]
     participant_post_delete --> revoke_rank_score_on_participant_delete[撤回已发比赛积分]
-    update_cache_on_participant_save -->|created 且非已颁奖GSC| add_existing_videos_to_participant_tournament[补录比赛录像]
+    participant_pre_delete --> capture_general_revoked_points[计算自定义比赛实际撤分]
+    capture_general_revoked_points -.-> revoke_rank_score_on_participant_delete
+    profile_pre_delete[UserProfile pre_delete] --> preserve_general_participant_identity[保留自定义比赛站外身份]
+    update_cache_on_participant_save -->|created 且站内| add_existing_videos_to_participant_tournament[补录比赛录像]
 
     add_existing_videos_to_participant_tournament -. m2m_changed .-> no_participant_signal[无]
 
@@ -184,6 +200,11 @@ flowchart LR
     click select_weekly_tournament_before_participant_delete "#signal-function-map" "删除前保存已定向的竞速比赛实例，避免级联删除后无法读取赛制"
     click remove_participant_cache_on_delete "#signal-function-map" "参赛关系删除后移除用户参赛缓存，跳过非站内参赛者"
     click revoke_rank_score_on_participant_delete "#signal-function-map" "参赛关系删除后按比赛结束时间衰减撤回原积分，数据库随删除事务更新，提交后刷新积分排行"
+    click general_post_save "#signal-function-map" "GeneralTournament 保存后同步 NORMAL 比赛缓存，不自动刷新成绩"
+    click general_participant_post_save "#signal-function-map" "GeneralParticipant 复用父类缓存、汇总创建与录像回填逻辑"
+    click ensure_tournament_user_on_participant_create "#signal-function-map" "创建站内报名时在同一事务补建 TournamentUser，站外跳过"
+    click capture_general_revoked_points "#signal-function-map" "删除前按原整场分母及有效权重计算实际已发积分，供维护级联撤分"
+    click preserve_general_participant_identity "#signal-function-map" "账号删除前保留 General 记录和唯一注销名称，提交后清理旧用户缓存"
     click add_existing_videos_to_participant_tournament "#signal-function-map" "创建参赛关系后扫描并补录既有比赛录像"
 ```
 
@@ -194,6 +215,8 @@ flowchart LR
 `weekly.signals.select_weekly_tournament_before_participant_delete` 同时接收父类和竞速子类的 `pre_delete`，为后续各自的 `post_delete` 缓存已定向的 `instance.tournament`。比赛级联删除时子表可能先消失，不能等 `post_delete` 再查赛制。该接收器只保留实例上下文，不撤分、不写 Redis；撤分仍只由父类 `post_delete` 执行一次。
 
 `UserProfile.post_delete` 调用 `userprofile.signals.delete_user_ms`，在同一删除事务内按 `instance.userms_id` 清理关联 `UserMS`，并由已有外键删除其标识；覆盖实例、QuerySet 及 Admin 删除。`origin` 为 `UserMS` 实例或 QuerySet 时跳过，因为原收集器已经负责删除，避免重复信号。无关联资料时直接跳过，清理失败会回滚用户与资料删除。历史孤立资料使用 [cleanup_orphan_userms](./management-commands.md#cleanup-orphan-userms) 处理。
+
+`tournament.signals.preserve_general_participant_identity` 在 `UserProfile.pre_delete` 中保留 General 报名，持有比赛行锁后按本场全部报名检查注销名称冲突，不限制 `user_id` 是否为空，与父表 `(tournament, display_name)` 唯一约束保持一致；提交后清理旧用户缓存。
 
 `UserProfile.post_delete` 另由 `speedranking.pb_derived.signals.delete_derived_records` 在事务提交后清理该用户在三个 PB 衍生大榜成绩 hash 中的 field 及全部 132 个小榜 zset member；接收器在 `speedranking.apps.ready` 中注册，不新增 `VideoModel` 接收器。原 PB 缓存尚无同类用户删除清理，属于既有缺口，不在衍生模块内隐式改动。
 
@@ -233,6 +256,9 @@ GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许
 | 更新比赛缓存 | `update_cache_on_tournament_save` |
 | 删除比赛缓存 | `update_cache_on_tournament_delete` |
 | 更新参赛缓存 | `update_cache_on_participant_save` |
+| 创建用户比赛汇总 | `ensure_tournament_user_on_participant_create` |
+| 计算自定义比赛实际撤分 | `capture_general_revoked_points` |
+| 保留自定义比赛站外身份 | `preserve_general_participant_identity` |
 | 刷新GSC历史最好 | `update_best_score_on_gsc_participant_save` |
 | 刷新周赛历史最好 | `update_best_score_on_weekly_participant_save` |
 | 重算GSC历史最好 | `update_best_score_on_gsc_participant_delete` |
@@ -252,9 +278,15 @@ GSC 历史补录沿用默认 TournamentUser 创建和 best 保存信号，允许
 
 补录匹配及关联规则保持不变，比赛关联增删、清空和比赛删除均不立即调整统计；比赛公开也不直接改变统计。此后增删、大小或归属修改按录像当前比赛归属处理，允许统计产生临时偏差，统一由 `refresh_video_counts` 全量重算修复，不保存历史分类标记。重算通过 `EXISTS` 检查比赛关系，将比赛标记及任意比赛关联合并判断，每批事务仅写入用户统计，避免同一录像多比赛关联重复累计。绕过信号的批量导入或更新也通过重算命令补齐。上传额度计算规则保持不变，写入合并到 `update_video_count_on_video_save`。
 
-`Tournament` / `GSCTournament` / `MiniGSCTournament` / `WeeklyTournament` 的保存信号分别绑定到同一个 `update_cache_on_tournament_save` 接收器。`TournamentParticipant` / `GSCParticipant` / `MiniGSCParticipant` / `WeeklyParticipant` 的保存信号分别绑定到同一个 `update_cache_on_participant_save` 接收器。缓存删除信号只保留父类接收器；多表继承删除子类时会继续触发父表删除。历史最好成绩依赖子类 participant 的成绩字段，因此由 `GSCParticipant` / `WeeklyParticipant` 的保存和删除信号单独处理：保存时只比较当前 participant 与原 best，删除时才重算该用户历史 best。best 信号更新的是 `TournamentUser` 数据库汇总字段，需要和 participant 变更保持事务一致，因此不使用 `transaction.on_commit`。
+`Tournament` 及 GSC、MiniGSC、Weekly、WeeklyEff、General 子类保存信号分别绑定同一个 `update_cache_on_tournament_save`，同步公共 allow_arbiter 属性。相应 participant 子类也共用 `update_cache_on_participant_save`，只在缓存字段变化时注册提交后刷新；创建站内记录时，在当前事务回填按 upload_time/标识匹配的录像，AVF 还要求定向后的比赛 allow_arbiter=True，不用 on_commit，不修改 ongoing_tournament。实时 AVF checkin 同样按该属性过滤比赛。`ensure_tournament_user_on_participant_create` 另在创建时确保 TournamentUser，站外跳过。General 仅更新 rank/rank_score/row_data 不触发报名缓存更新或回填，不新增 best 信号。
 
-`revoke_rank_score_on_participant_delete` 仅监听父类 `TournamentParticipant.post_delete`，实例、QuerySet 和比赛级联删除都会执行一次，不重复绑定子类。匿名参赛者和 `rank_score=0` 跳过。其他记录在删除事务内锁定既有 `TournamentUser`，调用 `add_score(-rank_score, tournament.end_time, category=...)` 撤回已发积分；当前积分按比赛结束时间衰减到该用户保留的 `last_updated`，历史总分与所属 GSC/竞速赛制/效率分类总分扣除未衰减原值，竞速同时扣除 `weekly_total`。数据库扣分不使用 `on_commit`，回滚会连同删除一起撤销；仅 Redis 积分排行在提交后刷新，仍使用既有年度锚点。保留 TournamentUser，不自动重排剩余选手；需要重排并修正其积分时运行 `refresh_tournament_scores`。有已发积分却缺少 TournamentUser 属于数据完整性错误，不静默跳过或补建零分账户。
+缓存删除只监听父类，多表继承删除仍触发父表接收器。需要 best 的赛种由各自 participant 子类信号处理，数据库 best 随当前事务更新，不能改为 on_commit。General 的默认成绩及手工成绩不影响其他赛种 best。
+
+`preserve_general_participant_identity` 接收 UserProfile.pre_delete：读取本站用户的 General 参赛记录，按比赛 ID 顺序锁定父表，在同场站外名称中检查冲突并生成稳定的注销名称，直接 UPDATE display_name；随后沿用 user 外键 SET_NULL，不改成绩或重新分配份额，不触发 participant 保存信号。提交后 remove_user 清理该用户的报名和积分缓存，并重新读取其主办比赛更新 host_id 缓存。基础 userprofile app 不反向引用 tournament。
+
+General 的维护级联删除由 `capture_general_revoked_points` 在父类 pre_delete 读取比赛状态、weight 及删除前全场 SUM(rank_score)，将归一化后的实际积分暂存到实例；所有 pre_delete 先于真正删行，不能使用删除后已缩小的分母。post_delete 撤回这个实际值，而不是原始 rank_score；NORMAL 未发分记录不撤分。AWARDED 的普通删除和取消资格 API 仍拒绝 General，维护路径不构成用户侧例外。
+
+`revoke_rank_score_on_participant_delete` 仅监听父类 `TournamentParticipant.post_delete`，实例、QuerySet 和比赛级联删除都会执行一次，不重复绑定子类。匿名参赛者和 `rank_score=0` 跳过。其他赛种记录在删除事务内锁定既有 `TournamentUser`，调用 `add_score(-rank_score, tournament.end_time, category=...)` 撤回已发积分；当前积分按比赛结束时间衰减到该用户保留的 `last_updated`，历史总分与所属 GSC/竞速赛制/效率分类总分扣除未衰减原值，竞速同时扣除 `weekly_total`。数据库扣分不使用 `on_commit`，回滚会连同删除一起撤销；仅 Redis 积分排行在提交后刷新，仍使用既有年度锚点。保留 TournamentUser，不自动重排剩余选手；需要重排并修正其积分时运行 `refresh_tournament_scores`。有已发积分却缺少 TournamentUser 属于数据完整性错误，不静默跳过或补建零分账户。
 
 勋章定义由 `medal/definitions.py` 静态提供，无配置表保存或目录缓存失效信号。`medal.signals.enqueue_medal_refresh_on_video` 监听 `VideoModel` 的保存和删除，事务提交后为当前玩家入队 `task_refresh_player_medals`，并记下这次碰到的录像 id。退审、成绩变差、换玩家和删除会带上受影响难度。保存时如果录像上已经记下旧的 `player_id`，旧玩家也入队。`medal.signals.enqueue_medal_refresh_on_profile` 检查实际模型字段 `_realname`，资料保存且实名可能变化时入队全量刷新。`medal.signals.enqueue_medal_refresh_on_saolei_link` 在扫雷网平台绑定保存或删除时入队全量刷新；其他平台不入队。标识批量绑定、解绑带上本批录像 id 入队增量刷新；解绑另带受影响难度并使新手集合过期，与单条录像退审一致。本批超过 `medal.utils.REFRESH_VIDEO_ID_LIMIT` 条、涉及多名玩家、未提供录像 id、未显式声明 `lost_qualification`（`True` 或 `False`），或声明失去资格却未附带 `lost_levels` 时，入队全量刷新。接收器不直接评估勋章，也不在 `userprofile` 或 `accountlink` 里引用勋章。
 

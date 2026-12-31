@@ -10,6 +10,7 @@ from config.tournaments import MiniGSC_Defaults
 MAX_TOURNAMENT_BEST = 9223372036854775807
 TOURNAMENT_SCORE_HALF_LIFE = timedelta(days=365 * 2)
 TOURNAMENT_FINISH_DELAY = timedelta(hours=1)
+PARTICIPANT_RESET_DELAY = timedelta(minutes=5)
 
 
 def get_next_week_window():
