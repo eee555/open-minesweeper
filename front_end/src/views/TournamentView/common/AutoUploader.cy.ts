@@ -15,8 +15,8 @@ const UploaderHost = defineComponent({
     setup: (props) => () => h(AutoUploader, { participant: props.participant, filter: () => true }),
 });
 
-function addReplay(directory: FakeDirectoryHandle, filename: string) {
-    cy.fixture('standard_gsc.evf', 'binary').then((content) => {
+function addReplay(directory: FakeDirectoryHandle, filename: string, fixture = 'standard_gsc.evf') {
+    cy.fixture(fixture, 'binary').then((content) => {
         const bytes = binaryStringToUint8Array(content);
         const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         directory.addFile(new File([buffer], filename));
@@ -36,6 +36,27 @@ describe('<Common AutoUploader />', () => {
         cy.contains('Folder access is unavailable in this browser').should('be.visible');
         cy.contains('button', 'Select folder').should('be.disabled');
         cy.get('.auto-uploader [role=status]').should('contain.text', 'Auto-upload is off');
+    });
+
+    it('skips manual-review reasons before applying the tournament filter', () => {
+        const directory = new FakeDirectoryHandle();
+        const participant = new TournamentParticipant({ start_time: new Date('2000-01-01'), end_time: new Date('2099-01-01') });
+        const filter = cy.stub().as('filter');
+        filter.returns(true);
+        addReplay(directory, 'short.evf', '0.3.1_B_0.000_1_Anonymous.evf');
+        addReplay(directory, 'valid.evf');
+        setDirectoryPicker(directory);
+        cy.intercept('POST', '/api/common/uploadvideo', {
+            body: { type: 'success', object: 'videomodel', category: 'upload', data: { id: 901, state: MS_State.Official } },
+        }).as('upload');
+        const TestHost = defineComponent({ setup: () => () => h(AutoUploader, { participant, filter }) });
+        cy.mount(TestHost, { global: { plugins: [i18n] } });
+        cy.contains('button', 'Select folder').click();
+        cy.contains('.el-dialog button', 'Include existing replays').click();
+        cy.wait('@upload');
+        cy.get('@upload.all').should('have.length', 1);
+        cy.get('@filter').should('have.been.calledOnce');
+        cy.contains('Skipped: 50%(1)').should('be.visible');
     });
 
     it('renders a custom filter control and uses the caller filter for each new replay', () => {

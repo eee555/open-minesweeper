@@ -27,10 +27,10 @@ const dependencyLicenses = JSON.parse(await readFile(join(output, 'THIRD_PARTY_L
 if (dependencyLicenses.length === 0) throw new Error('Bundled dependency license list is empty');
 const msToollib = dependencyLicenses.find((entry) => entry.name === 'ms-toollib');
 if (msToollib && !msToollib.text) {
-    if (msToollib.version !== '1.6.10') throw new Error('Recheck the ms-toollib license fallback for the new version');
+    if (msToollib.version !== '1.6.11') throw new Error('Recheck the ms-toollib license fallback for the new version');
     msToollib.identifier = 'MIT';
     msToollib.text = (await readFile(join(frontend, 'licenses', 'ms-toollib', 'LICENSE'), 'utf8')).trim();
-    msToollib.source = 'https://github.com/eee555/ms-toollib/blob/bfdf9dbb92d608c18856defcb0dff6f4c9ad32db/LICENSE';
+    msToollib.source = 'https://github.com/eee555/ms-toollib/blob/f644916eadb3c0caf46c149a37eefb58770e0f7f/LICENSE';
 }
 await writeBundledLicenses(output, dependencyLicenses);
 await mkdir(join(output, 'licenses'), { recursive: true });

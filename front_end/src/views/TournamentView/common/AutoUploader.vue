@@ -102,6 +102,7 @@ import { globalNow } from '@/utils/datetime';
 import { createDirectoryNewFileEmitter, extract_stat, load_video_file } from '@/utils/fileIO';
 import type { DirectoryNewFileEmitter, DirectoryNewFileEvent } from '@/utils/fileIO';
 import { TournamentParticipant } from '@/utils/tournaments';
+import { canUploadWithValidity, readVideoValidity } from '@/utils/videoValidity';
 
 const props = defineProps({
     participant: { type: TournamentParticipant, required: true },
@@ -233,7 +234,7 @@ async function processFile(file: File, owner: TournamentParticipant, currentGene
     const video = await loadAutoUploadVideo(file);
     if (video === undefined) {
         skippedCount.value += 1;
-        logFile('skip parse', file.name);
+        logFile('skip validation', file.name);
         return;
     }
 
@@ -268,13 +269,17 @@ async function loadAutoUploadVideo(file: File): Promise<AutoUploadVideo | undefi
     try {
         const buffer = await file.arrayBuffer();
         const video = load_video_file(buffer, file.name);
-        if (!video.is_completed) return undefined;
-        return {
-            filename: file.name,
-            stat: extract_stat(video),
-            identifier: video.player_identifier,
-            tokens: video.race_identifier.split(',').map((s) => s.trim()),
-        };
+        try {
+            if (!canUploadWithValidity(readVideoValidity(video), true)) return undefined;
+            return {
+                filename: file.name,
+                stat: extract_stat(video),
+                identifier: video.player_identifier,
+                tokens: video.race_identifier.split(',').map((s) => s.trim()),
+            };
+        } finally {
+            video.free();
+        }
     } catch (error) {
         console.error(error);
         return undefined;

@@ -60,6 +60,8 @@ Automatic uploading requires a browser that supports folder access. During your 
 
 When first selecting a folder, choose whether to upload only new replays or also process existing ones. Keep the tournament page open; automatic uploading stops when you leave it.
 
+Unsupported or expired versions and review warnings skip automatic uploading. You can select these replays for manual upload on your profile page. Red status errors and unsupported modes cannot be uploaded.
+
 ### Weekly Tournaments
 
 1. All tournament videos: includes your [tournament identifier](./identifier.md#tournament-token). AVF is not supported.

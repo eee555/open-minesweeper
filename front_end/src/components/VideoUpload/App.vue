@@ -22,7 +22,7 @@ import Progress from './Progress.vue';
 import Table from './Table.vue';
 import ToolBar from './ToolBar.vue';
 import type { UploadEntry } from './utils';
-import { fileCollide, isUploadableStatus, prepareUploadEntry, uploadEntry } from './utils';
+import { fileCollide, isUploadableEntry, prepareUploadEntry, uploadEntry } from './utils';
 
 import BaseFileInput from '@/components/common/BaseFileInput.vue';
 import { local } from '@/store';
@@ -69,7 +69,7 @@ async function handleFileChange(files: File[]) {
         const entry = await upload_prepare(file);
         const exists = uploadQueue.value.some((e) => fileCollide(e, entry)) || uploadQueueTemp.some((e) => fileCollide(e, entry));
         if (!exists) {
-            if (local.value.autoUploadAfterParse) {
+            if (local.value.autoUploadAfterParse && isUploadableEntry(entry, true)) {
                 await forceUpload(entry);
             }
             if (entry.status !== 'success' || !local.value.autoRemoveAfterUpload) {
@@ -114,7 +114,7 @@ async function uploadSelected() {
             break;
         }
 
-        if (isUploadableStatus(entry.status)) {
+        if (isUploadableEntry(entry)) {
             await forceUpload(entry);
             if (entry.status === 'success') {
                 const selectedIndex = selectedQueueTemp.indexOf(entry);
