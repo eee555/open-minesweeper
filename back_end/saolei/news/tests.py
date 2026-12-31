@@ -10,7 +10,6 @@ from effranking.path.cache import PathRankingCache
 from effranking.path.utils import empty_record as empty_path
 from effranking.services import _write_with_news
 from effranking.thrp.cache import ThrpRankingCache
-from effranking.thrp.utils import empty_record as empty_thrp
 from effranking.tpe.cache import TPERankingCache
 from effranking.tpe.utils import empty_record as empty_tpe
 from speedranking.news import prepare_news
@@ -43,6 +42,8 @@ class NewsRoutingTests(SimpleTestCase):
             ('strict_ng', 'bt', 10, 0, ('all',)), ('strict_ng', 'eb', 11, 0, ()), ('strict_ng', 'sumt', 1, 0, ()),
             ('eff', 'thrp:b', 20, 1.49, ('all',)), ('eff', 'thrp:b', 21, 1.5, ('eff',)),
             ('eff', 'thrp:i', 20, 1.3, ('all', 'eff')), ('eff', 'thrp:e', 21, 1.2, ('eff',)),
+            ('eff', 'thrp_rkc:b', 20, 1.49, ('all',)), ('eff', 'thrp_rkc:e', 21, 1.2, ('eff',)),
+            ('eff', 'thrp_rkc:sum', 1, 5, ()), ('eff', 'thrp_rkc:e_nf', 1, 1, ()),
             ('eff', 'thrp:sum', 1, 5, ()), ('eff', 'thrp:e_nf', 100, 1, ('all', 'eff')),
             ('eff', 'thrp:e_nf', 1, 0.99, ()), ('eff', 'nf_ioe:b', 21, 1, ('eff',)),
             ('eff', 'nf_ioe:i', 1, 0.99, ('all',)), ('eff', 'nf_ioe:e', 21, 0.9, ('eff',)),
@@ -230,7 +231,7 @@ class EfficiencyNewsTests(SimpleTestCase):
 
     def test_perfect_nf_games_each_get_their_own_link_and_share_batch_snapshots(self):
         ranking = ThrpRankingCache()
-        old = {**empty_thrp(), 'b': part(0.9, 10, upload_time='2026-01-01T00:00:00+00:00'), 'e_nf': {'value': 1, 'video_ids': [20]}}
+        old = {**dict.fromkeys(ThrpRankingCache.record_fields), 'b': part(0.9, 10, upload_time='2026-01-01T00:00:00+00:00'), 'e_nf': {'value': 1, 'video_ids': [20]}}
         new = {**old, 'b': part(1.6, 11, upload_time='2026-01-02T00:00:00+00:00'), 'e_nf': {'value': 1, 'video_ids': [20, 21, 22]}}
         _write_with_news([(ranking, {1: old}, {1: new})])
         events = read_events('eff')

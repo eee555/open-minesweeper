@@ -51,11 +51,11 @@ top 和 PB 的业务规则、缓存与接口统一见 [竞速排行榜 README](.
 
 ## 效率纪录
 
-`UserRecordView/PathCard.vue` 接收用户 id，依次展示 Thrp、NF IOE、TPE、TPE2、TPE3、Path、CPath、EPath 八行，以初级、中级、高级、合计为列，左上角为“效率”。首列只在空格处换行，不断词；数据列不换行。TPE 的初级单元格留空，暂不展示高级 NF Thrp。其余单元格显示三位小数 `成绩(排名)`，缺项或缺失排名显示 `--`，0 有效；单项链接对应最佳录像，合计无链接。
+`UserRecordView/PathCard.vue` 接收用户 id，依次展示 Thrp、弱可猜 Thrp、NF IOE、TPE、TPE2、TPE3、Path、CPath、EPath 九行，以初级、中级、高级、合计为列，左上角为“效率”。首列只在空格处换行，不断词；数据列不换行。TPE 的初级单元格留空，暂不展示标准榜的高级 NF Thrp，弱可猜不设该项。其余单元格显示三位小数 `成绩(排名)`，缺项或缺失排名显示 `--`，0 有效；单项链接对应最佳录像，合计无链接。
 
-并行请求 `/api/effranking/{thrp/nf_ioe/tpe/path}/player/{id}`，复用 `profileDataService` 的独立缓存和失效通知，用户切换或失活后不接受旧响应。部分请求失败时仍展示成功的纪录，重试只重新请求未缓存的失败项。组件测试统一位于 `UserRecordView/PathCard.cy.ts`。
+并行请求 `/api/effranking/{thrp/thrp_rkc/nf_ioe/tpe/path}/player/{id}`，复用 `profileDataService` 的独立缓存和失效通知，用户切换或失活后不接受旧响应。部分请求失败时仍展示成功的纪录，重试只重新请求未缓存的失败项。组件测试统一位于 `UserRecordView/PathCard.cy.ts`。
 
-- Thrp 使用 IOE 共用色阶，sum 按普通三级别缺项 0 求和，再除以 3 上色。成绩渲染复用 `ThrpRecordValue.vue`。
+- 两种 Thrp 使用 IOE 共用色阶，sum 按各自三级别缺项 0 求和，再除以 3 上色。成绩渲染复用 `ThrpRecordValue.vue`，标准与弱可猜纪录和排名不混用。
 - NF IOE 同样使用 IOE 色阶，sum 除以 3 上色；只显示成绩和排名，满值时不追加比较用时。
 - 三项 Path 独立选优，各自的 sum 要求三级别齐备；原值除以 16 换算为格，title 保留换算后完整精度，不上色。
 - 三项 TPE 独立选优，各自的 sum 要求中高级齐备；成绩单位为秒，title 保留原值，单项使用对应 Time 色阶，sum 不上色。

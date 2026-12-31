@@ -120,8 +120,10 @@ describe('<GeneralTournament />', () => {
                 cy.get('input[aria-label="Register Arbiter identifier"]').should('not.exist');
                 cy.get('@identifier.all').should('have.length', 0);
             }
-            cy.get<ComponentWrapper<typeof App>>('@vue').then((wrapper) => {
-                const filter: (video: AutoUploadVideo) => boolean = wrapper.findComponent<typeof AutoUploader>('.auto-uploader').props('filter');
+            cy.get<ComponentWrapper<typeof App>>('@vue').should((wrapper) => {
+                const uploader = wrapper.findComponent<typeof AutoUploader>('.auto-uploader');
+                expect(uploader.exists(), 'auto uploader for the loaded participant').to.equal(true);
+                const filter: (video: AutoUploadVideo) => boolean = uploader.props('filter');
                 expect(filter({ filename: 'test.avf', stat: new VideoAbstract({ software: 'a', level: 'e', mode: MS_Mode.Standard, timems: 1000, bv: 100 }), identifier: 'Player TEST', tokens: [] })).to.equal(allowArbiter);
                 expect(filter({ filename: 'test.evf', stat: new VideoAbstract({ software: 'e', level: 'e', mode: MS_Mode.Standard, timems: 1000, bv: 100 }), identifier: '', tokens: ['TEST'] })).to.equal(true);
             });

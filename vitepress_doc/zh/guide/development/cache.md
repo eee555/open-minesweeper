@@ -141,7 +141,7 @@ Redis 分类只读取业务代码直接确定的 DB 0 key，不执行 `SCAN`、`
 | 分类 | key 来源 |
 | --- | --- |
 | PB 榜 | `PBRankingCache.counts_key`；固定 hash 的 `HKEYS` 经校验后构造小榜 key；从 `UserProfile` 主键顺序每批最多 1,000 个 ID 构造用户 hash key。PB 衍生榜另由 `PBDerivedCache().keys()` 枚举 3 个成绩 hash 与 132 个小榜 key，均计入 `pb_rankings` 分类。元数据缺失不发现 key、不触发重建。 |
-| 其他排行榜 | 扫雷网与强无猜各自的 `SpeedRankingCache(name, stats=RANK_STATS).keys`（各两个大榜，共 36 个 key）、`TopRankingCache().keys`（包含二十四个 top1 索引）、`ThrpRankingCache().keys`、`NFIOERankingCache().keys`、`TPERankingCache().keys`、`PathRankingCache().keys`、`MiniGameRankingCache().keys`、`MEDIA_CACHE_KEYS`（3 个作者统计键）、四种自定义 pluck 配置的 rank/detail key、比赛用户榜 key 和积分时间 key。 |
+| 其他排行榜 | 扫雷网与强无猜各自的 `SpeedRankingCache(name, stats=RANK_STATS).keys`（各两个大榜，共 36 个 key）、`TopRankingCache().keys`（包含二十四个 top1 索引）、`ThrpRankingCache().keys`、`ThrpRKCRankingCache().keys`、`NFIOERankingCache().keys`、`TPERankingCache().keys`、`PathRankingCache().keys`、`MiniGameRankingCache().keys`、`MEDIA_CACHE_KEYS`（3 个作者统计键）、四种自定义 pluck 配置的 rank/detail key、比赛用户榜 key 和积分时间 key。 |
 | 录像最近变更 | `video_updates_cache.key` 及 `video_updates_cache.metadata_key`，分别保存时间索引和动态快照。 |
 | 其他 | `INFO memory.used_memory` 减去前三类；包含其他业务、会话、同实例 DB 1 通用缓存、孤立/历史/临时 key 和 Redis 开销，不枚举 DB 1。 |
 
@@ -167,7 +167,7 @@ Redis 分类只读取业务代码直接确定的 DB 0 key，不执行 `SCAN`、`
 
 前端 `user-info` 的姓名列直接兼容隐藏标记 `hidden`，无需调整数据库版本或检查间隔。资料保存成功后，`invalidateUserInfo(id)` 删除该用户的本地缓存并通知已挂载的 `PlayerName` 重新读取公开姓名；失效前发出的响应不会写回旧值。缓存删除失败时不影响已保存的设置，跳过该用户的旧缓存并重置检查时间以便重试。资格及隐藏状态变更更新 `date_updated`，其他浏览器仍由现有 `infoupdated` 流程按正常周期更新。Redis 排行继续只引用用户 ID。缓存流程见仓库 `front_end/src/services/userService.md`；授权、展示与迁移约定见 `back_end/saolei/userprofile/README.md`。
 
-独立的本地初始化脚本 `dangerzone/init_local_test.py` 会清空本地 `saolei_website` Redis 数据库（包含会话），然后根据导入的公开录像重建竞速榜（扫雷网普通/NF、强无猜普通/NF、PB 普通/NF、PB 衍生三大榜、top 十八项及锚点）、效率榜（Thrp、NF IOE、TPE、Path）、pluck 纪录缓存和录像状态队列。PB 衍生榜由 `rebuild_pb_ranks` 末尾统一重建，不单独扫描录像表。在 `back_end/saolei` 目录使用 `python -m dangerzone.init_local_test` 启动。只允许本地测试配置，并拒绝存在 `.production` 标记的环境；不注册 `import_public_data` 管理命令。详情及数据缺失限制见[本地公开数据快照](./management-commands.md#本地公开数据快照)。
+独立的本地初始化脚本 `dangerzone/init_local_test.py` 会清空本地 `saolei_website` Redis 数据库（包含会话），然后根据导入的公开录像重建竞速榜（扫雷网普通/NF、强无猜普通/NF、PB 普通/NF、PB 衍生三大榜、top 十八项及锚点）、效率榜（标准/弱可猜 Thrp、NF IOE、TPE、Path）、pluck 纪录缓存和录像状态队列。PB 衍生榜由 `rebuild_pb_ranks` 末尾统一重建，不单独扫描录像表。在 `back_end/saolei` 目录使用 `python -m dangerzone.init_local_test` 启动。只允许本地测试配置，并拒绝存在 `.production` 标记的环境；不注册 `import_public_data` 管理命令。详情及数据缺失限制见[本地公开数据快照](./management-commands.md#本地公开数据快照)。
 
 ### 标识管理
 
@@ -197,9 +197,7 @@ PB 衍生榜由 `speedranking.pb_derived.cache.PBDerivedCache` 管理：三个 `
 
 ### 效率榜 `effranking`
 
-Thrp 使用一个个人纪录 hash 和五个排序 zset，NF IOE 独立使用一个 hash 和四个 zset，TPE/TPE2/TPE3 共用一个 hash 和九个 zset，Path 独立使用一个 hash 和十二个 zset，见下方数据结构表。编码、选优和事务边界统一见 `back_end/saolei/effranking/README.md`；首次部署及缓存丢失后执行指定大榜的 [rebuild_eff_ranks](./management-commands.md#rebuild-eff-ranks)，查询不自动回源。
-
-本地公开快照初始化显式重建这四个效率大榜。
+标准 Thrp 使用一个个人纪录 hash 和五个排序 zset，弱可猜 Thrp 独立使用一个 hash 和四个 zset，NF IOE 独立使用一个 hash 和四个 zset，TPE/TPE2/TPE3 共用一个 hash 和九个 zset，Path 独立使用一个 hash 和十二个 zset，见下方数据结构表。编码、选优和事务边界统一见 `back_end/saolei/effranking/README.md`；首次部署及缓存丢失后执行指定大榜的 [rebuild_eff_ranks](./management-commands.md#rebuild-eff-ranks)，查询不自动回源。
 
 ```dot
 digraph cache {
@@ -916,6 +914,8 @@ digraph tournament_admission {
 | `videomanager` | `video:recent-updates` | zset | member 为录像 ID，score 为不倒退的 Unix 毫秒发布时间。`GET /api/video/updates?since=...` 按修改时间升序返回全部保留变更，包含边界且不截断；`GET /api/video/updates/latest?since=...` 固定返回最近 1000 条变更，按修改时间降序返回，删除同样占位，并额外返回 `since_index`：前 `since_index` 条为 `updated_at >= since` 的新变更，其余为旧条目。`since` 为包含边界的毫秒时间戳，latest 可省略，默认 0。两个接口均返回 `{next_since, items}`，latest 另含 `since_index`，条目不带 `updated_at`；游标取本次读取的最大更新时间，未读取到记录时沿用 `since`。首页加载和手动刷新都请求带 `since` 的 latest，新段强制重建解析缓存，旧段从 IndexedDB 补全静态字段，仅持久化游标。每小时由 APScheduler 直接原子删除超过 24 小时且不属于最近 1000 条的索引和快照；不足 1000 条全部保留，不设置 key TTL。写入失败记日志、读取失败返回 503，不自动重试或回填历史；两份 key 计入 `latest_videos` 内存分类。 |
 | `effranking` | `effranking:thrp:records` | hash | `field = player_id`；完整个人纪录 JSON。普通 `b/i/e` 为 `null` 或 `{value, video_id, upload_time}`；`e_nf` 为 `null` 或 `{value, video_ids}`，满分时含全部达成录像，否则只含最佳一局。sum 不重复存储。 |
 | `effranking` | `effranking:thrp:{stat}` | zset | `stat = b/i/e/sum/e_nf`；`member = player_id`。原有四项编码六位小数成绩和分钟级达成时间；高级 NF 使用负 Thrp，满分后使用负达成局数。统一升序读取，不用于恢复成绩。 |
+| `effranking` | `effranking:thrp_rkc:records` | hash | 弱可猜个人 `b/i/e`，各为 `null` 或 `{value, video_id, upload_time}`；sum 不重复存储，不含高级 NF 字段。 |
+| `effranking` | `effranking:thrp_rkc:{stat}` | zset | `stat = b/i/e/sum`；`member = player_id`，复用普通 Thrp 的六位小数/分钟编码，升序读取；独立于标准榜。 |
 | `effranking` | `effranking:nf_ioe:records` | hash | `field = player_id`；完整 `b/i/e` 纪录，每项为 `null` 或 `{value, video_id, timems}`；sum 从原始成绩计算，不重复存储。 |
 | `effranking` | `effranking:nf_ioe:{stat}` | zset | `stat = b/i/e/sum`；`member = player_id`；score 取业务分值的负数，满分单项比较用时，满分总和只比较高级用时。 |
 | `effranking` | `effranking:tpe:records` | hash | `field = player_id`；完整 `i/i2/i3/e/e2/e3` 纪录，各自为 `null` 或 `{value, video_id}`；value 为对应公式未舍入的秒数，三个合计不重复存储。 |
@@ -1022,7 +1022,7 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 | 缓存 | 主要写入入口 | 重建 / 清理入口 |
 | --- | --- | --- |
 | 录像最近变更 | 保存、扩展标识变更、删除及 `videos_bulk_changed`，提交后发布 | APScheduler 每小时直接执行 `common.apscheduler.cleanup_video_updates`，清除过期且不属于最近 1000 条的索引和快照；初始为空，无历史回填。 |
-| 效率 Thrp / NF IOE / TPE / Path 排行 | `effranking.signals` 与批量 services，提交后更新 | `rebuild_eff_ranks --ranking-name thrp/nf_ioe/tpe/path` 指定大榜重建；管理员对应大榜的 `admin/rebuild_record` 修复单项，sum 仅从个人 hash 重算。 |
+| 效率标准/弱可猜 Thrp / NF IOE / TPE / Path 排行 | `effranking.signals` 与批量 services，提交后更新 | `rebuild_eff_ranks --ranking-name thrp/thrp_rkc/nf_ioe/tpe/path` 指定大榜重建；管理员对应大榜的 `admin/rebuild_record` 修复单项，sum 仅从个人 hash 重算。 |
 | 自定义 pluck 排行 | `customranking.services.sync_video` 提交后增量更新或按需补位；批量状态变更显式调用 add/remove service | `manage.py rebuild_custom_pluck_cache` 从 `VideoModel` 直接选优重建；正常部署保留原有 Redis 数据，无需重建。 |
 | NORMAL 比赛 | `TournamentCache.update_tournament` | `manage.py rebuild_tournament_cache` 查询全部 `NORMAL` 子类，含 General，并重建。 |
 | NORMAL 参赛关系 | `TournamentCache.update_participant` / `remove_participant` | `manage.py rebuild_tournament_cache` 按 `user_id` 分组重建。 |

@@ -5,6 +5,7 @@ import { fetchPathRecord } from './pathRankingService';
 import { fetchSaoleiRecords } from './saoleiRankingService';
 import { fetchStrictNgRecords } from './strictNgRankingService';
 import { fetchThrpRecord } from './thrpRankingService';
+import { fetchThrpRKCRecord } from './thrpRKCRankingService';
 import { fetchTPERecord } from './tpeRankingService';
 
 // Revisions invalidate page data without starting background video downloads.
@@ -12,6 +13,7 @@ const revisions = reactive(new Map<number, number>());
 const saoleiRecords = new Map<number, ReturnType<typeof fetchSaoleiRecords>>();
 const strictNgRecords = new Map<number, ReturnType<typeof fetchStrictNgRecords>>();
 const thrpRecords = new Map<number, ReturnType<typeof fetchThrpRecord>>();
+const thrpRKCRecords = new Map<number, ReturnType<typeof fetchThrpRKCRecord>>();
 const tpeRecords = new Map<number, ReturnType<typeof fetchTPERecord>>();
 const pathRecords = new Map<number, ReturnType<typeof fetchPathRecord>>();
 const nfIOERecords = new Map<number, ReturnType<typeof fetchNFIOERecord>>();
@@ -24,6 +26,7 @@ export function invalidateProfileData(playerId: number): void {
     saoleiRecords.delete(playerId);
     strictNgRecords.delete(playerId);
     thrpRecords.delete(playerId);
+    thrpRKCRecords.delete(playerId);
     tpeRecords.delete(playerId);
     pathRecords.delete(playerId);
     nfIOERecords.delete(playerId);
@@ -60,6 +63,17 @@ export function fetchProfileThrpRecord(playerId: number): ReturnType<typeof fetc
         throw error;
     });
     thrpRecords.set(playerId, request);
+    return request;
+}
+
+export function fetchProfileThrpRKCRecord(playerId: number): ReturnType<typeof fetchThrpRKCRecord> {
+    const existing = thrpRKCRecords.get(playerId);
+    if (existing) return existing;
+    const request = fetchThrpRKCRecord(playerId).catch((error: unknown) => {
+        if (thrpRKCRecords.get(playerId) === request) thrpRKCRecords.delete(playerId);
+        throw error;
+    });
+    thrpRKCRecords.set(playerId, request);
     return request;
 }
 
