@@ -65,7 +65,7 @@
     "vue": "3.5.48",
     "vue-data-ui": "3.29.14",
     "vue-draggable-plus": "0.6.1",
-    "vue-i18n": "11.5.3",
+    "vue-i18n": "11.7.2",
     "vue-router": "5.7.7",
     "vue-tippy": "6.8.0"
   },
