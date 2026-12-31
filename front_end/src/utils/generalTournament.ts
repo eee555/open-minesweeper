@@ -17,6 +17,11 @@ export interface GeneralConfig extends Omit<GeneralTournamentData, 'row_type'> {
 export type GeneralCell = null | boolean | string | { id: number; text: string } | { value: number; text: string };
 export type GeneralIdentity = { user_id: number; display_name?: never } | { user_id: null; display_name: string };
 export type GeneralResultInput = GeneralIdentity & { rank: number; rank_score: number; row_data: Record<string, GeneralCell> };
+export interface GeneralResultsFile {
+    tournament_id: number;
+    row_type: GeneralColumn[];
+    results: GeneralResultInput[];
+}
 export interface GeneralResult {
     id: number;
     user_id: number;
@@ -40,21 +45,23 @@ export function validGeneralCell(value: unknown, type: GeneralCellType): value i
     return typeof value.value === 'number' && Number.isFinite(value.value);
 }
 
-export function validateGeneralColumns(columns: GeneralColumn[]): void {
+export function validateGeneralColumns(columns: unknown): asserts columns is GeneralColumn[] {
     const keys = new Set<string>();
-    if (columns.length > 20) throw new Error('general.invalid_columns');
-    for (const column of columns) {
-        if (!(/^[A-Za-z0-9_]{1,32}$/).test(column.key) || keys.has(column.key) || reservedKeys.has(column.key) || length(column.label) < 1 || length(column.label) > 20 || !generalCellTypes.includes(column.type)) throw new Error('general.invalid_columns');
+    if (!Array.isArray(columns) || columns.length > 20) throw new Error('general.invalid_columns');
+    for (const column of columns as unknown[]) {
+        if (!object(column) || Object.keys(column).length !== 3 || Object.keys(column).some((key) => !['key', 'label', 'type'].includes(key)) || typeof column.key !== 'string' || typeof column.label !== 'string' || typeof column.type !== 'string') throw new Error('general.invalid_columns');
+        if (!(/^[A-Za-z0-9_]{1,32}$/).test(column.key) || keys.has(column.key) || reservedKeys.has(column.key) || length(column.label) < 1 || length(column.label) > 20 || !generalCellTypes.some((type) => type === column.type)) throw new Error('general.invalid_columns');
         keys.add(column.key);
     }
 }
 
-export function parseGeneralResults(text: string, tournamentId: number, columns: GeneralColumn[]): GeneralResultInput[] {
+export function parseGeneralResults(text: string, tournamentId: number): GeneralResultsFile {
     const input: unknown = JSON.parse(text);
-    if (!object(input) || input.tournament_id !== tournamentId || !Array.isArray(input.results) || Object.keys(input).some((key) => !['tournament_id', 'results'].includes(key))) throw new Error('general.invalid_file');
+    if (!object(input) || typeof input.tournament_id !== 'number' || input.tournament_id !== tournamentId || !Array.isArray(input.results) || Object.keys(input).some((key) => !['tournament_id', 'row_type', 'results'].includes(key))) throw new Error('general.invalid_file');
+    validateGeneralColumns(input.row_type);
     const seen = new Set<string>();
-    const columnMap = new Map(columns.map((column) => [column.key, column.type]));
-    return input.results.map((item: unknown) => {
+    const columnMap = new Map(input.row_type.map((column) => [column.key, column.type]));
+    const results = input.results.map((item: unknown) => {
         if (!object(item) || !integer(item.rank, 1, 65535) || !integer(item.rank_score, 0, 65535) || !object(item.row_data)) throw new Error('general.invalid_score');
         if (Object.keys(item).some((key) => !['user_id', 'display_name', 'rank', 'rank_score', 'row_data'].includes(key))) throw new Error('general.invalid_file');
         let identity: GeneralIdentity;
@@ -76,6 +83,7 @@ export function parseGeneralResults(text: string, tournamentId: number, columns:
         }
         return { ...identity, rank: item.rank, rank_score: item.rank_score, row_data: Object.fromEntries(cells) };
     });
+    return { tournament_id: input.tournament_id, row_type: input.row_type, results };
 }
 
 export function generalPoints(weight: number, raw: number, total: number): number {

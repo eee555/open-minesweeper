@@ -58,16 +58,16 @@ describe('<GeneralHost />', () => {
         });
         cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Result display').should('have.attr', 'aria-selected', 'true');
         const results: GeneralResultInput[] = [{ user_id: null, display_name: 'A', rank: 1, rank_score: 7, row_data: {} }];
-        cy.get('[data-cy=general-results-file]').selectFile({ contents: Cypress.Buffer.from(JSON.stringify({ tournament_id: 42, results })), fileName: 'results.json', mimeType: 'application/json' }, { force: true });
-        cy.get('[data-cy=general-import-preview] table').should('be.visible');
+        cy.get('[data-cy=general-results-file]').selectFile({ contents: Cypress.Buffer.from(JSON.stringify({ tournament_id: 42, row_type: [], results })), fileName: 'results.json', mimeType: 'application/json' }, { force: true });
+        cy.get('[data-cy=general-results-draft] table').should('be.visible');
         cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Metadata').click();
         cy.get('.general-config').should('be.visible');
         cy.get('.general-config [data-cy=general-columns]').should('not.exist');
-        cy.get('[data-cy=general-import-preview]').should('not.be.visible');
+        cy.get('[data-cy=general-results-draft]').should('not.be.visible');
         cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Manual participants').click();
         cy.get('[data-cy=general-manual-participant] [data-cy=user-id]').type('123');
         cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Result display').click();
-        cy.get('[data-cy=general-import-preview] tbody').extractTableData().should('deep.equal', [['1', 'A', '7']]);
+        cy.get('[data-cy=general-results-draft] tbody').extractTableData().should('deep.equal', [['1', '1', 'A', '7', '100']]);
         cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Manual participants').click();
         cy.get('[data-cy=general-manual-participant] [data-cy=user-id]').should('have.value', '123');
         cy.get('@save.all').should('have.length', 0);
@@ -81,11 +81,11 @@ describe('<GeneralHost />', () => {
             cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Result display').should('have.attr', 'aria-selected', 'true');
             cy.get('[data-cy=general-manual-participant]').should('not.exist');
             if (phase !== 'awarded') {
-                cy.get('[data-cy=general-column-editor]').should('be.visible');
+                cy.get('[data-cy=general-results-editor]').should('be.visible');
                 cy.contains('[data-cy=general-host-tabs] [role=tab]', 'Metadata').click();
                 cy.get('[data-cy=localized-text]').first().should(phase === 'pending' ? 'not.be.disabled' : 'be.disabled');
                 cy.get('[data-cy=live-update]').should(phase === 'pending' ? 'not.be.disabled' : 'be.disabled');
-            } else cy.get('[data-cy=general-column-editor]').should('not.exist');
+            } else cy.get('[data-cy=general-results-editor]').should('not.exist');
         });
     }
 
@@ -111,25 +111,26 @@ describe('<GeneralHost />', () => {
         cy.get('@updated').should('have.been.calledTwice');
     });
 
-    it('saves columns without metadata and clears the imported draft without resetting the result view', () => {
+    it('saves a combined column and result draft without metadata or clearing the draft', () => {
         cy.intercept('POST', '**/api/tournament/general/set', { body: info }).as('set');
         cy.intercept('POST', '**/api/tournament/general/columns', { body: info }).as('columns');
+        cy.intercept('POST', '**/api/tournament/general/results', { body: {} }).as('save');
         const tournamentInfo = { ...info, start_time: '2000-01-01T00:00:00.123456Z', end_time: '2000-01-02T00:00:00.987654Z' };
         mountHost(tournamentInfo);
         const results: GeneralResultInput[] = [{ user_id: null, display_name: 'A', rank: 1, rank_score: 7, row_data: {} }];
-        cy.get('[data-cy=general-results-file]').selectFile({ contents: Cypress.Buffer.from(JSON.stringify({ tournament_id: 42, results })), fileName: 'results.json', mimeType: 'application/json' }, { force: true });
-        cy.get('[data-cy=general-import-preview]').should('be.visible');
+        const rowType = [{ key: 'note', label: 'New column', type: 'string' }];
+        cy.get('[data-cy=general-results-file]').selectFile({ contents: Cypress.Buffer.from(JSON.stringify({ tournament_id: 42, row_type: rowType, results })), fileName: 'results.json', mimeType: 'application/json' }, { force: true });
+        cy.get('[data-cy=general-results-draft]').should('be.visible');
         cy.get('[data-cy=general-results-view]').click();
-        cy.get('[data-cy=general-column-editor]').should('be.visible');
-        cy.contains('button', 'Add column').click();
-        cy.get('[aria-label="Column label 1"]').type('New column');
-        cy.get('[data-cy=general-columns-save]').click();
+        cy.get('[data-cy=general-results-save]').click();
         cy.wait('@columns').its('request.body').should('have.all.keys', ['tournament_id', 'row_type']).and('include', { tournament_id: 42 }).its('row_type').should('have.length', 1).its('0').should('include', { label: 'New column', type: 'string' });
+        cy.wait('@save').its('request.body.display_name').should('eq', 'A');
+        cy.wait(['@info', '@task', '@results']);
         cy.get('@set.all').should('have.length', 0);
         cy.closeElNotifications();
-        cy.get('[data-cy=general-import-preview]').should('not.exist');
+        cy.get('[data-cy=general-results-draft] code').should('contain.text', 'New column');
         cy.get('[data-cy=general-results-view]').should('contain.text', 'JSON');
-        cy.get('@updated').should('have.been.calledTwice');
+        cy.get('@updated').should('have.been.calledThrice');
     });
 
     it('forwards a manual participant and refreshes tournament data', () => {

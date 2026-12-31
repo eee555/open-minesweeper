@@ -1,24 +1,18 @@
 <template>
-    <form v-if="editable" class="general-column-editor" data-cy="general-column-editor" @submit.prevent="saveColumnDefinitions">
-        <Columns v-model="columnDraft" :disabled="operationsBlocked || saving || awarding" />
-        <p v-if="columnsError" class="text-danger" role="alert">
-            {{ t('local.invalidColumns') }}
-        </p>
-        <BaseButton native-type="submit" data-cy="general-columns-save" :disabled="operationsBlocked || saving || awarding" :loading="columnsSaving">
-            {{ t('local.saveColumns') }}
-        </BaseButton>
-    </form>
+    <details class="general-edit-rules" data-cy="general-column-rules">
+        <summary>{{ t('local.columnRules') }}</summary>
+        <p>{{ t('local.columnChanges') }}</p>
+        <p>{{ t('local.columnLimits') }}</p>
+    </details>
     <details class="general-edit-rules" data-cy="general-result-rules">
         <summary>{{ t('local.resultRules') }}</summary>
         <p>{{ t('local.resultTiming') }}</p>
-        <p>{{ t('local.resultFields') }}</p>
         <p>{{ t('local.resultSaving') }}</p>
     </details>
     <details class="general-edit-rules" data-cy="general-award-rules">
         <summary>{{ t('local.awardRules') }}</summary>
         <p>{{ t('local.awardTiming') }}</p>
         <p>{{ t('local.awardFreeze') }}</p>
-        <p>{{ t('local.awardPoints') }}</p>
     </details>
     <div class="results-toolbar" data-cy="general-results-toolbar">
         <BaseButton class="result-view-toggle" :title="t('local.toggleView')" :aria-label="t('local.toggleView')" :aria-pressed="resultsView === 'json'" data-cy="general-results-view" @click="resultsView = resultsView === 'table' ? 'json' : 'table'">
@@ -28,19 +22,18 @@
             <BaseButton v-if="editable" :disabled="operationsBlocked" @click="downloadTemplate">
                 <i class="pi pi-download" />{{ t('local.template') }}
             </BaseButton>
-            <template v-if="normal && !operationsBlocked">
+            <template v-if="editable && !operationsBlocked">
                 <BaseButton data-cy="general-results-import" @click="resultsFileInput?.click()">
                     <i class="pi pi-file-import" />{{ t('local.import') }}
                 </BaseButton>
                 <input ref="resultsFileInput" type="file" accept=".json,application/json" hidden :aria-label="t('local.import')" data-cy="general-results-file" @change="readFile">
             </template>
-            <BaseButton v-if="draft.length" :disabled="operationsBlocked || saving" :loading="saving" @click="saveImported">
+            <BaseButton v-if="editable" :disabled="operationsBlocked || !hasChanges" :loading="saving" data-cy="general-results-save" @click="saveAll">
                 <template #icon>
                     <i class="pi pi-upload" />
-                </template>
-                {{ t('local.saveImported') }}
+                </template>{{ t('button.save') }}
             </BaseButton>
-            <BaseButton v-if="finished" type="danger" :disabled="operationsBlocked || saving" @click="prepareAward">
+            <BaseButton v-if="finished" type="danger" :disabled="operationsBlocked" @click="prepareAward">
                 {{ t('local.award') }}
             </BaseButton>
         </div>
@@ -48,10 +41,14 @@
     <p v-if="invalidFile" role="alert" class="text-danger">
         {{ t('local.invalidFile') }}
     </p>
+    <p v-if="invalidDraft" role="alert" class="text-danger">
+        {{ t('local.invalidDraft') }}
+    </p>
     <div class="result-panes" data-cy="general-result-panes">
-        <section v-if="draftSource" class="result-pane" data-cy="general-import-preview">
-            <h4>{{ t('local.importPreview') }}</h4>
-            <ResultDisplay :mode="resultsView" :rows="draftRows" :columns="columns" :source="draftSource" />
+        <section v-if="editable" class="result-pane" data-cy="general-results-draft">
+            <h4>{{ t('local.draft') }}</h4>
+            <ResultEditor v-if="resultsView === 'table'" v-model:columns="columnDraft" v-model:rows="draft" :disabled="operationsBlocked" :allow-results="normal" :weight="dataAvailable ? tournament.weight : undefined" :total-raw="draftTotal" />
+            <ResultDisplay v-else mode="json" :rows="[]" :columns="columnDraft" :source="draftSource" />
         </section>
         <section v-if="dataAvailable" class="result-pane" data-cy="general-saved-results">
             <h4>{{ t('local.savedResults') }}</h4>
@@ -78,21 +75,22 @@ import { computed, onScopeDispose, ref, useTemplateRef, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import Columns from './Columns.vue';
+import type { GeneralResultDraft } from './editor';
 import ResultDisplay from './ResultDisplay.vue';
+import ResultEditor from './ResultEditor.vue';
 import Results from './Results.vue';
 
 import BaseButton from '@/components/common/BaseButton.vue';
-import { httpErrorNotification } from '@/components/Notifications';
+import { actionSuccessNotification, httpErrorNotification } from '@/components/Notifications';
 import { awardGeneralTournament, fetchGeneralResults, saveGeneralResult } from '@/services/tournamentService';
 import type { TournamentTask } from '@/services/tournamentService';
 import { store } from '@/store';
 import { sleep } from '@/utils';
 import { globalNow } from '@/utils/datetime';
 import { downloadBlob } from '@/utils/fileIO';
-import { GeneralParticipant } from '@/utils/generalParticipant';
-import { parseGeneralResults, validateGeneralColumns } from '@/utils/generalTournament';
-import type { GeneralColumn, GeneralResultInput } from '@/utils/generalTournament';
+import type { GeneralParticipant } from '@/utils/generalParticipant';
+import { parseGeneralResults } from '@/utils/generalTournament';
+import type { GeneralColumn, GeneralIdentity, GeneralResultsFile } from '@/utils/generalTournament';
 import { TournamentState } from '@/utils/ms_const';
 import { Tournament } from '@/utils/tournaments';
 import type { TournamentParticipant } from '@/utils/tournaments';
@@ -113,106 +111,114 @@ const finished = computed(() => state.value === TournamentState.Finished);
 const dataAvailable = computed(() => props.tournament.state === TournamentState.Awarded || (normal.value && (props.tournament.live_update || finished.value)));
 const columns = computed(() => props.tournament.generalData?.row_type ?? []);
 const columnDraft = ref<GeneralColumn[]>([]);
-const columnsSaving = ref(false);
-const columnsError = ref(false);
-const operationsBlocked = computed(() => props.blocked || columnsSaving.value);
-const resultsFileInput = useTemplateRef<HTMLInputElement>('resultsFileInput');
-const draft = ref<{ data: GeneralResultInput; saved: boolean }[]>([]);
-const draftSource = ref('');
-const resultsView = ref<'table' | 'json'>('table');
-const draftRows = computed(() => draft.value.map((row, index) => new GeneralParticipant({ ...row.data, user_id: row.data.user_id ?? 0, id: index + 1 })));
-const savedSource = computed(() => JSON.stringify({
-    tournament_id: props.tournament.id,
-    results: results.value.map((row) => ({
-        ...row.user_id ? { user_id: row.user_id } : { user_id: null, display_name: row.display_name },
-        rank: row.rank ?? null,
-        rank_score: row.rank_score,
-        row_data: row.row_data,
-    })),
-}, null, 2));
-const invalidFile = ref(false);
+const persistedColumns = ref<GeneralColumn[]>([]);
+const columnsChanged = computed(() => columnDraft.value.length !== persistedColumns.value.length || columnDraft.value.some((column, index) => {
+    const saved = persistedColumns.value[index];
+    return column.key !== saved.key || column.label !== saved.label || column.type !== saved.type;
+}));
+const draft = ref<GeneralResultDraft[]>([]);
+const hasChanges = computed(() => columnsChanged.value || draft.value.some((row) => !row.saved));
+const imported = ref(false);
 const saving = ref(false);
-const awardDialog = ref(false);
 const awarding = ref(false);
+const operationsBlocked = computed(() => props.blocked || saving.value || awarding.value);
+const resultsView = ref<'table' | 'json'>('table');
+const resultsFileInput = useTemplateRef<HTMLInputElement>('resultsFileInput');
+const invalidFile = ref(false);
+const invalidDraft = ref(false);
+const awardDialog = ref(false);
+const draftSource = computed(() => JSON.stringify({ tournament_id: props.tournament.id, row_type: columnDraft.value, results: draft.value.map((row) => row.data) }, null, 2));
+const savedSource = computed(() => JSON.stringify({ tournament_id: props.tournament.id, row_type: columns.value, results: results.value.map((row) => ({ ...identity(row), rank: row.rank ?? null, rank_score: row.rank_score, row_data: row.row_data })) }, null, 2));
+const draftTotal = computed(() => {
+    const scores = new Map(results.value.map((row) => [identityKey(row), row.rank_score]));
+    for (const row of draft.value) scores.set(JSON.stringify(row.data.user_id === null ? [null, row.data.display_name] : [row.data.user_id]), row.data.rank_score);
+    return [...scores.values()].reduce((sum, score) => sum + score, 0);
+});
 let generation = 0;
 let lastSaveStarted = 0;
-
-watch(columns, (value) => {
-    columnDraft.value = value.map((column) => ({ ...column }));
-    columnsError.value = false;
-}, { immediate: true });
-async function saveColumnDefinitions() {
-    if (operationsBlocked.value || saving.value || awarding.value) return;
-    columnsError.value = false;
-    try {
-        validateGeneralColumns(columnDraft.value);
-    } catch {
-        columnsError.value = true;
-        return;
-    }
-    const request = generation;
-    columnsSaving.value = true;
-    try {
-        await props.saveColumns(columnDraft.value.map((column) => ({ ...column })));
-        if (request === generation) resetImport();
-    } catch (error) {
-        if (request === generation) httpErrorNotification(error);
-    } finally {
-        if (request === generation) columnsSaving.value = false;
-    }
+function identity(row: TournamentParticipant): GeneralIdentity {
+    return row.user_id ? { user_id: row.user_id } : { user_id: null, display_name: row.display_name };
 }
-function downloadTemplate() {
-    const rows = props.participants.map((participant, index) => {
-        const saved = results.value.find((row) => row.id === participant.id);
-        const identity = participant.user_id ? { user_id: participant.user_id } : { user_id: null, display_name: participant.display_name };
-        return { ...identity, rank: saved?.rank ?? index + 1, rank_score: saved?.rank_score ?? 0, row_data: Object.fromEntries(columns.value.map((column) => [column.key, saved?.row_data[column.key] ?? null])) };
+function identityKey(row: TournamentParticipant) {
+    return JSON.stringify(row.user_id ? [row.user_id] : [null, row.display_name]);
+}
+function initializeDraft() {
+    columnDraft.value = columns.value.map((column) => ({ ...column }));
+    persistedColumns.value = columns.value.map((column) => ({ ...column }));
+    const saved = new Map(results.value.map((row) => [identityKey(row), row]));
+    const participants = new Map([...props.participants, ...results.value].map((row) => [identityKey(row), row]));
+    const keys = new Set(columns.value.map((column) => column.key));
+    draft.value = [...participants.values()].map((row, index) => {
+        const previous = saved.get(identityKey(row));
+        return { data: { ...identity(row), rank: previous?.rank ?? index + 1, rank_score: previous?.rank_score ?? 0, row_data: Object.fromEntries(Object.entries(previous?.row_data ?? {}).filter(([key]) => keys.has(key))) }, saved: true };
     });
-    downloadBlob(new Blob([JSON.stringify({ tournament_id: props.tournament.id, results: rows }, null, 2)], { type: 'application/json' }), `tournament-${props.tournament.id}-results.json`);
+    invalidDraft.value = false;
 }
-function resetImport() {
-    draft.value = [];
-    draftSource.value = '';
-    invalidFile.value = false;
+watch([columns, results, () => props.participants], () => {
+    if (!hasChanges.value && !saving.value && !imported.value) initializeDraft();
+}, { immediate: true });
+function downloadTemplate() {
+    downloadBlob(new Blob([draftSource.value], { type: 'application/json' }), `tournament-${props.tournament.id}-results.json`);
 }
 async function readFile(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file) return;
+    if (!file || operationsBlocked.value) return;
     const request = generation;
-    resetImport();
     try {
-        const text = await file.text();
+        const document = parseGeneralResults(await file.text(), props.tournament.id);
         if (request !== generation) return;
-        draft.value = parseGeneralResults(text, props.tournament.id, columns.value).map((data) => ({ data, saved: false }));
-        draftSource.value = text;
+        if (!normal.value && document.results.length) throw new Error('general.not_normal');
+        columnDraft.value = document.row_type;
+        draft.value = document.results.map((data) => ({ data, saved: false }));
+        imported.value = true;
+        invalidFile.value = false;
+        invalidDraft.value = false;
     } catch {
         if (request === generation) invalidFile.value = true;
     } finally {
         input.value = '';
     }
 }
-async function saveImported() {
-    if (saving.value || operationsBlocked.value) return;
+async function saveAll() {
+    if (operationsBlocked.value || !hasChanges.value) return;
+    let document: GeneralResultsFile;
+    try {
+        document = parseGeneralResults(draftSource.value, props.tournament.id);
+        if (!normal.value && draft.value.some((row) => !row.saved)) throw new Error('general.not_normal');
+        invalidDraft.value = false;
+    } catch {
+        invalidDraft.value = true;
+        return;
+    }
     const request = generation;
     saving.value = true;
     try {
-        for (const row of draft.value) {
+        if (columnsChanged.value) {
+            await sleep(Math.max(0, 2000 - (Date.now() - lastSaveStarted)));
+            if (request !== generation || props.blocked) return;
+            lastSaveStarted = Date.now();
+            await props.saveColumns(document.row_type);
+            if (request !== generation) return;
+            persistedColumns.value = document.row_type.map((column) => ({ ...column }));
+        }
+        for (const [index, row] of draft.value.entries()) {
             if (row.saved) continue;
             await sleep(Math.max(0, 2000 - (Date.now() - lastSaveStarted)));
+            if (request !== generation || props.blocked) return;
+            lastSaveStarted = Date.now();
+            await saveGeneralResult(props.tournament.id, document.results[index]);
             if (request !== generation) return;
-            try {
-                lastSaveStarted = Date.now();
-                await saveGeneralResult(props.tournament.id, row.data);
-                if (request !== generation) return;
-                row.saved = true;
-            } catch (error) {
-                if (request === generation) httpErrorNotification(error);
-                break;
-            }
+            row.saved = true;
         }
-        if (request === generation) await props.refresh();
+        if (request === generation) actionSuccessNotification();
+    } catch (error) {
+        if (request === generation) httpErrorNotification(error);
     } finally {
-        if (request === generation) saving.value = false;
+        if (request === generation) {
+            await props.refresh();
+            saving.value = false;
+        }
     }
 }
 async function prepareAward() {
@@ -230,9 +236,9 @@ async function award() {
     awarding.value = true;
     const request = generation;
     try {
-        const result = await awardGeneralTournament(props.tournament.id);
+        const task = await awardGeneralTournament(props.tournament.id);
         if (request !== generation) return;
-        emit('task', result);
+        emit('task', task);
         awardDialog.value = false;
     } catch (error) {
         if (request === generation) httpErrorNotification(error);
@@ -242,99 +248,87 @@ async function award() {
 }
 watch([() => props.tournament.id, () => store.user.id, () => store.login_status], () => {
     generation += 1;
-    resetImport();
+    imported.value = false;
+    invalidFile.value = false;
     awardDialog.value = false;
     resultsView.value = 'table';
     saving.value = false;
     awarding.value = false;
-    columnsSaving.value = false;
     lastSaveStarted = 0;
+    initializeDraft();
 });
 onScopeDispose(() => {
     generation += 1;
 });
 const i18nMessages = {
     'zh-cn': { local: {
-        saveColumns: '保存列定义',
-        invalidColumns: '请检查列定义。',
+        columnRules: '成绩列的修改规则',
+        columnChanges: '列属性和成绩在同一草稿中编辑。改 key 会迁移当前草稿的数据；删列会清理草稿中的对应数据；改类型不自动转换，保存前须修正不符合新类型的值。未在草稿中的选手数据不会自动修改。',
+        columnLimits: '最多 20 个自定义列；key 同场唯一，长度 1-32，只能含英文字母、数字和下划线，不能使用保留字段名；列标题最多 20 字，单元格文字最多 40 字。选手身份和计算出的比赛积分只读。',
         resultRules: '成绩录入与保存规则',
-        resultTiming: '审核通过后、颁奖前可保存已有参赛者的成绩，取消后冻结，颁奖任务等待或运行时暂停。整场结束前，只有开启主办方提前取数才能读取已保存成绩。',
-        resultFields: '成绩文件只更新已有参赛者，不自动报名。名次、原始分及自定义成绩须完整提交，每次保存替换该选手的这三个字段。名次与原始分独立，名次允许并列及跳号。',
-        resultSaving: '导入内容是未提交的草稿，不会自动保存。文件中遗漏的选手不会被删除或清空；失败时暂停，重试跳过本次已成功保存的行。',
+        resultTiming: '列属性在颁奖前可编辑；成绩仅审核通过后可保存。取消后冻结，颁奖任务等待或运行时暂停。整场结束前，读取已保存成绩须开启主办方提前取数。',
+        resultSaving: 'JSON 必须包含 row_type 和 results。点击保存后，先提交有变化的列属性，再逐行保存修改或导入的成绩；失败时停止，重试跳过已成功的步骤。不自动创建参赛者。',
         awardRules: '颁奖与冻结规则',
-        awardTiming: '仅未颁奖且未取消的比赛可在整场结束后颁奖，颁奖前按当前列定义核验已提交成绩。主办方核对已保存成绩后提交后台任务；任务等待或运行时，配置、成绩和参赛者变更暂停。',
-        awardFreeze: '颁奖只使用已保存成绩，未保存的导入草稿不参与。颁奖成功后配置、成绩及参赛者冻结，不能再修改或取消资格；积分预算仍只有管理员可调整。',
-        awardPoints: '站外参赛者参与积分份额计算，但不向账号入账。空比赛或全场原始分为零时也可颁奖，但不发积分。',
+        awardTiming: '整场结束后核对已保存成绩，再提交颁奖任务；最早一小时后执行，等待及运行期间不能继续修改。',
+        awardFreeze: '未保存草稿不参与颁奖。颁奖后成绩和参赛者冻结；只有管理员可调整积分预算。',
         template: '下载 JSON 模板',
         import: '导入 JSON 成绩',
-        importPreview: '导入预览',
+        draft: '编辑草稿',
         table: '表格',
         toggleView: '切换表格/JSON',
-        saveImported: '保存导入成绩',
-        invalidFile: 'JSON 格式、比赛 ID、选手身份或成绩不符合当前定义。',
+        invalidFile: 'JSON 格式、列属性、比赛 ID、选手身份或成绩不符合要求。',
+        invalidDraft: '请检查列定义及单元格的值。',
         savedResults: '已保存成绩',
         award: '颁奖',
-        awardConfirm: '仅使用下方已保存的成绩发放积分，未保存的导入内容不参与。颁奖后成绩和参赛者被冻结。',
+        awardConfirm: '仅使用下方已保存的成绩，未保存草稿不参与。颁奖后成绩和参赛者被冻结。',
     } },
     en: { local: {
-        saveColumns: 'Save column definitions',
-        invalidColumns: 'Check the column definitions.',
+        columnRules: 'Result column editing rules',
+        columnChanges: 'Columns and results share one draft. Renaming a key moves its draft data; deleting a column removes its draft cells. Type changes do not convert values; fix incompatible cells before saving. Players omitted from the draft are not rewritten.',
+        columnLimits: 'At most 20 custom columns. Keys use 1-32 ASCII letters, digits or underscores, must be unique and cannot be reserved. Labels allow 20 characters and cell text 40. Player identities and calculated points are read-only.',
         resultRules: 'Result entry and saving rules',
-        resultTiming: 'Existing participants can receive results after approval and before awards. Cancellation freezes results; a queued or running award task pauses changes. Reading saved results before the tournament ends requires early host data access.',
-        resultFields: 'Result files update existing participants only; they do not register players. Each save fully replaces rank, raw score and custom result data for one player. Rank and raw score are independent; ties and rank gaps are allowed.',
-        resultSaving: 'Imports are unsaved drafts, not automatic saves. Omitted players are not deleted or cleared. A failure pauses saving; retrying skips rows already saved in that import.',
+        resultTiming: 'Columns are editable before awards; results can be saved after approval. Cancellation freezes editing, and queued or running awards pause changes. Reading results before the tournament ends requires early host data access.',
+        resultSaving: 'JSON must include row_type and results. Save submits changed column definitions first, then edited or imported results one row at a time. A failure stops the sequence; retrying skips successful steps. Players are not registered automatically.',
         awardRules: 'Award and freeze rules',
-        awardTiming: 'Awards are available only after the whole tournament ends, provided it has not been awarded or cancelled; submitted results are checked against the current column definitions. The host checks saved results before submitting a background task; queued or running tasks pause configuration, result and participant changes.',
-        awardFreeze: 'Awards use saved results only, excluding unsaved imports. Successful awards freeze configuration, results and participants; edits and disqualification are no longer available. Only administrators can change the point budget.',
-        awardPoints: 'External participants consume a point share without account credit. Empty tournaments or a zero total raw score may still be awarded without distributing points.',
+        awardTiming: 'Review saved results after the whole tournament ends, then request awards. Processing starts no earlier than one hour later; queued or running awards block changes.',
+        awardFreeze: 'Unsaved drafts are excluded. Awards freeze results and participants; only administrators may change the point budget.',
         template: 'Download JSON template',
         import: 'Import JSON results',
-        importPreview: 'Import preview',
+        draft: 'Draft',
         table: 'Table',
         toggleView: 'Switch table/JSON',
-        saveImported: 'Save imported results',
-        invalidFile: 'Invalid JSON, tournament ID, participant identity or result data.',
+        invalidFile: 'Invalid JSON, column definitions, tournament ID, participant identity or result data.',
+        invalidDraft: 'Check the column definitions and cell values.',
         savedResults: 'Saved results',
         award: 'Award',
-        awardConfirm: 'Only the saved results below will be used. Unsaved imports are excluded. Results and participants are frozen after awarding.',
+        awardConfirm: 'Only the saved results below will be used. Unsaved drafts are excluded. Results and participants are frozen after awarding.',
     } },
     es: { local: {
-        saveColumns: 'Guardar definición de columnas',
-        invalidColumns: 'Revisa las definiciones de columnas.',
-        resultRules: 'Reglas para introducir y guardar resultados',
-        resultTiming: 'Se pueden guardar resultados de participantes existentes desde la aprobación hasta premiar. La cancelación los congela; una tarea de premios pendiente o en ejecución pausa los cambios. Leer resultados antes del cierre requiere acceso anticipado del organizador.',
-        resultFields: 'Los archivos solo actualizan participantes existentes; no inscriben jugadores. Cada guardado sustituye puesto, puntuación original y datos personalizados de un jugador. Puesto y puntuación son independientes; se permiten empates y saltos.',
-        resultSaving: 'La importación es un borrador sin guardar. Los jugadores ausentes del archivo no se borran ni se vacían. Un error pausa el guardado; el reintento omite las filas ya guardadas de esa importación.',
+        columnRules: 'Reglas de las columnas de resultados',
+        columnChanges: 'Columnas y resultados comparten un borrador. Cambiar una clave mueve sus datos; eliminar una columna borra sus celdas del borrador. Los tipos no convierten los valores: corrige las celdas incompatibles antes de guardar. No se modifican jugadores omitidos.',
+        columnLimits: 'Como máximo 20 columnas. Claves únicas de 1-32 letras ASCII, números o guiones bajos, sin nombres reservados. Títulos de 20 caracteres y textos de celda de 40. Identidades y puntos calculados son de solo lectura.',
+        resultRules: 'Reglas para guardar resultados',
+        resultTiming: 'Las columnas se editan antes de premiar; los resultados se guardan tras la aprobación. La cancelación y las tareas de premios pendientes o en ejecución bloquean los cambios. Leer antes del cierre requiere acceso anticipado.',
+        resultSaving: 'El JSON debe incluir row_type y results. Se guardan primero las columnas modificadas y después los resultados editados o importados, fila a fila. Un error detiene la secuencia; el reintento omite pasos ya completados. No se crean participantes.',
         awardRules: 'Reglas de premios y congelación',
-        awardTiming: 'Solo se puede premiar al terminar todo el torneo, si aún no se ha premiado ni cancelado; los resultados enviados se validan con las columnas actuales. El organizador revisa los resultados guardados antes de enviar una tarea; mientras esté pendiente o en ejecución se pausan cambios de configuración, resultados y participantes.',
-        awardFreeze: 'Los premios usan solo resultados guardados, sin borradores importados. Tras premiar se congelan configuración, resultados y participantes; no se permiten modificaciones ni descalificaciones. Solo la administración cambia el presupuesto de puntos.',
-        awardPoints: 'Los participantes externos ocupan una parte de los puntos sin recibirlos en una cuenta. Un torneo vacío o con puntuación total cero puede premiarse sin repartir puntos.',
+        awardTiming: 'Revisa los resultados guardados tras finalizar todo el torneo y solicita los premios. Se ejecutan como mínimo una hora después; durante la espera y ejecución no se puede modificar.',
+        awardFreeze: 'Los borradores no guardados no cuentan. Los premios congelan resultados y participantes; solo la administración modifica el presupuesto.',
         template: 'Descargar plantilla JSON',
         import: 'Importar resultados JSON',
-        importPreview: 'Vista previa de la importación',
+        draft: 'Borrador',
         table: 'Tabla',
         toggleView: 'Cambiar tabla/JSON',
-        saveImported: 'Guardar resultados importados',
-        invalidFile: 'JSON, ID del torneo, identidad o resultados no válidos.',
+        invalidFile: 'JSON, columnas, ID del torneo, identidad o resultados no válidos.',
+        invalidDraft: 'Revisa las columnas y los valores de las celdas.',
         savedResults: 'Resultados guardados',
         award: 'Premiar',
-        awardConfirm: 'Solo se usarán los resultados guardados de abajo. Las importaciones sin guardar se excluyen. Resultados y participantes quedan congelados tras premiar.',
+        awardConfirm: 'Solo se usarán los resultados guardados. Los borradores no cuentan. Resultados y participantes quedan congelados tras premiar.',
     } },
 };
 const { t } = useI18n({ messages: i18nMessages });
 </script>
 
 <style scoped>
-.general-column-editor {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    justify-items: start;
-    margin-bottom: 1rem;
-}
-.general-column-editor :deep(.base-table-wrap) {
-    width: 100%;
-}
 .results-toolbar, .result-actions {
     display: flex;
     flex-wrap: wrap;

@@ -40,10 +40,7 @@
             </td>
             <td>{{ row.rank_score }}</td>
             <td v-for="column in columns" :key="column.key" @keydown.stop>
-                <VideoPreviewLink v-if="videoCell(row, column)" :id="videoCell(row, column)!.id" @click.stop>
-                    {{ videoCell(row, column)!.text }}
-                </VideoPreviewLink>
-                <span v-else>{{ text(row, column) }}</span>
+                <ResultCell :value="cell(row, column)" :type="column.type" />
             </td>
             <td v-if="weight !== undefined">
                 {{ generalPoints(weight, row.rank_score, totalRaw) }}
@@ -57,11 +54,11 @@ import { computed, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import ResultCell from './ResultCell.vue';
+
 import BaseTable from '@/components/common/BaseTable.vue';
 import BaseTextButton from '@/components/common/BaseTextButton.vue';
 import PlayerName from '@/components/PlayerName.vue';
-import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
-import { toISODateTimeString } from '@/utils/datetime';
 import type { GeneralParticipant } from '@/utils/generalParticipant';
 import { generalPoints, validGeneralCell } from '@/utils/generalTournament';
 import type { GeneralCell, GeneralColumn } from '@/utils/generalTournament';
@@ -83,17 +80,6 @@ const totalRaw = computed(() => props.rows.reduce((sum, row) => sum + row.rank_s
 function cell(row: GeneralParticipant, column: GeneralColumn): GeneralCell {
     const value = row.row_data[column.key] ?? null;
     return validGeneralCell(value, column.type) ? value : null;
-}
-function videoCell(row: GeneralParticipant, column: GeneralColumn): { id: number; text: string } | undefined {
-    const value = cell(row, column);
-    return value !== null && typeof value === 'object' && 'id' in value ? value : undefined;
-}
-function text(row: GeneralParticipant, column: GeneralColumn): string {
-    const value = cell(row, column);
-    if (value === null) return '--';
-    if (typeof value === 'boolean') return t(value ? 'local.yes' : 'local.no');
-    if (typeof value === 'object') return value.text;
-    return column.type === 'date' ? toISODateTimeString(new Date(value)) : value;
 }
 function sort(key: string) {
     descending.value = sortKey.value === key ? !descending.value : false;

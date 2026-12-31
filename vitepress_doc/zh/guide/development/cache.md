@@ -847,7 +847,9 @@ digraph cache {
 
 General 复用两个 NORMAL hash，不单独缓存 row_data 或名次/原始分。公开报名输出不含 rank、rank_score、row_data；五类自定义成绩通过独立 results 接口读取。General 的 live_update 只开放本场主办方提前取数，不解除录像隐藏。整场导出改为 VideoFullOut 游标分页，返回 total；前端每页间隔至少一秒，每次重新获取，失败丢弃本次部分数据。其他赛种仍只在 AWARDED 公开整场导出。
 
-正常报名及赛后补建复用保存信号：站内创建 TournamentUser、同步用户报名缓存并在创建事务内回填既有录像；站外不进该缓存，不匹配全部无主录像。站内 display_name 在库中为 NULL，报名及成绩 API 仍输出空字符串，不改变缓存结构；父表普通 `(tournament, display_name)` 唯一约束保证同场站外名称唯一，并保留 `(tournament, user)` 约束。名称、描述、赛程、报名形式、个人时长、live_update、allow_arbiter 在审核通过后冻结；NORMAL 的配置修改仅允许列定义，更新比赛缓存，但不读取或重写既有 row_data。成绩单行保存不回填录像、不发积分、不更新 best 或报名缓存。NORMAL 即使已结束也不设 TTL，不通过清缓存公开录像。
+正常报名及赛后补建复用保存信号：站内创建 TournamentUser、同步用户报名缓存并在创建事务内回填既有录像；站外不进该缓存，不匹配全部无主录像。站内 display_name 在库中为 NULL，报名及成绩 API 仍输出空字符串，不改变缓存结构；父表普通 `(tournament, display_name)` 唯一约束保证同场站外名称唯一，并保留 `(tournament, user)` 约束。名称、描述、赛程、报名形式、个人时长、live_update、allow_arbiter 在审核通过后冻结；NORMAL 的配置修改仅允许列定义，提交后更新比赛缓存，但不读取或重写既有 row_data。后端不因删列或改 key 清理、迁移参赛者数据；类型变化不转换既有值，后续成绩保存及颁奖仍按当前列定义校验。成绩单行保存不回填录像、不发积分、不更新 best 或报名缓存。NORMAL 即使已结束也不设 TTL，不通过清缓存公开录像。
+
+前端列与成绩共用一个草稿，通过弹窗编辑，身份与计算积分只读；导入 JSON 必须包含 tournament_id、row_type 和 results。删除列只清理前端当前草稿行中的对应单元格，改 key 也只迁移当前草稿数据，不执行后端全局清理或迁移。整体保存仅在列定义改变时先 POST columns，再串行逐行 POST results，各请求独立提交，失败暂停且不回滚已成功步骤。只有实际经普通 results 接口提交的行才完整替换 rank、rank_score、row_data，未提交或未包含在导入中的参赛者数据库记录保持不变。元数据仍独立保存，文字审查范围及缓存同步方式不变，无新增 API、缓存键或迁移。
 
 allow_arbiter 作为比赛公共布尔属性出现在缓存和 TournamentOut 顶层，只有 General 存数据库字段（默认 False）；GSC/小金羊杯固定 True，竞速/效率固定 False。General 关闭时，注册 Arbiter 标识在绑定前返回 403。AVF 实时 checkin 对原本要查的比赛批量 select_subclasses，并按该属性排除禁用比赛，不为每场单独查库；非 AVF 保持原父表查询。报名回填有 Arbiter FK 时会定向子类检查该属性，必要时额外查询子表，禁用时不读取标识文本、不关联 AVF。禁止的是本场收集，普通录像上传不受影响。
 

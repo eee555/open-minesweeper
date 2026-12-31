@@ -49,14 +49,10 @@ describe('General tournament', () => {
         cy.wait('@generalManualParticipant').its('response.statusCode').should('eq', 200);
         cy.get('[data-cy=general-registered] tbody').extractTableData().should('have.length', 2);
         cy.contains('[data-cy=general-host-tabs] [role=tab]', '结果展示').click();
-        cy.get('[data-cy=general-column-editor]').should('be.visible');
-        cy.get('[aria-label="列标题 1"]').clear();
-        cy.get('[aria-label="列标题 1"]').type('成绩');
-        cy.get('[data-cy=general-columns-save]').click();
-        cy.wait('@generalColumns').its('response.statusCode').should('eq', 200);
-        cy.closeElNotifications();
+        cy.get('[data-cy=general-results-editor]').should('be.visible');
         cy.then(() => {
             const data = { tournament_id: tournamentId,
+                row_type: [{ key: 'result', label: '成绩', type: 'number' }],
                 results: [
                     { user_id: HOST.id, rank: 1, rank_score: 1, row_data: { result: { value: 1, text: '已完成' } } },
                     { user_id: null, display_name: '站外选手', rank: 2, rank_score: 2, row_data: { result: { value: 2, text: '外部成绩' } } },
@@ -67,7 +63,8 @@ describe('General tournament', () => {
         cy.get('[data-cy=general-result-panes] code').should('have.length', 2);
         cy.get('[data-cy=general-results-view]').should('contain.text', 'JSON').click();
         cy.get('@generalSave.all').should('have.length', 0);
-        cy.contains('button', '保存导入成绩').click();
+        cy.get('[data-cy=general-results-save]').click();
+        cy.wait('@generalColumns').its('response.statusCode').should('eq', 200);
         cy.wait(['@generalSave', '@generalSave']);
         cy.get('[data-cy=general-saved-results] tbody').extractTableData().should('deep.equal', [
             ['1', `用户#${HOST.id}`, '1', '已完成', '34'], ['2', '站外选手', '2', '外部成绩', '68'],

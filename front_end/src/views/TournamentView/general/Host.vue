@@ -105,7 +105,6 @@ async function saveColumns(columns: GeneralColumn[]) {
     const info = await setGeneralTournamentColumns(props.tournament.id, columns);
     if (request !== generation) return;
     emit('updated', new Tournament(info));
-    actionSuccessNotification();
 }
 async function addedParticipant(participant: TournamentParticipant) {
     emit('participant', participant);

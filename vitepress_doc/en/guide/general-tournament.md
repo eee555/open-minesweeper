@@ -24,15 +24,22 @@ Registering again does not extend your window or replace the token. Arbiter/AVF 
 
 "Allow host access to data before the tournament ends" affects the host only: **it does not publish live results or replays**. Without it, the host must wait until the tournament ends. After awards, anyone can export data. Failed exports must restart from the beginning.
 
-1. Define and save result columns under "Result display". `key` identifies a JSON property; `label` is only the displayed heading. Types are video, boolean, date, string and number.
-2. Download a JSON template, fill it outside the website, then import it. Compare the import with saved results side by side, switching both between table and JSON.
-3. Choose "Save imported results". Importing alone does not save. A failed row pauses saving; retrying skips rows already saved in that import. Missing players are not deleted or cleared.
+1. Edit columns and results under "Result display", or fill and import the downloaded template. Both use one draft. JSON requires `tournament_id`, `row_type` and `results`. `key` identifies a cell; `label` is its heading. Types are video, boolean, date, string and number.
+2. Use dialogs to edit columns, ranks, raw scores and cells, and compare with saved results. Participant identities and calculated points are read-only.
+3. Save the draft to submit changed columns first, then results one row at a time; unchanged columns are not submitted. Importing and editing alone do not save. Failure pauses saving without undoing successful steps. Missing players are not deleted.
 
 Every row requires `rank`, `rank_score` and `row_data`. Rank allows ties and gaps; `rank_score` is the raw score used to distribute points, independent of rank. Players without submitted results appear last and receive no points. Saving replaces all three fields for that player.
 
 ```json
 {
   "tournament_id": 42,
+  "row_type": [
+    {"key": "best_video", "label": "Best replay", "type": "video"},
+    {"key": "qualified", "label": "Qualified", "type": "boolean"},
+    {"key": "completed_at", "label": "Completed at", "type": "date"},
+    {"key": "note", "label": "Note", "type": "string"},
+    {"key": "total", "label": "Total", "type": "number"}
+  ],
   "results": [
     {
       "user_id": 123,
@@ -50,9 +57,9 @@ Every row requires `rank`, `rank_score` and `row_data`. Rank allows ties and gap
 }
 ```
 
-Define the matching column types before using these `row_data` keys. Empty cells may be omitted or set to `null`. Number cells sort by `value` and display `text`; dates require a timezone. Headings allow 20 characters, cell text 40.
+The `row_data` keys must match columns in `row_type`. Empty cells may be omitted or set to `null`. Number cells sort by `value` and display `text`; dates require a timezone. Headings allow 20 characters, cell text 40.
 
-**Changing columns does not convert or clean existing results.** After changing a key or type, or deleting a column, the host is responsible for correcting and reimporting inconsistent results.
+Renaming a `key` moves its cells only in the **current draft**, without migrating other saved records. Changing type preserves values, which must pass validation for the new type before saving. Changing a label or column order leaves cells intact. **Deleting a column removes cells only from the current draft. Saving updates only submitted result rows; omitted players keep their stored data.**
 
 ## Manual Participants and Removal
 

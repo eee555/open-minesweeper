@@ -24,15 +24,30 @@ Volver a inscribirse no amplía el horario ni cambia el identificador. Arbiter/A
 
 La opción de leer datos antes del cierre solo autoriza al organizador: **no publica resultados ni repeticiones**. Sin ella, debe esperar al final. Tras los premios, cualquiera puede exportar datos. Una exportación fallida debe reiniciarse desde el principio.
 
-1. Define y guarda las columnas en «Visualización de resultados». `key` identifica la propiedad del JSON y `label` solo es el título visible. Tipos: video, boolean, date, string y number.
-2. Descarga la plantilla JSON, rellénala fuera del sitio e impórtala. Compara los datos importados con los resultados guardados en paralelo y alterna ambas vistas entre tabla y JSON.
-3. Guarda los resultados importados. La importación no guarda automáticamente; un error detiene el proceso y el reintento omite las filas ya guardadas. Las filas ausentes no borran resultados.
+1. Edita columnas y resultados en «Visualización de resultados», o rellena e importa la plantilla descargada. Ambos usan un solo borrador. El JSON exige `tournament_id`, `row_type` y `results`. `key` identifica la celda y `label` su título. Tipos: video, boolean, date, string y number.
+2. Usa los diálogos para editar columnas, puestos, puntuaciones originales y celdas, y compara con los resultados guardados. La identidad y los puntos calculados son de solo lectura.
+3. Guarda el borrador: primero se envían las columnas modificadas y después los resultados, fila por fila; las columnas sin cambios no se envían. Importar o editar no guarda automáticamente. Un error detiene el proceso sin deshacer los pasos completados. Los jugadores ausentes no se eliminan.
 
 Cada fila exige `rank`, `rank_score` y `row_data`. El puesto permite empates y saltos; la puntuación original `rank_score` se usa para repartir puntos y es independiente del puesto. Quienes no tengan resultados enviados aparecen al final y no reciben puntos. Cada guardado sustituye los tres campos.
 
+```json
+{
+  "tournament_id": 42,
+  "row_type": [{"key": "total", "label": "Total", "type": "number"}],
+  "results": [
+    {
+      "user_id": 123,
+      "rank": 1,
+      "rank_score": 10,
+      "row_data": {"total": {"value": 12.5, "text": "12.500"}}
+    }
+  ]
+}
+```
+
 Los valores vacíos pueden omitirse o ser `null`. Las fechas deben incluir zona horaria. Las celdas numéricas usan `{value, text}` para ordenar y mostrar; las de video usan `{id, text}`. Los títulos admiten 20 caracteres y el texto de cada celda 40.
 
-Cambiar las columnas **no transforma ni limpia los resultados existentes**. El organizador debe corregirlos y volver a importarlos.
+Cambiar un `key` traslada sus celdas solo en el **borrador actual**, sin migrar otros registros guardados. Cambiar el tipo conserva los valores, que deben superar la validación del nuevo tipo antes de guardar. Cambiar el título o el orden no altera las celdas. **Eliminar una columna solo borra sus celdas del borrador actual. Al guardar solo se actualizan las filas enviadas; los jugadores omitidos conservan sus datos guardados.**
 
 ## Participantes manuales y premios
 
