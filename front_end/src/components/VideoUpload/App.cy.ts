@@ -11,13 +11,13 @@ import { local } from '@/store';
 import { MS_State } from '@/utils/ms_const';
 
 function tableRowError(status: string) {
-    return { '': '', Bv: '', Bvs: '', Status: status, Time: '', Level: '', 'End Time': '', Mode: '', pLuck: '', ThrP: '' };
+    return { '': '', Version: '', Bv: '', Bvs: '', Status: status, Time: '', Level: '', 'End Time': '', Mode: '', pLuck: '', ThrP: '' };
 }
 
 const fixtures = {
     expAvf: {
         filename: 'Exp_FL_35.09_3BV=132_3BVs=3.76_Pu Tian Yi(Hu Bei).avf',
-        tableData: { '': '', Bv: '132', Bvs: '3.762', Status: 'Pass', Time: '35.090', Level: 'Expert', Mode: 'Standard', 'End Time': '2023-10-05 21:25:57', pLuck: '0.080', ThrP: '0.964' },
+        tableData: { '': '', Version: 'Arbiter 0.52.3', Bv: '132', Bvs: '3.762', Status: 'Pass', Time: '35.090', Level: 'Expert', Mode: 'Standard', 'End Time': '2023-10-05 21:25:57', pLuck: '0.080', ThrP: '0.964' },
         response: {
             type: 'success',
             data: {
@@ -28,7 +28,7 @@ const fixtures = {
     },
     expMvf: {
         filename: 'Lin_Jin_Fan_Exp_60.623bv207.mvf',
-        tableData: { '': '', Bv: '207', Bvs: '3.472', Status: 'Need manual approval', Time: '59.620', Level: 'Expert', Mode: 'Standard', 'End Time': '2011-08-03 06:49:03', pLuck: '0.713', ThrP: '1.131' },
+        tableData: { '': '', Version: 'Minesweeper Clone 0.97 beta', Bv: '207', Bvs: '3.472', Status: 'Insufficient input detail', Time: '59.620', Level: 'Expert', Mode: 'Standard', 'End Time': '2011-08-03 06:49:03', pLuck: '0.713', ThrP: '1.131' },
         response: {
             type: 'error',
             object: 'file',
@@ -36,19 +36,19 @@ const fixtures = {
     },
     cusAvf: {
         filename: '4376-Custom-FL-30x24-860.360-357-226m-20220522.avf',
-        tableData: { '': '', Bv: '357', Bvs: '0.415', Status: 'This custom board is currently not supported', Time: '860.360', Level: '24x30/226', Mode: 'Standard', 'End Time': '2022-05-22 23:30:49', pLuck: '3.317', ThrP: '0.707' },
+        tableData: { '': '', Version: 'Arbiter 0.52.3', Bv: '357', Bvs: '0.415', Status: 'This custom board is currently not supported', Time: '860.360', Level: '24x30/226', Mode: 'Standard', 'End Time': '2022-05-22 23:30:49', pLuck: '3.317', ThrP: '0.707' },
     },
     cusEvf8_8_40: {
         filename: 'c_10_129.073_24_0.186_Pu Tian Yi(Hu Bei).evf',
-        tableData: { '': '', Bv: '24', Bvs: '0.186', Status: 'Pass', Time: '129.073', Level: '8x8/40', Mode: 'Lucky', 'End Time': '2026-06-30 19:25:04', pLuck: '6.539', ThrP: '0.381' },
+        tableData: { '': '', Version: '元3.3.1', Bv: '24', Bvs: '0.186', Status: 'Pass', Time: '129.073', Level: '8x8/40', Mode: 'Lucky', 'End Time': '2026-06-30 19:25:04', pLuck: '6.539', ThrP: '0.381' },
     },
     failed: {
         filename: 'c_10_39.832_24_0.477_Pu Tian Yi(Hu Bei)_fail.evf',
-        tableData: { '': '', Bv: '20', Bvs: '0.502', Status: 'Game not finished', Time: '39.832', Level: '8x8/40', Mode: 'Lucky', 'End Time': '2026-07-01 00:34:41', pLuck: '6.872', ThrP: '0.455' },
+        tableData: { '': '', Version: '元3.3.1', Bv: '20', Bvs: '0.502', Status: 'Replay not completed', Time: '39.832', Level: '8x8/40', Mode: 'Lucky', 'End Time': '2026-07-01 00:34:41', pLuck: '6.872', ThrP: '0.455' },
     },
     intRmv: {
         filename: '3819-Time-1616-NF-9469-32-20151031.rmv',
-        tableData: { '': '', Bv: '32', Bvs: '3.379', Status: 'Pass', Time: '9.469', Level: 'Intermediate', Mode: 'Standard', 'End Time': '2015-10-31 22:53:35', pLuck: '0.217', ThrP: '1.000' },
+        tableData: { '': '', Version: 'Vienna Minesweeper - Scoreganizer Client Edition - Release 3.0.2C', Bv: '32', Bvs: '3.379', Status: 'Pass', Time: '9.469', Level: 'Intermediate', Mode: 'Standard', 'End Time': '2015-10-31 22:53:35', pLuck: '0.217', ThrP: '1.000' },
         response: {
             type: 'success',
             object: 'videomodel',
@@ -183,7 +183,7 @@ describe('VideoUpload Component', () => {
                 contents: '@videoFileExpAvf',
                 fileName: 'theSameValidExp.avf',
             }, // 查重
-            { contents: '@videoFileExpMvf', fileName: 'exp.mvf' }, // 高级, needApprove
+            { contents: '@videoFileExpMvf', fileName: 'exp.mvf' }, // 高级, insufficientDetail
         ], { force: true });
 
         cy.get('table:visible');
@@ -284,7 +284,7 @@ describe('VideoUpload Component', () => {
         cy.get('table:visible').getTable().should((tableData) => {
             expect(tableData.length).to.equal(4);
             expect(tableData[0]).to.deep.equal({ ...fixtures.expAvf.tableData, Status: 'Success' });
-            expect(tableData[1]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'New identifier' });
+            expect(tableData[1]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'Uploaded successfully (new identifier)' });
             expect(tableData[2]).to.deep.equal(fixtures.cusAvf.tableData);
             expect(tableData[3]).to.deep.equal({ ...fixtures.expMvf.tableData, Status: 'Video already exists' });
         });
@@ -362,9 +362,34 @@ describe('VideoUpload Component', () => {
         cy.contains('Uploading').should('not.exist');
         cy.get('table:visible').getTable().should((tableData) => {
             expect(tableData.length).to.equal(1);
-            expect(tableData[0]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'New identifier' });
+            expect(tableData[0]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'Uploaded successfully (new identifier)' });
         });
     });
+
+    for (const [filename, version, status, state, uploadedStatus] of [
+        ['0.3.1_B_0.000_1_Anonymous.evf', 'Vibiter 0.3.1', 'Insufficient input detail', MS_State.Plain, 'Need manual approval'],
+        ['b_0_4.514_10_2.215_AOS.evf', '元3.3.4', 'Suspected speed-up', MS_State.Frozen, 'Fail'],
+    ] as const) {
+        it(`skips automatic upload and allows manual submission for ${filename}`, () => {
+            local.value.autoUploadAfterParse = true;
+            cy.intercept('POST', '/api/common/uploadvideo', {
+                body: { type: 'success', object: 'videomodel', category: 'upload', data: { id: 17, state } },
+            }).as('manualUpload');
+            cy.mount(App, mountOptions({ canSubmitReplays: true }));
+            cy.fixture(filename, 'binary').then((content) => {
+                cy.get('input[type=file]').selectFile({ contents: binaryStringToUint8Array(content), fileName: filename }, { force: true });
+            });
+            cy.contains('table:visible tbody td', status).should('be.visible').and('have.class', 'text-warning');
+            cy.get('table:visible').getTable().should((rows) => {
+                expect(rows[0]).to.include({ Version: version, Status: status });
+            });
+            cy.get('@manualUpload.all').should('have.length', 0);
+            cy.get('table:visible tbody .checkbox-input').first().check();
+            cy.contains('button', 'Upload').click();
+            cy.wait('@manualUpload');
+            cy.contains('table:visible tbody td', uploadedStatus).should('be.visible');
+        });
+    }
 
     it('Auto-upload after parse', () => {
         mockUploadResponse();
@@ -384,7 +409,7 @@ describe('VideoUpload Component', () => {
         cy.get('table:visible').getTable().should((tableData) => {
             expect(tableData.length).to.equal(2);
             expect(tableData[0]).to.deep.equal({ ...fixtures.expAvf.tableData, Status: 'Success' });
-            expect(tableData[1]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'New identifier' });
+            expect(tableData[1]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'Uploaded successfully (new identifier)' });
         });
     });
 
@@ -405,7 +430,7 @@ describe('VideoUpload Component', () => {
         cy.contains('Parsing files').should('not.exist');
         cy.get('table:visible').getTable().should((tableData) => {
             expect(tableData.length).to.equal(1);
-            expect(tableData[0]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'New identifier' });
+            expect(tableData[0]).to.deep.equal({ ...fixtures.intRmv.tableData, Status: 'Uploaded successfully (new identifier)' });
         });
     });
 });

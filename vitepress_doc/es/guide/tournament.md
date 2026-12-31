@@ -58,6 +58,8 @@ La subida automática requiere un navegador que soporte el acceso a carpetas. Du
 
 Al seleccionar por primera vez una carpeta, elige si subir solo repeticiones nuevas o también procesar las existentes. Mantén la página del torneo abierta; la subida automática se detiene cuando abandonas la página.
 
+Las versiones no compatibles o caducadas y las advertencias que requieren revisión se omiten en la subida automática. Puedes seleccionar estas repeticiones para subirlas manualmente desde tu perfil. Los errores de estado en rojo y los modos no compatibles impiden la subida.
+
 ### Torneos Semanales
 
 1. Todas las repeticiones de torneo: incluye tu [identificador de torneo](./identifier.md#tournament-token). No se soporta AVF.

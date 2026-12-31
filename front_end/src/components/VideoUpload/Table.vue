@@ -1,6 +1,6 @@
 <template>
     <div v-if="data.length > 0" class="upload-table">
-        <BaseTable :empty="pageRows.length === 0" :empty-text="t('local.empty')" :column-count="12" data-cy="upload-table">
+        <BaseTable :empty="pageRows.length === 0" :empty-text="t('local.empty')" :column-count="13" data-cy="upload-table">
             <template #columns>
                 <col class="upload-col-action"><col class="upload-col-action"><col class="upload-col-software">
             </template>
@@ -52,7 +52,12 @@
                     <td class="table-col-center upload-col-software">
                         <SoftwareIcon v-if="row.stat" :software="row.stat.software" />
                     </td>
-                    <td>{{ t(`local.${row.status}`) }}</td>
+                    <td>
+                        <span class="upload-version" :class="versionClass(row)" :title="versionTitle(row) ?? row.stat?.version">{{ row.stat?.version }}</span>
+                    </td>
+                    <td :class="statusClass(row)">
+                        {{ t(`local.${row.status}`) }}
+                    </td>
                     <td class="table-col-datetime">
                         {{ formatEndTime(row.stat) }}
                     </td>
@@ -60,7 +65,9 @@
                         {{ row.stat ? formatLevel(row.stat.level) : '' }}
                     </td>
                     <td class="table-col-mode">
-                        {{ row.stat ? t(`mode.code${row.stat.mode}`) : '' }}
+                        <span :class="{ 'text-danger': row.details?.includes('ModeNotAllowed') }" :title="row.details?.includes('ModeNotAllowed') ? t('local.modeNotAllowed') : undefined">
+                            {{ row.stat ? t(`mode.code${row.stat.mode}`) : '' }}
+                        </span>
                     </td>
                     <td class="table-col-number">
                         {{ row.stat ? row.stat.displayStat('time') : '' }}
@@ -79,7 +86,7 @@
                     </td>
                 </tr>
                 <tr v-if="expandedRows.includes(row.hash)" class="upload-expansion" data-cy="upload-expansion">
-                    <td :colspan="12">
+                    <td :colspan="13">
                         <div class="description-layout">
                             <dl class="descriptions">
                                 <div class="description-item description-wide">
@@ -148,6 +155,7 @@
 <script setup lang="ts">
 import '@/styles/cards.css';
 import '@/styles/descriptions.css';
+import '@/styles/text.css';
 import type { PropType } from 'vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -156,7 +164,7 @@ import { Tippy } from 'vue-tippy';
 import type { UploadFilterField, UploadFilters, UploadSortField } from './uploadTableData';
 import { createUploadFilters, filterUploadTable, sliceUploadTable, sortUploadTable } from './uploadTableData';
 import type { UploadEntry } from './utils';
-import { UploadStatus } from './utils';
+import { UploadStatus, uploadStatusType } from './utils';
 
 import BaseButton from '@/components/common/BaseButton.vue';
 import BaseListbox from '@/components/common/BaseListbox.vue';
@@ -168,6 +176,7 @@ import SoftwareIcon from '@/components/widgets/SoftwareIcon.vue';
 import { CustomLevel } from '@/utils/customlevel';
 import { toISODateTimeString } from '@/utils/datetime';
 import { MS_Levels, MS_Mode } from '@/utils/ms_const';
+import { videoVersionIssue } from '@/utils/videoValidity';
 
 interface UploadFilterOption {
     value: string;
@@ -259,6 +268,23 @@ function formatStat(stat: UploadEntry['stat'], field: 'pluck' | 'thrp'): string 
     return Number.isFinite(stat[field]) ? stat.displayStat(field) : '—';
 }
 
+function versionClass(row: UploadEntry): string | undefined {
+    const issue = videoVersionIssue(row.details ?? []);
+    if (issue === 'unknownSoftware') return 'text-danger';
+    if (issue === 'timeOutOfPeriod') return 'text-warning';
+    return undefined;
+}
+
+function versionTitle(row: UploadEntry): string | undefined {
+    const issue = videoVersionIssue(row.details ?? []);
+    return issue === undefined ? undefined : t(`local.${issue}`);
+}
+
+function statusClass(row: UploadEntry): string | undefined {
+    const type = uploadStatusType(row.status);
+    return type === undefined ? undefined : `text-${type}`;
+}
+
 function toggleSort(field: UploadSortField) {
     const active = sortField.value === field;
     sortField.value = field;
@@ -304,9 +330,23 @@ const i18nMessages = {
         fileext: '无法识别的文件类型',
         filename: '文件名超过了100字节',
         filesize: '文件大小超过了5MB',
-        identifier: '新标识',
-        incomplete: '游戏未完成',
-        mode: '暂不支持此模式',
+        identifier: '上传成功（新标识）',
+        unknownSoftware: '不支持的版本',
+        timeOutOfPeriod: '版本已失效',
+        modeNotAllowed: '不支持的模式',
+        translated: '非原生录像',
+        testChecksum: '未通过校验',
+        unfair: '作弊模式',
+        notCompleted: '录像未完成',
+        invalidEventTiming: '录像损坏或无法解析',
+        roboticMoves: '疑似AI',
+        medianHoldTooShort: '疑似加速',
+        tooManyUltraShortClicks: '请检查鼠标微动',
+        insufficientDetail: '操作细节不足',
+        insufficientTraceData: '操作细节不足',
+        suspectLowEntropyTrace: '操作细节不足',
+        suspectMedianHold: '疑似加速',
+        suspectUltraShortClicks: '请检查鼠标微动',
         needApprove: '需要人工审核',
         parse: '录像解析失败',
         pass: '通过',
@@ -332,9 +372,23 @@ const i18nMessages = {
         fileext: 'Invalid file extension',
         filename: 'File name exceeds 100 bytes',
         filesize: 'File size exceeds 5MB',
-        identifier: 'New identifier',
-        incomplete: 'Game not finished',
-        mode: 'Unsupported game mode',
+        identifier: 'Uploaded successfully (new identifier)',
+        unknownSoftware: 'Unsupported version',
+        timeOutOfPeriod: 'Version expired',
+        modeNotAllowed: 'Unsupported mode',
+        translated: 'Non-native replay',
+        testChecksum: 'Verification failed',
+        unfair: 'Cheat mode',
+        notCompleted: 'Replay not completed',
+        invalidEventTiming: 'Replay corrupted or cannot be parsed',
+        roboticMoves: 'Suspected AI',
+        medianHoldTooShort: 'Suspected speed-up',
+        tooManyUltraShortClicks: 'Check mouse switches',
+        insufficientDetail: 'Insufficient input detail',
+        insufficientTraceData: 'Insufficient input detail',
+        suspectLowEntropyTrace: 'Insufficient input detail',
+        suspectMedianHold: 'Suspected speed-up',
+        suspectUltraShortClicks: 'Check mouse switches',
         needApprove: 'Need manual approval',
         parse: 'Cannot parse the file',
         pass: 'Pass',
@@ -360,9 +414,23 @@ const i18nMessages = {
         fileext: 'Extensión de archivo inválida',
         filename: 'Nombre de archivo excede los 100 bytes',
         filesize: 'Tamaño del archivo excede los 5 MB',
-        identifier: 'Nuevo identificador',
-        incomplete: 'Juego no finalizado',
-        mode: 'Modo de juego no soportado',
+        identifier: 'Subida completada (nuevo identificador)',
+        unknownSoftware: 'Versión no compatible',
+        timeOutOfPeriod: 'Versión caducada',
+        modeNotAllowed: 'Modo no compatible',
+        translated: 'Repetición no nativa',
+        testChecksum: 'Verificación fallida',
+        unfair: 'Modo de trampas',
+        notCompleted: 'Repetición sin completar',
+        invalidEventTiming: 'Repetición dañada o imposible de analizar',
+        roboticMoves: 'Posible uso de IA',
+        medianHoldTooShort: 'Posible aceleración',
+        tooManyUltraShortClicks: 'Revisa los interruptores del ratón',
+        insufficientDetail: 'Detalles de acciones insuficientes',
+        insufficientTraceData: 'Detalles de acciones insuficientes',
+        suspectLowEntropyTrace: 'Detalles de acciones insuficientes',
+        suspectMedianHold: 'Posible aceleración',
+        suspectUltraShortClicks: 'Revisa los interruptores del ratón',
         needApprove: 'Requiere aprobación manual',
         parse: 'No se puede interpretar el archivo',
         pass: 'Aprobado',
@@ -396,6 +464,7 @@ function formatLevel(level: string | CustomLevel): string {
 }
 
 const columns = computed<UploadColumn[]>(() => [
+    { key: 'version', label: t('software.version'), cellClass: '', sortField: null, filterField: null, filterLabel: '', options: [] },
     { key: 'status', label: t('prop.status'), cellClass: '', sortField: null, filterField: 'status', filterLabel: t('local.filterStatus'), options: UploadStatus.map((status) => ({ value: status, label: t(`local.${status}`) })) },
     { key: 'end-time', label: t('prop.end_time'), cellClass: 'table-col-datetime', sortField: 'stat.end_time', filterField: null, filterLabel: '', options: [] },
     { key: 'level', label: t('prop.level'), cellClass: 'table-col-mode', sortField: null, filterField: 'stat.level', filterLabel: t('local.filterLevel'), options: MS_Levels.map((level) => ({ value: level, label: formatLevel(level) })) },
@@ -409,6 +478,14 @@ const columns = computed<UploadColumn[]>(() => [
 </script>
 
 <style scoped>
+.upload-version {
+    display: inline-block;
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .upload-table .upload-icon-button {
     color: inherit;
     font: inherit;

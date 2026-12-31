@@ -42,16 +42,16 @@ describe('<VideoUpload Table /> icon buttons', () => {
     it('groups column text, its sort icon and its filter icon in one VideoList-style head', () => {
         mountTable();
         const head = `${TABLE} thead`;
-        cy.get(`${head} .upload-head`).should('have.length', 9).and('have.css', 'display', 'inline-flex').and('have.css', 'gap', '2px');
+        cy.get(`${head} .upload-head`).should('have.length', 10).and('have.css', 'display', 'inline-flex').and('have.css', 'gap', '2px');
         cy.get(`${head} [data-cy=sort-end-time]`).should('contain.text', 'End Time').find('i').should('have.class', 'upload-head__sort-icon');
-        cy.get(`${head} th`).eq(4).should('have.text', 'End Time');
-        cy.get(`${head} th`).eq(3).find('.upload-head > span').should('have.text', 'Status');
+        cy.get(`${head} th`).eq(5).should('have.text', 'End Time');
+        cy.get(`${head} th`).eq(4).find('.upload-head > span').should('have.text', 'Status');
         cy.get(`${head} [data-cy=filter-status-trigger]`).closest('.upload-head').should('exist');
     });
 
     it('scales header icons from the header font and dims inactive sort icons', () => {
         mountTable();
-        cy.get(`${TABLE} thead th`).eq(3).then(($th) => {
+        cy.get(`${TABLE} thead th`).eq(4).then(($th) => {
             const headerFontSize = $th.css('font-size');
             const headerColor = $th.css('color');
             const iconFontSize = parseFloat(headerFontSize) * 0.75;
@@ -85,6 +85,29 @@ describe('<VideoUpload Table /> icon buttons', () => {
                 cy.get(`${TABLE} tbody [data-cy=expand-row] .pi`).first().should('have.css', 'font-size', headerFontSize).and('have.css', 'color', cellColor);
             });
         });
+    });
+});
+
+describe('<VideoUpload Table /> validity feedback', () => {
+    it('marks versions and modes independently from the prioritized status', () => {
+        const stat = (version: string) => new VideoAbstract({ level: 'b', mode: '00', software: 'v', version, timems: 1000, bv: 1 });
+        const data: UploadEntry[] = [
+            { hash: 'unknown', file: new File([], 'unknown.evf'), status: 'pass', stat: stat('Vibiter future'), details: ['UnknownSoftware'] },
+            { hash: 'expired', file: new File([], 'expired.evf'), status: 'suspectMedianHold', stat: stat('Vibiter old'), details: ['TimeOutOfPeriod', 'SuspectMedianHold'] },
+            { hash: 'mode', file: new File([], 'mode.evf'), status: 'translated', stat: stat('Vibiter 0.5.1'), details: ['ModeNotAllowed', 'Translated'] },
+            { hash: 'detail', file: new File([], 'detail.evf'), status: 'insufficientDetail', stat: stat('Vibiter 0.5.1'), details: ['InsufficientDetail'] },
+        ];
+        cy.mount(Table, { props: { data }, global: { plugins: [i18n] } });
+        cy.get(TABLE).getTable().should((rows) => {
+            expect(rows.map((row) => [row.Version, row.Status])).to.deep.equal([
+                ['Vibiter future', 'Pass'], ['Vibiter old', 'Suspected speed-up'], ['Vibiter 0.5.1', 'Non-native replay'], ['Vibiter 0.5.1', 'Insufficient input detail'],
+            ]);
+        });
+        cy.get(`${TABLE} tbody .upload-version`).eq(0).should('have.class', 'text-danger').and('have.attr', 'title', 'Unsupported version');
+        cy.get(`${TABLE} tbody .upload-version`).eq(1).should('have.class', 'text-warning').and('have.attr', 'title', 'Version expired');
+        cy.get(`${TABLE} tbody tr`).eq(2).find('td').eq(4).should('have.class', 'text-danger');
+        cy.get(`${TABLE} tbody tr`).eq(2).find('.table-col-mode span').should('have.class', 'text-danger').and('have.attr', 'title', 'Unsupported mode');
+        cy.get(`${TABLE} tbody tr`).eq(3).find('td').eq(4).should('have.class', 'text-warning');
     });
 });
 

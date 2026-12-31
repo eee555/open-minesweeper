@@ -1,5 +1,10 @@
 # Analyzer 更新记录 / Analyzer changelog
 
+## 0.4.1 — 2026-12-31
+
+- 升级录像解析依赖 ms-toollib 至 1.6.11，修正 AVF 完成后的公平性与官方标志。
+- Upgrade the replay parsing dependency ms-toollib to 1.6.11, correcting AVF fairness and official flags after completion.
+
 ## 0.4.0 — 2026-12-27
 
 - 升级录像解析依赖 ms-toollib 至 1.6.10，支持 Vibiter 0.3.0、0.3.1、0.5.0 和 0.5.1 的 EVF 录像。
