@@ -153,6 +153,7 @@ def initialize_local_data(root, admin_password, user_password, *, stdout, create
     call_command('rebuild_pb_ranks', stdout=stdout)  # 末尾统一重建 PB 衍生三大榜
     call_command('rebuild_top_ranks', stdout=stdout)
     call_command('rebuild_eff_ranks', stdout=stdout)
+    call_command('rebuild_eff_ranks', ranking_name='thrp_rkc', stdout=stdout)
     call_command('rebuild_eff_ranks', ranking_name='nf_ioe', stdout=stdout)
     call_command('rebuild_eff_ranks', ranking_name='tpe', stdout=stdout)
     call_command('rebuild_eff_ranks', ranking_name='path', stdout=stdout)

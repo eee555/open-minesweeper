@@ -4,23 +4,23 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.db import transaction
-from django.test import override_settings, SimpleTestCase, TestCase
+from django.test import override_settings, SimpleTestCase
 from django.utils import timezone
 
 from config.text_choices import MS_TextChoices, Tournament_TextChoices
 from identifier.models import Identifier
 from identifier.services import bind_identifier, unbind_identifier
-from msuser.models import UserMS
 from tournament.models import Tournament
 from tournament.services import reveal_videos_for_tournament
-from userprofile.models import UserProfile
 from videomanager.models import ExpandVideoModel, VideoModel
 from .cache import ThrpRankingCache
 from .services import rebuild_player_record
-from .utils import empty_record, encode_score, EPOCH, RANK_STATS, record_scores, SCORE_TIME_FACTOR
+from .test_helpers import ThrpTestCase
+from .utils import encode_score, EPOCH, RANK_STATS, record_scores, SCORE_TIME_FACTOR
 from ..cache import cache
 from ..nf_ioe.cache import NFIOERankingCache
 from ..services import add_videos_to_eff_ranks
+from ..thrp_rkc.cache import ThrpRKCRankingCache
 
 
 class ThrpScoreTests(SimpleTestCase):
@@ -35,41 +35,15 @@ class ThrpScoreTests(SimpleTestCase):
         self.assertLess(encode_score(1.000001, last), encode_score(1, first))
         self.assertLess(encode_score(1, first), encode_score(1, last))
         self.assertNotEqual(encode_score(1000 / 999, first), encode_score(1001 / 1000, first))
-        record = empty_record()
+        record = dict.fromkeys(ThrpRankingCache.record_fields)
         record['b'] = {'value': 1.0000004, 'video_id': 1, 'upload_time': first}
         record['i'] = {'value': 1.0000004, 'video_id': 2, 'upload_time': last}
         self.assertEqual(record_scores(record)['sum'], encode_score(2.0000008, last))
-        self.assertEqual(record_scores(empty_record()), dict.fromkeys(RANK_STATS))
+        self.assertEqual(record_scores(dict.fromkeys(ThrpRankingCache.record_fields)), dict.fromkeys(RANK_STATS))
 
 
 @override_settings(RATELIMIT_ENABLE=False)
-class ThrpRankingTests(TestCase):
-    def setUp(self):
-        self.ranking = ThrpRankingCache()
-        self.ranking.flush()
-        self.addCleanup(self.ranking.flush)
-        self.user = self.create_user('eff')
-
-    def create_user(self, name):
-        return UserProfile.objects.create_user(username=name, email=f'{name}@example.com', userms=UserMS.objects.create())
-
-    def create_video(self, **kwargs):
-        fields = {'player': self.user, 'video': ExpandVideoModel.objects.create(identifier='eff'), 'file': 'videos/eff.evf', 'software': 'e', 'state': MS_TextChoices.State.OFFICIAL, 'level': 'b', 'mode': MS_TextChoices.Mode.STD, 'bv': 2, 'timems': 1000, 'left_ce': 2, 'right_ce': 0, 'flag': 0, 'double_ce': 0}
-        fields.update(kwargs)
-        with self.captureOnCommitCallbacks(execute=True):
-            return VideoModel.objects.create(**fields)
-
-    def save_video(self, video, **fields):
-        for name, value in fields.items():
-            setattr(video, name, value)
-        with self.captureOnCommitCallbacks(execute=True):
-            video.save(update_fields=fields)
-
-    def record(self, player=None):
-        response = self.client.get(f'/api/effranking/thrp/player/{(player or self.user).id}')
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()
-
+class ThrpRankingTests(ThrpTestCase):
     def test_admission_partial_totals_and_standard_includes_nf(self):
         first = self.create_video(bv=1, left_ce=1)
         self.create_video(bv=2, left_ce=1, right_ce=1)
@@ -149,13 +123,15 @@ class ThrpRankingTests(TestCase):
         self.assertIsNone(self.record(other)['e'])
         self.assertIsNone(self.record(other)['e_nf'])
 
-    def test_bulk_identifier_and_tournament_update_both_efficiency_ranks(self):
+    def test_bulk_identifier_and_tournament_update_standard_rkc_and_nf_ioe(self):
         ioe_ranking = NFIOERankingCache()
+        rkc_ranking = ThrpRKCRankingCache()
         ioe_ranking.flush()
         self.addCleanup(ioe_ranking.flush)
         identifier = Identifier.objects.create(identifier='eff', safe=True)
         clicks = {'left': 2, 'right': 0, 'double': 0}
         video = self.create_video(state=MS_TextChoices.State.IDENTIFIER, **clicks)
+        rkc = self.create_video(mode=MS_TextChoices.Mode.RKC, state=MS_TextChoices.State.IDENTIFIER)
         first_nf = self.create_video(level='e', state=MS_TextChoices.State.IDENTIFIER, **clicks)
         second_nf = self.create_video(level='e', state=MS_TextChoices.State.IDENTIFIER, timems=100, **clicks)
         self.assertIsNone(self.record()['b'])
@@ -164,6 +140,7 @@ class ThrpRankingTests(TestCase):
         self.assertEqual(self.record()['b']['video_id'], video.id)
         self.assertEqual(self.record()['e_nf']['video_ids'], [first_nf.id, second_nf.id])
         self.assertEqual(ioe_ranking.get_player(self.user.id)['e']['video_id'], second_nf.id)
+        self.assertEqual(rkc_ranking.get_player(self.user.id)['b']['video_id'], rkc.id)
         with self.captureOnCommitCallbacks(execute=True):
             add_videos_to_eff_ranks(VideoModel.objects.filter(pk__in=[first_nf.pk, second_nf.pk]))
         self.assertEqual(self.record()['e_nf']['video_ids'], [first_nf.id, second_nf.id])
@@ -173,14 +150,17 @@ class ThrpRankingTests(TestCase):
         self.assertIsNone(self.record()['b'])
         self.assertIsNone(self.record()['e_nf'])
         self.assertEqual(ioe_ranking.get_player(self.user.id)['ranks'], dict.fromkeys(('b', 'i', 'e', 'sum')))
+        self.assertIsNone(rkc_ranking.get_player(self.user.id)['b'])
         hidden = self.create_video(level='e', ongoing_tournament=True, **clicks)
+        rkc_hidden = self.create_video(mode=MS_TextChoices.Mode.RKC, level='e', ongoing_tournament=True)
         tournament = Tournament.objects.create(state=Tournament_TextChoices.State.AWARDED)
-        tournament.videos.add(hidden)
+        tournament.videos.add(hidden, rkc_hidden)
         with self.captureOnCommitCallbacks(execute=True):
-            self.assertEqual(reveal_videos_for_tournament(tournament), 1)
+            self.assertEqual(reveal_videos_for_tournament(tournament), 2)
         self.assertEqual(self.record()['e']['video_id'], hidden.id)
         self.assertEqual(self.record()['e_nf']['video_ids'], [hidden.id])
         self.assertEqual(ioe_ranking.get_player(self.user.id)['e']['video_id'], hidden.id)
+        self.assertEqual(rkc_ranking.get_player(self.user.id)['e']['video_id'], rkc_hidden.id)
 
     def test_admin_repairs_only_selected_record_and_sum_uses_cache(self):
         video = self.create_video()

@@ -288,9 +288,16 @@ describe('<NewsQueue />', () => {
                 old: null,
                 new: { value: 1.0, video_id: 401, rank: 1, count: 1, timems: null },
             },
+        }, {
+            id: 'eff-rkc-en',
+            occurred_at: 1_000_000,
+            player_id: 9,
+            category: 'eff',
+            payload: { field: 'thrp_rkc:i', old: null, new: { value: 1.3, video_id: 402, rank: 1, count: null, timems: null } },
         }];
         mountNews(events);
-        cy.get('[data-cy=news-eff]').should('contain.text', 'set their first ThrP Expert NF record: 1.000(1)');
+        cy.get('[data-cy=news-eff]').eq(0).should('contain.text', 'set their first ThrP Expert NF record: 1.000(1)');
+        cy.get('[data-cy=news-eff]').eq(1).should('contain.text', 'set their first Lucky ThrP Intermediate record: 1.300(1)');
     });
 
     it('labels Path metrics and sums without NF IOE formatting and preserves zero', () => {

@@ -37,6 +37,15 @@ describe('<RankingRepair /> efficiency rankings', () => {
         });
         cy.get('output').should('contain.text', 'Expert NF 1 x 3').and('contain.text', 'video ID 8003');
         cy.closeElNotifications();
+        cy.intercept('POST', '/api/effranking/thrp_rkc/admin/rebuild_record', { player_id: 42, b: { value: 1.5, video_id: 9003, upload_time: '2026-10-19T12:00:00Z' }, i: null, e: null }).as('rkcRepair');
+        cy.get('select[aria-label="Ranking"]').select('thrp_rkc');
+        cy.get('select[aria-label="Statistic"] option').should('have.length', 4);
+        cy.get('.ranking-repair button[type=submit]').click();
+        cy.wait('@rkcRepair').its('request.body').should((body: string) => {
+            expect(Object.fromEntries(new URLSearchParams(body))).to.deep.equal({ player_id: '42', stat: 'b' });
+        });
+        cy.get('output').should('contain.text', 'Beginner 1.500').and('contain.text', 'video ID 9003');
+        cy.closeElNotifications();
         cy.intercept('POST', '/api/effranking/nf_ioe/admin/rebuild_record', {
             player_id: 42, b: { value: 1, video_id: 9001, timems: 500 }, i: null, e: null,
         }).as('ioeRepair');

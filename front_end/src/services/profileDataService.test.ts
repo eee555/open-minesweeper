@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchNFIOERecord } from './nfIOERankingService';
-import { fetchProfileNFIOERecord, fetchProfileSaoleiRecords, fetchProfileThrpRecord, fetchProfileTPERecord, invalidateProfileData, profileDataRevision } from './profileDataService';
+import { fetchProfileNFIOERecord, fetchProfileSaoleiRecords, fetchProfileThrpRecord, fetchProfileThrpRKCRecord, fetchProfileTPERecord, invalidateProfileData, profileDataRevision } from './profileDataService';
 import { fetchSaoleiRecords } from './saoleiRankingService';
 import type { SaoleiPlayerRecord, SaoleiRankingName } from './saoleiRankingService';
 import { fetchThrpRecord } from './thrpRankingService';
+import { fetchThrpRKCRecord } from './thrpRKCRankingService';
 import { fetchTPERecord } from './tpeRankingService';
 
 vi.mock('./saoleiRankingService', () => ({ fetchSaoleiRecords: vi.fn() }));
 vi.mock('./thrpRankingService', () => ({ fetchThrpRecord: vi.fn() }));
+vi.mock('./thrpRKCRankingService', () => ({ fetchThrpRKCRecord: vi.fn() }));
 vi.mock('./tpeRankingService', () => ({ fetchTPERecord: vi.fn() }));
 vi.mock('./nfIOERankingService', () => ({ fetchNFIOERecord: vi.fn() }));
 
@@ -23,22 +25,29 @@ describe('profile record cache', () => {
         vi.mocked(fetchSaoleiRecords).mockResolvedValue(data);
         const thrp = { player_id: 42, b: null, i: null, e: null, e_nf: null, ranks: { b: null, i: null, e: null, sum: null, e_nf: null } };
         vi.mocked(fetchThrpRecord).mockResolvedValue(thrp);
+        const rkc = { player_id: 42, b: null, i: null, e: null, ranks: { b: null, i: null, e: null, sum: null } };
+        vi.mocked(fetchThrpRKCRecord).mockResolvedValue(rkc);
         const tpe = { player_id: 42, i: null, i2: null, i3: null, e: null, e2: null, e3: null, ranks: { i: null, i2: null, i3: null, e: null, e2: null, e3: null, sum: null, sum2: null, sum3: null } };
         vi.mocked(fetchTPERecord).mockResolvedValue(tpe);
         const nfIOE = { player_id: 42, b: null, i: null, e: null, ranks: { b: null, i: null, e: null, sum: null } };
         vi.mocked(fetchNFIOERecord).mockResolvedValue(nfIOE);
         const first = fetchProfileSaoleiRecords(42);
         const firstThrp = fetchProfileThrpRecord(42);
+        const firstRKC = fetchProfileThrpRKCRecord(42);
         const firstTPE = fetchProfileTPERecord(42);
         const firstNFIOE = fetchProfileNFIOERecord(42);
         expect(fetchProfileSaoleiRecords(42)).toBe(first);
         expect(fetchProfileThrpRecord(42)).toBe(firstThrp);
+        expect(fetchProfileThrpRKCRecord(42)).toBe(firstRKC);
         expect(fetchProfileTPERecord(42)).toBe(firstTPE);
         expect(fetchProfileNFIOERecord(42)).toBe(firstNFIOE);
         await first;
         await firstThrp;
         expect(await fetchProfileSaoleiRecords(42)).toBe(data);
         expect(await fetchProfileThrpRecord(42)).toBe(thrp);
+        expect(await firstRKC).toBe(rkc);
+        expect(await fetchProfileThrpRKCRecord(42)).toBe(rkc);
+        expect(fetchThrpRKCRecord).toHaveBeenCalledTimes(1);
         expect(await firstTPE).toBe(tpe);
         expect(await fetchProfileTPERecord(42)).toBe(tpe);
         expect(await firstNFIOE).toBe(nfIOE);
@@ -54,10 +63,12 @@ describe('profile record cache', () => {
         expect(fetchThrpRecord).toHaveBeenCalledTimes(1);
         await fetchProfileSaoleiRecords(42);
         await fetchProfileThrpRecord(42);
+        await fetchProfileThrpRKCRecord(42);
         await fetchProfileTPERecord(42);
         await fetchProfileNFIOERecord(42);
         expect(fetchSaoleiRecords).toHaveBeenCalledTimes(2);
         expect(fetchThrpRecord).toHaveBeenCalledTimes(2);
+        expect(fetchThrpRKCRecord).toHaveBeenCalledTimes(2);
         expect(fetchTPERecord).toHaveBeenCalledTimes(2);
         expect(fetchNFIOERecord).toHaveBeenCalledTimes(2);
     });

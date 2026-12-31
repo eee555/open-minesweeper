@@ -63,6 +63,28 @@ describe('Thrp efficiency ranking', () => {
         cy.wrap(router).its('currentRoute.value.query.sort').should('equal', 'e_nf');
     });
 
+    it('selects Lucky Thrp through a deep link and switches back to the standard ranking', () => {
+        cy.mockPlayerNameFallback();
+        const player = { player_id: 42, b: { value: 1.25, video_id: 8001, upload_time: '2026-10-19T12:00:00Z' }, i: null, e: null };
+        cy.intercept('GET', '**/api/effranking/thrp_rkc/rank*', { count: 1, players: [player] }).as('rkc');
+        cy.intercept('GET', '**/api/effranking/thrp/rank*', { count: 0, players: [] }).as('standard');
+        const router = mountRanking('/ranking/efficiency/thrp-rkc?sort=e_nf&page_size=50');
+        cy.wait('@rkc').its('request.query').should('include', { stat: 'sum', start: '0', end: '50' });
+        cy.get('.efficiency-selector').should('have.value', 'thrp_rkc');
+        cy.get('.thrp-ranking-table tbody').extractTableData().should((rows) => {
+            expect(rows[0]?.slice(2)).to.deep.equal(['1.250', '--', '--', '1.250']);
+        });
+        cy.get('.thrp-ranking-table thead [data-field=i]').click();
+        cy.wait('@rkc').its('request.query').should('include', { stat: 'i' });
+        cy.wrap(router).its('currentRoute.value.query.sort').should('equal', 'i');
+        cy.get('.efficiency-selector').select('thrp');
+        cy.wait('@standard').its('request.query').should('include', { stat: 'sum' });
+        cy.get('.thrp-ranking-table thead [data-field=e_nf]').click();
+        cy.wait('@standard').its('request.query').should('include', { stat: 'e_nf' });
+        cy.wrap(router).its('currentRoute.value.path').should('equal', '/ranking/efficiency/thrp');
+        cy.wrap(router).its('currentRoute.value.query.sort').should('equal', 'e_nf');
+    });
+
     it('opens a deep link and retries a failed request before displaying an empty table', () => {
         cy.intercept('GET', '**/api/effranking/thrp/rank*', { statusCode: 500 }).as('failed');
         mountRanking('/ranking/efficiency/thrp?sort=i&page_size=50');

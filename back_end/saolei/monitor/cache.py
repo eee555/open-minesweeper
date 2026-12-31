@@ -10,6 +10,7 @@ from customranking.cache import get_custom_pluck_detail_key, get_custom_pluck_ra
 from effranking.nf_ioe.cache import NFIOERankingCache
 from effranking.path.cache import PathRankingCache
 from effranking.thrp.cache import ThrpRankingCache
+from effranking.thrp_rkc.cache import ThrpRKCRankingCache
 from effranking.tpe.cache import TPERankingCache
 from media.cache import MEDIA_CACHE_KEYS
 from minigame.cache import MiniGameRankingCache
@@ -51,6 +52,8 @@ def _known_memory_keys(ranking, fields, player_ids):
     for key in TopRankingCache().keys:
         yield 'other_rankings', key
     for key in ThrpRankingCache().keys:
+        yield 'other_rankings', key
+    for key in ThrpRKCRankingCache().keys:
         yield 'other_rankings', key
     for key in NFIOERankingCache().keys:
         yield 'other_rankings', key

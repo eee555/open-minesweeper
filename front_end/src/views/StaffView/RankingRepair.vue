@@ -10,6 +10,7 @@
                 <option value="top1">Top1</option>
                 <option value="top1_nf">Top1 (NF)</option>
                 <option value="thrp">{{ t('prop.thrp') }}</option>
+                <option value="thrp_rkc">{{ t('mode.code10') }} {{ t('prop.thrp') }}</option>
                 <option value="nf_ioe">NF IOE</option>
                 <option value="tpe">TPE</option>
                 <option value="path">Path</option>
@@ -20,6 +21,9 @@
             {{ t('local.stat') }}
             <select v-if="rankingName === 'thrp'" v-model="thrpStat" class="base-select" :aria-label="t('local.stat')" :disabled="working">
                 <option v-for="field in thrpStats" :key="field" :value="field">{{ field === 'e_nf' ? `${t('level.e')} NF` : t(`level.${field}`) }}</option>
+            </select>
+            <select v-else-if="rankingName === 'thrp_rkc'" v-model="thrpRKCStat" class="base-select" :aria-label="t('local.stat')" :disabled="working">
+                <option v-for="field in thrpNormalStats" :key="field" :value="field">{{ t(`level.${field}`) }}</option>
             </select>
             <select v-else-if="rankingName === 'nf_ioe'" v-model="ioeStat" class="base-select" :aria-label="t('local.stat')" :disabled="working">
                 <option v-for="field in nfIOEStats" :key="field" :value="field">{{ t(`level.${field}`) }}</option>
@@ -71,17 +75,19 @@ import type { SaoleiField, SaoleiRankingName } from '@/services/saoleiRankingSer
 import { formatSaoleiValue, rebuildSaoleiRecord, saoleiFields, saoleiVideoId } from '@/services/saoleiRankingService';
 import type { StrictNgRankingName } from '@/services/strictNgRankingService';
 import { formatStrictNgValue, rebuildStrictNgRecord, strictNgFields, strictNgVideoId } from '@/services/strictNgRankingService';
-import { formatThrpValue, rebuildThrpRecord, thrpStats, thrpVideoId } from '@/services/thrpRankingService';
-import type { ThrpStat } from '@/services/thrpRankingService';
+import { formatThrpValue, rebuildThrpRecord, thrpNormalStats, thrpStats, thrpVideoId } from '@/services/thrpRankingService';
+import type { ThrpNormalStat, ThrpStat } from '@/services/thrpRankingService';
+import { rebuildThrpRKCRecord } from '@/services/thrpRKCRankingService';
 import { formatTop1Value, rebuildTop1Record, top1Columns, top1VideoId } from '@/services/top1RankingService';
 import type { Top1Field } from '@/services/top1RankingService';
 import { topStatNames } from '@/services/topRankingService';
 import { formatTPEValue, rebuildTPERecord, tpeColumns, tpeVideoId } from '@/services/tpeRankingService';
 import type { TPEStat } from '@/services/tpeRankingService';
 
-const rankingName = ref<SaoleiRankingName | StrictNgRankingName | 'top1' | 'top1_nf' | 'thrp' | 'nf_ioe' | 'tpe' | 'path' | 'pb_derived'>('saolei');
+const rankingName = ref<SaoleiRankingName | StrictNgRankingName | 'top1' | 'top1_nf' | 'thrp' | 'thrp_rkc' | 'nf_ioe' | 'tpe' | 'path' | 'pb_derived'>('saolei');
 const stat = ref<SaoleiField>('bt');
 const thrpStat = ref<ThrpStat>('b');
+const thrpRKCStat = ref<ThrpNormalStat>('b');
 const ioeStat = ref<NFIOEStat>('b');
 const tpeStat = ref<TPEStat>('i');
 const pathStat = ref<PathStat>('sum_epath');
@@ -109,10 +115,11 @@ const selectedLabel = computed(() => {
         return column ? `${t(`level.${column.level}`)} ${column.metric}` : tpeStat.value;
     }
     if (rankingName.value === 'thrp') return thrpStat.value === 'e_nf' ? `${t('level.e')} NF` : t(`level.${thrpStat.value}`);
+    if (rankingName.value === 'thrp_rkc') return t(`level.${thrpRKCStat.value}`);
     return t(`local.${stat.value}`);
 });
 
-watch([rankingName, stat, thrpStat, ioeStat, tpeStat, pathStat, top1Stat, userId], () => {
+watch([rankingName, stat, thrpStat, thrpRKCStat, ioeStat, tpeStat, pathStat, top1Stat, userId], () => {
     result.value = undefined;
 });
 
@@ -133,6 +140,9 @@ async function rebuild() {
         } else if (rankingName.value === 'thrp') {
             const record = await rebuildThrpRecord(userId.value, thrpStat.value);
             result.value = { value: formatThrpValue(record, thrpStat.value), videoId: thrpVideoId(record, thrpStat.value) };
+        } else if (rankingName.value === 'thrp_rkc') {
+            const record = await rebuildThrpRKCRecord(userId.value, thrpRKCStat.value);
+            result.value = { value: formatThrpValue(record, thrpRKCStat.value), videoId: thrpVideoId(record, thrpRKCStat.value) };
         } else if (rankingName.value === 'nf_ioe') {
             const record = await rebuildNFIOERecord(userId.value, ioeStat.value);
             result.value = { value: formatNFIOEValue(record, ioeStat.value), videoId: nfIOEVideoId(record, ioeStat.value) };

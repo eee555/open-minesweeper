@@ -248,7 +248,7 @@ class ProcessMemoryTests(SimpleTestCase):
 
 
 class RedisMemoryTests(SimpleTestCase):
-    NON_MINIGAME_RANKING_KEYS = 136 + len(TOURNAMENT_USER_CACHE_KEYS)  # Fixed ranking keys plus registered tournament zsets.
+    NON_MINIGAME_RANKING_KEYS = 141 + len(TOURNAMENT_USER_CACHE_KEYS)  # Fixed ranking keys plus registered tournament zsets.
 
     def redis_client(self, fields=None, sizes=None, total=1000):
         client = MagicMock()
@@ -282,6 +282,8 @@ class RedisMemoryTests(SimpleTestCase):
             'speedranking:top:top1:std:sumt': 20,
             'effranking:thrp:records': 10, 'effranking:thrp:b': 20, 'effranking:thrp:i': 30,
             'effranking:thrp:e': 40, 'effranking:thrp:sum': 50, 'effranking:thrp:e_nf': 60,
+            'effranking:thrp_rkc:records': 10, 'effranking:thrp_rkc:b': 20, 'effranking:thrp_rkc:i': 30,
+            'effranking:thrp_rkc:e': 40, 'effranking:thrp_rkc:sum': 50,
             'effranking:nf_ioe:records': 10, 'effranking:nf_ioe:b': 20, 'effranking:nf_ioe:i': 30,
             'effranking:nf_ioe:e': 40, 'effranking:nf_ioe:sum': 50,
             'effranking:tpe:records': 1, 'effranking:tpe:i': 2, 'effranking:tpe:e': 3, 'effranking:tpe:sum': 4,
@@ -294,14 +296,14 @@ class RedisMemoryTests(SimpleTestCase):
             'minigame:rank:v1:reaction-b-25-v1': 5, 'minigame:detail:v1:reaction-b-25-v1': 6,
             'minigame:ready:v1:reaction-b-25-v1': 1,
         }
-        client, pipe = self.redis_client(sizes=sizes)
+        client, pipe = self.redis_client(sizes=sizes, total=1200)
         result = self.collect(client, players=(7, 8, 7))
         measured = Counter(call.args[0] for call in pipe.memory_usage.call_args_list)
         self.assertTrue(all(count == 1 for count in measured.values()))
         self.assertEqual(len([key for key in measured if not key.startswith(('speedranking:pb:', 'speedranking:pb_derived:')) and key not in ('video:recent-updates:metadata', 'video:recent-updates')]), self.NON_MINIGAME_RANKING_KEYS + 3 * len(RANKINGS))
         self.assertEqual(len([key for key in measured if key.startswith('speedranking:pb_derived:')]), len(list(PBDerivedCache().keys())))
         self.assertEqual(result['groups']['pb_rankings'], 100)
-        self.assertEqual(result['groups']['other_rankings'], 791)
+        self.assertEqual(result['groups']['other_rankings'], 941)
         for key in TOURNAMENT_USER_CACHE_KEYS.values():
             self.assertIn(key, measured)
         self.assertEqual(len([key for key in measured if key.startswith('speedranking:strict_ng')]), 18)
