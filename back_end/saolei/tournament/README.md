@@ -2,7 +2,7 @@
 
 ## 自定义比赛
 
-TODO：部署前备份数据库，暂停相关写入与 worker，由服务器执行 `makemigrations tournament`、`migrate`，再重建比赛/报名与用户积分缓存。比赛缓存新增必填 allow_arbiter，旧缓存需重建后再恢复请求。没有 General 历史记录，不做旧数据转换；同步重载 Nginx/uWSGI，移除已废弃的比赛排空等待超时配置。
+TODO：部署前备份数据库，暂停相关写入与 worker，由服务器执行 `makemigrations tournament`、`migrate`，再重建比赛/报名与用户积分缓存。比赛缓存包含 allow_arbiter 与 live_update 公共属性；live_update 移至 General 子表后，小金羊杯固定 True，其他预设赛种固定 False，旧缓存需重建后再恢复请求。没有 General 历史记录，不做旧数据转换；同步重载 Nginx/uWSGI，移除已废弃的比赛排空等待超时配置。
 
 TODO：由用户运行 `src/views/TournamentView/general/*.cy.ts` 组件测试和 `cypress/e2e/general-tournament.cy.ts`，验收真实文件导入、串行保存失败后续传、取数权限、主办方手动颁奖及 `general_total`。实现边界见[自定义比赛维护说明](./general/README.md)。
 

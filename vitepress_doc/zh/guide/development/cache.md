@@ -851,6 +851,8 @@ General 复用两个 NORMAL hash，不单独缓存 row_data 或名次/原始分�
 
 allow_arbiter 作为比赛公共布尔属性出现在缓存和 TournamentOut 顶层，只有 General 存数据库字段（默认 False）；GSC/小金羊杯固定 True，竞速/效率固定 False。General 关闭时，注册 Arbiter 标识在绑定前返回 403。AVF 实时 checkin 对原本要查的比赛批量 select_subclasses，并按该属性排除禁用比赛，不为每场单独查库；非 AVF 保持原父表查询。报名回填有 Arbiter FK 时会定向子类检查该属性，必要时额外查询子表，禁用时不读取标识文本、不关联 AVF。禁止的是本场收集，普通录像上传不受影响。
 
+live_update 同样通过公共属性进入缓存和 TournamentOut：只有 General 保存数据库字段，默认 False；小金羊杯固定 True，GSC、竞速打卡赛、效率打卡赛固定 False。详情及数据库列表先定向到子类，缓存构建也先定向，避免读取父类默认值。部署该字段迁移后需重建 NORMAL 比赛缓存，使已有小金羊杯缓存更新为 True；本次无 General 历史记录，不迁移旧父表中的开关值。
+
 General 确认颁奖后，任务最早在确认时刻一小时后执行；READY/RUNNING 期间禁止主办方继续写入，读取不受影响。任务在同一数据库事务中按冻结原始分向上取整发放实际积分并进入 AWARDED，之后刷新积分 zset 和公开录像。AWARDED 后改权重任务重新读旧 weight，按新旧目标积分差额更新 TournamentUser 并保存新 weight；原始 rank_score 不变。两类任务共用现有单 worker。提交后失败不重复发分，重跑幂等收尾或按当前数据重建缓存。重启旧改权重任务仍代表重新提交旧目标，不按请求时间拒绝。
 
 账号删除在 tournament 信号中保留 General 记录和原始成绩、生成本场不重名的注销名称，提交后清理旧 user_id 的报名及积分缓存，刷新失去主办方的比赛缓存。维护删除 AWARDED General 记录时，先用删除前的完整原始分总和计算实际撤分；正常 NORMAL 删除不撤回尚未发放的原始分。详见[信号触发关系](./signals.md)与[自定义比赛指南](../general-tournament.md)。

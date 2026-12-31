@@ -44,7 +44,6 @@ class Tournament(models.Model):
     state = models.CharField(max_length=1, choices=Tournament_TextChoices.State.choices, default=Tournament_TextChoices.State.PENDING)  # 比赛状态
     host = models.ForeignKey(UserProfile, on_delete=models.SET_NULL, null=True, related_name='owned_tournaments')  # 主办方
     weight = models.PositiveIntegerField(default=0)  # 比赛总积分
-    live_update = models.BooleanField(default=False)
     videos = models.ManyToManyField(VideoModel, related_name='tournaments')
 
     @property
@@ -61,6 +60,10 @@ class Tournament(models.Model):
 
     @property
     def allow_arbiter(self):
+        return False
+
+    @property
+    def live_update(self):
         return False
 
     def can_validate(self):
@@ -188,6 +191,10 @@ class MiniGSCTournament(Tournament):
 
     @property
     def allow_arbiter(self):
+        return True
+
+    @property
+    def live_update(self):
         return True
 
     def __init__(self, *args, **kwargs):
@@ -321,6 +328,7 @@ class GeneralTournament(Tournament):
     name = models.JSONField()
     description = models.JSONField()
     allow_arbiter = models.BooleanField(default=False)
+    live_update = models.BooleanField(default=False)
     row_type = models.JSONField(default=list)
     registration_mode = models.CharField(max_length=6, choices=[('fixed', 'Fixed'), ('window', 'Window')], default='fixed')
     participant_duration = models.DurationField(null=True, blank=True)

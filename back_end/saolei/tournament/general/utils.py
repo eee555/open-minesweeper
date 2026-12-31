@@ -2,33 +2,11 @@ from datetime import datetime
 import math
 import re
 
-from utils import verify_text
 from utils.exceptions import ExceptionToResponse
 
 CELL_TYPES = {'video', 'boolean', 'date', 'string', 'number'}
 RESERVED_KEYS = {'tournament_id', 'results', 'user_id', 'display_name', 'start_time', 'end_time', 'token', 'rank', 'rank_score', 'row_data'}
 SCORE_FIELDS = ['score_current', 'last_updated', 'score_total', 'general_total']
-TEXT_CENSOR_MAX_BYTES = 20000
-TEXT_CENSOR_OVERLAP = 64
-
-
-def verify_general_text(text):
-    encoded = text.encode('utf-8')
-    while encoded:
-        # 百度限制 20000 UTF-8 字节；保留重叠，避免在分段边界截断词语。
-        chunk = encoded[:TEXT_CENSOR_MAX_BYTES].decode('utf-8', errors='ignore')
-        try:
-            allowed = verify_text(chunk)
-        except Exception:
-            raise ExceptionToResponse('censorship', 'unknown', status_code=503) from None
-        if not allowed:
-            raise ExceptionToResponse('censorship', 'illegal', status_code=400)
-        if len(encoded) <= TEXT_CENSOR_MAX_BYTES:
-            break
-        consumed = len(chunk.encode('utf-8'))
-        overlap = len(chunk[-TEXT_CENSOR_OVERLAP:].encode('utf-8'))
-        encoded = encoded[consumed - overlap:]
-    return text
 
 
 def general_points(weight: int, raw_score: int, total: int):

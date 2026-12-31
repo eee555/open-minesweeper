@@ -23,8 +23,8 @@ class ParticipantOutBase(Schema):
 
 TournamentOut = create_schema(
     Tournament,
-    fields=['id', 'start_time', 'end_time', 'state', 'subclass', 'live_update', 'weight'],
-    custom_fields=[('host_id', int | None, None), ('data', Any, {}), ('allow_arbiter', bool, ...)],
+    fields=['id', 'start_time', 'end_time', 'state', 'subclass', 'weight'],
+    custom_fields=[('host_id', int | None, None), ('data', Any, {}), ('allow_arbiter', bool, ...), ('live_update', bool, ...)],
 )
 
 TournamentParticipantOut = create_schema(

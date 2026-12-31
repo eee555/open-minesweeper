@@ -10,6 +10,9 @@ import requests
 from .exceptions import ExceptionToResponse
 from .secrets_json import read_secret, write_secret
 
+TEXT_CENSOR_MAX_BYTES = 20000
+TEXT_CENSOR_OVERLAP = 64
+
 
 def generate_code(code_len):
     """
@@ -118,6 +121,25 @@ def verify_text(text: str, user_id: int = 0, user_ip: str = '192.168.0.1') -> bo
     if result.get('error_code') or conclusion not in ('合规', '不合规', '疑似'):
         raise ValueError('Text moderation did not return a verdict')
     return conclusion == '合规'
+
+
+def verify_general_text(text):
+    encoded = text.encode('utf-8')
+    while encoded:
+        # 百度限制 20000 UTF-8 字节；保留重叠，避免在分段边界截断词语。
+        chunk = encoded[:TEXT_CENSOR_MAX_BYTES].decode('utf-8', errors='ignore')
+        try:
+            allowed = verify_text(chunk)
+        except Exception:
+            raise ExceptionToResponse('censorship', 'unknown', status_code=503) from None
+        if not allowed:
+            raise ExceptionToResponse('censorship', 'illegal', status_code=400)
+        if len(encoded) <= TEXT_CENSOR_MAX_BYTES:
+            break
+        consumed = len(chunk.encode('utf-8'))
+        overlap = len(chunk[-TEXT_CENSOR_OVERLAP:].encode('utf-8'))
+        encoded = encoded[consumed - overlap:]
+    return text
 
 
 # 百度大脑鉴别图片合规性

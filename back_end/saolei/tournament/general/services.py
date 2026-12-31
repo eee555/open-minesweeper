@@ -15,8 +15,9 @@ from tournament.cache import TournamentCache
 from tournament.events import tournament_awarded
 from tournament.models import GeneralParticipant, GeneralTournament, TournamentUser
 from tournament.services import ensure_tournament_users, reveal_videos_for_tournament
+from utils import verify_general_text
 from utils.exceptions import ExceptionToResponse
-from .utils import general_points, invalid, participant_identity, SCORE_FIELDS, validate_columns, validate_localized, validate_result, verify_general_text
+from .utils import general_points, invalid, participant_identity, SCORE_FIELDS, validate_columns, validate_localized, validate_result
 
 logger = logging.getLogger('tournament')
 AWARD_TASK_PATH = 'tournament.general.tasks.task_general_award'
