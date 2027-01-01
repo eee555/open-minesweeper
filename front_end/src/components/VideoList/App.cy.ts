@@ -125,7 +125,9 @@ describe('<VideoList />', () => {
     });
 
     it('keeps icon columns label-less and titles their filter buttons', () => {
-        mountList({ columns: ['state', 'software', 'mode', 'level', 'upload_time'] });
+        const videos = makeVideos(2);
+        for (const video of videos) video.version = video.software === 'e' ? '元3.3.4' : 'Arbiter 0.52.3';
+        mountList({ videos, columns: ['state', 'software', 'mode', 'level', 'upload_time'] });
         const head = `${TABLE} thead`;
         cy.get(head).should('not.contain.text', 'State').and('not.contain.text', 'Software');
         cy.get(head).should('not.contain.text', 'Mode').and('not.contain.text', 'Level').and('contain.text', 'Upload Time');
@@ -134,6 +136,8 @@ describe('<VideoList />', () => {
         cy.get('[data-cy=video-filter-software]').should('have.attr', 'title', 'Filter Software');
         cy.get('[data-cy=video-filter-mode]').should('have.attr', 'title', 'Filter Mode');
         cy.get('[data-cy=video-filter-level]').should('have.attr', 'title', 'Filter Level');
+        cy.get(`${TABLE} tbody img[title="元3.3.4"]`).should('exist');
+        cy.get(`${TABLE} tbody img[title="Arbiter 0.52.3"]`).should('exist');
     });
 
     it('keeps mode column cells on a single line', () => {
