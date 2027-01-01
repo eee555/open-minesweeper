@@ -18,20 +18,29 @@
             <p v-if="failed" class="text-danger" role="alert">
                 {{ t('local.loadFailed') }}
             </p>
-            <VideoList :videos="videos" :columns="columns" :loading="loading" :extra-column-count="1" display-only>
+            <VideoList :videos="videos" :columns="columns" :loading="loading" :extra-column-count="2" display-only>
                 <template #extraHeaders>
-                    <th scope="col">{{ t('local.freezeReason') }}</th>
+                    <th scope="col">
+                        {{ t('local.freezeReason') }}
+                    </th>
+                    <th scope="col" class="table-col-center">
+                        {{ t('prop.action') }}
+                    </th>
                 </template>
                 <template #extraCells="{ video }">
-                    <td class="review-freeze-reason" @click.stop @keydown.stop>{{ freezeReasons[video.id] || '—' }}</td>
-                </template>
-                <template #rowActions="{ video, close }">
-                    <BaseButton text :disabled="busy || loading" data-cy="review-approve" @click="run('approve', video.id); close()">
-                        {{ t('local.approve') }}
-                    </BaseButton>
-                    <BaseButton text :disabled="busy || loading" data-cy="review-freeze" @click="openFreeze(video); close()">
-                        {{ video.state === MS_State.Frozen ? t('local.editReason') : t('local.freeze') }}
-                    </BaseButton>
+                    <td class="review-freeze-reason" @click.stop @keydown.stop>
+                        {{ freezeReasons[video.id] || '—' }}
+                    </td>
+                    <td class="table-col-center" data-cy="review-actions" :data-video-id="video.id" @click.stop @keydown.stop>
+                        <div class="review-actions">
+                            <BaseButton text :disabled="busy || loading" data-cy="review-approve" @click="run('approve', video.id)">
+                                {{ t('local.approve') }}
+                            </BaseButton>
+                            <BaseButton text :disabled="busy || loading" data-cy="review-freeze" @click="openFreeze(video)">
+                                {{ video.state === MS_State.Frozen ? t('local.editReason') : t('local.freeze') }}
+                            </BaseButton>
+                        </div>
+                    </td>
                 </template>
             </VideoList>
             <BasePagination v-model:current-start="start" v-model:page-size="pageSize" :total="total" :disabled="busy || loading" data-cy="review-pagination" />
@@ -199,6 +208,13 @@ const { t } = useI18n({ messages: i18nMessages });
 .review-freeze-form {
     display: grid;
     gap: 6px;
+}
+
+.review-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
 }
 
 .review-freeze-reason {

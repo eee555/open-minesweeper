@@ -60,12 +60,20 @@
             v-if="presentation === 'table'"
             v-model:filters="filters" v-model:first="first" v-model:rows="rows" v-model:sort-field="sortField" v-model:sort-order="sortOrder"
             :videos="filteredVideos" :columns="columns" :include-local="localVideos.length > 0" sortable paginator external-filtering
+            :extra-column-count="isOwnProfile ? 1 : 0"
             :loading="loading" :progress-value="progress.completed" :progress-total="progress.total"
         >
-            <template v-if="isOwnProfile" #rowActions="{ video, close }">
-                <BaseButton text :disabled="!video.ongoing_tournament || revealing" data-cy="reveal-video" @click="requestReveal(video.id); close()">
-                    <BaseIconShow />&nbsp;{{ t('local.reveal') }}
-                </BaseButton>
+            <template v-if="isOwnProfile" #extraHeaders>
+                <th scope="col" class="table-col-center">
+                    {{ t('prop.action') }}
+                </th>
+            </template>
+            <template v-if="isOwnProfile" #extraCells="{ video }">
+                <td class="table-col-center" @click.stop @keydown.stop>
+                    <BaseButton v-if="!video.isLocal" text :disabled="!video.ongoing_tournament || revealing" data-cy="reveal-video" :data-video-id="video.id" @click="requestReveal(video.id)">
+                        <BaseIconShow />&nbsp;{{ t('local.reveal') }}
+                    </BaseButton>
+                </td>
             </template>
         </VideoList>
         <BaseCardNormal v-else>

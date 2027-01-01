@@ -58,15 +58,14 @@ describe('administrator video review', () => {
         mountReview();
         cy.wait('@page');
         cy.get('[data-cy=review-pending]').should('have.attr', 'aria-pressed', 'true');
-        cy.get('[data-cy=video-row-actions][data-video-id=101]').should('exist');
+        cy.get('[data-cy=review-actions][data-video-id=101] [data-cy=review-approve]').should('be.visible');
         cy.get('[data-cy=review-pagination] [data-cy=report]').should('have.text', '1-25 / 26');
         cy.get('[data-cy=review-pagination] [data-cy=next]').click();
         cy.wait('@page').its('request.query.start').should('equal', '26');
-        cy.get('[data-cy=video-row-actions][data-video-id=126]').click();
-        cy.get('[data-cy=review-approve]').click();
+        cy.get('[data-cy=review-actions][data-video-id=126] [data-cy=review-approve]').click();
         cy.wait('@approve');
         cy.closeElNotifications();
-        cy.get('[data-cy=video-row-actions][data-video-id=101]').should('exist');
+        cy.get('[data-cy=review-actions][data-video-id=101] [data-cy=review-approve]').should('be.visible');
         cy.get('[data-cy=review-pagination] [data-cy=report]').should('have.text', '1-25 / 25');
     });
 
@@ -79,8 +78,7 @@ describe('administrator video review', () => {
             request.reply({ statusCode: 503, body: { detail: 'Unavailable' } });
         }).as('freeze');
         mountReview();
-        cy.get('[data-cy=video-row-actions][data-video-id=201]').click();
-        cy.get('[data-cy=review-freeze]').click();
+        cy.get('[data-cy=review-freeze]').should('be.visible').click();
         cy.get('[data-cy=review-save-freeze]').should('be.disabled');
         cy.get('[data-cy=review-freeze-reason]').type('  first line{enter}second line  ');
         cy.get('[data-cy=review-save-freeze]').click();
@@ -116,8 +114,7 @@ describe('administrator video review', () => {
             expect(rows[1]?.at(-2)).to.equal('Saved reason\n<script>plain text</script>');
         });
         cy.get(`${TABLE} .review-freeze-reason`).should('have.css', 'white-space', 'pre-wrap').find('script').should('not.exist');
-        cy.get('[data-cy=video-row-actions][data-video-id=301]').click();
-        cy.get('[data-cy=review-approve]').should('exist');
+        cy.get('[data-cy=review-approve]').should('be.visible');
         cy.get('[data-cy=review-freeze]').click();
         cy.get('[data-cy=review-freeze-reason]').should('have.value', 'Saved reason\n<script>plain text</script>').clear();
         cy.get('@detail.all').should('have.length', 0);
@@ -129,11 +126,10 @@ describe('administrator video review', () => {
         cy.get(`${TABLE} tbody`).extractTableData().should((rows) => {
             expect(rows[0]?.at(-2)).to.equal('Updated reason');
         });
-        cy.get('[data-cy=video-row-actions][data-video-id=301]').click();
         cy.get('[data-cy=review-approve]').click();
         cy.wait('@approve');
         cy.closeElNotifications();
-        cy.get('[data-cy=video-row-actions]').should('not.exist');
+        cy.get('[data-cy=review-actions]').should('not.exist');
         cy.get('[data-cy=review-pagination] [data-cy=report]').should('have.text', '0-0 / 0');
     });
 
@@ -156,8 +152,8 @@ describe('administrator video review', () => {
             pending.resolve(undefined);
         });
         cy.wait('@pending');
-        cy.get('[data-cy=video-row-actions][data-video-id=402]').should('exist');
-        cy.get('[data-cy=video-row-actions][data-video-id=401]').should('not.exist');
+        cy.get('[data-cy=review-actions][data-video-id=402]').should('exist');
+        cy.get('[data-cy=review-actions][data-video-id=401]').should('not.exist');
     });
 
     it('does not request or expose the list to a nonstaff user', () => {
