@@ -50,8 +50,20 @@ class VideoAdminAccessOut(Schema):
     csrf_token: str
 
 
+class VideoReviewMetadataResolvers(Schema):
+    @staticmethod
+    def resolve_freeze_reason(video):
+        return video.video.freeze_reason
+
+
+VideoReviewMetadataOut = create_schema(
+    VideoModel, name='VideoReviewMetadataOut', fields=VIDEO_METADATA_FIELDS,
+    custom_fields=[('freeze_reason', str, ...)], base_class=VideoReviewMetadataResolvers,
+)
+
+
 class VideoReviewPageOut(Schema):
-    items: list[VideoMetadataOut]
+    items: list[VideoReviewMetadataOut]
     total: int
 
 
@@ -283,10 +295,11 @@ def get_video_review_page(request, state: Literal['a', 'b'] = 'a', start: Annota
 
     Public pending videos, oldest upload first, or frozen videos, newest upload first.
     start is 1-based. Pages can cover the entire queue; unpublished tournament videos are excluded.
+    Each item includes its current freeze_reason, including historical reasons on pending videos.
     """
     videos = VideoModel.objects.filter(state=state, ongoing_tournament=False)
     order = ('upload_time', 'id') if state == MS_TextChoices.State.PLAIN else ('-upload_time', '-id')
-    return {'total': videos.count(), 'items': videos.order_by(*order).only(*VIDEO_METADATA_FIELDS)[start - 1:start - 1 + count]}
+    return {'total': videos.count(), 'items': videos.order_by(*order).select_related('video').only(*VIDEO_METADATA_FIELDS, 'video__freeze_reason')[start - 1:start - 1 + count]}
 
 
 @router.post('/admin/approve', response=VideoReviewOut)

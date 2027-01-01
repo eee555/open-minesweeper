@@ -35,7 +35,7 @@ interface MountOptions {
     externalFiltering?: boolean;
     displayOnly?: boolean;
     first?: number;
-    rowActions?: boolean;
+    extraColumnCount?: number;
 }
 
 function mountList(options: MountOptions = {}) {
@@ -45,19 +45,19 @@ function mountList(options: MountOptions = {}) {
     const sortOrder = ref<number>(-1);
     const filters = ref<VideoListFilters>(createVideoListFilters());
     const columns = ref((options.columns ?? ['state', 'upload_time', 'time', 'bv']).map((column) => (typeof column === 'string' ? presetColumn(column) : column)));
-    const slots = options.rowActions === true
-        ? {
-            rowActions: ({ video, close }: { video: VideoAbstract; close: () => void }) => h('button', {
-                'data-cy': 'row-action',
-                onClick: close,
-            }, String(video.id)),
-        }
-        : {};
+    const extraColumnCount = options.extraColumnCount ?? 0;
+    const extraSlots = extraColumnCount === 0
+        ? {}
+        : {
+            extraHeaders: () => Array.from({ length: extraColumnCount }, (_, index) => h('th', { scope: 'col' }, `Extra ${index + 1}`)),
+            extraCells: ({ video }: { video: VideoAbstract }) => Array.from({ length: extraColumnCount }, (_, index) => h('td', {}, `#${video.id}/${index + 1}`)),
+        };
     cy.mount(defineComponent({
         expose: [],
         render: () => h(VideoList, {
             videos: options.videos ?? makeVideos(30),
             columns: columns.value,
+            extraColumnCount,
             paginator: options.paginator ?? true,
             sortable: options.sortable ?? true,
             externalFiltering: options.externalFiltering ?? false,
@@ -82,7 +82,7 @@ function mountList(options: MountOptions = {}) {
             'onUpdate:sortOrder': (value: number | undefined) => {
                 sortOrder.value = value ?? 0;
             },
-        }, slots),
+        }, extraSlots),
     }), { global: { plugins: [i18n], config: { globalProperties: { $axios } } } });
     return { first, rows, sortField, sortOrder, filters, columns };
 }
@@ -290,16 +290,23 @@ describe('<VideoList />', () => {
         });
     });
 
-    it('keeps row actions off local CSV rows', () => {
-        const videos = [
-            ...makeVideos(2),
-            VideoAbstract.fromArbiterCsv({ level: 'e', mode: MS_Mode.Standard, timems: 35000, bv: 90, software: 'a', end_time: new Date(2026, 1, 1) }),
-        ];
-        mountList({ videos, rowActions: true });
-        cy.get('[data-cy=video-row-actions]').should('have.length', 2);
-        cy.get(`${TABLE} tbody tr`).should('have.length', 3);
-        cy.get(TABLE).contains('td', '35.000').should('exist');
+    it('renders caller-provided headers and cells after configured columns', () => {
+        mountList({ videos: makeVideos(1), columns: ['time'], extraColumnCount: 2 });
+        cy.get(TABLE).extractTableData().should((rows) => {
+            expect(rows[0]?.slice(1, 3)).to.deep.equal(['Extra 1', 'Extra 2']);
+            expect(rows[1]?.slice(1, 3)).to.deep.equal(['#1/1', '#1/2']);
+            expect(rows[0]).to.have.length(3);
+            expect(rows[1]).to.have.length(3);
+        });
     });
+
+    for (const extraColumnCount of [0, 2]) {
+        it(`uses the configured and ${extraColumnCount} extra columns for the empty-state colspan`, () => {
+            mountList({ videos: [], columns: ['time'], extraColumnCount });
+            cy.get(`${TABLE} thead th`).should('have.length', 1 + extraColumnCount);
+            cy.get(`${TABLE} .base-table-empty`).should('have.attr', 'colspan', String(1 + extraColumnCount));
+        });
+    }
 
     it('displays pageRows as-is without sorting, filtering or a second paginator', () => {
         const videos = makeVideos(3);

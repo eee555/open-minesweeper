@@ -4,7 +4,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.files.base import ContentFile
+from django.db import connection
 from django.test import Client, override_settings, TestCase
+from django.test.utils import CaptureQueriesContext
 
 from config.text_choices import MS_TextChoices
 from msuser.models import UserMS
@@ -72,11 +74,35 @@ class VideoReviewTests(TestCase):
         self.assertEqual([row['id'] for row in response.json()['items']], [self.pending.pk])
         self.assertEqual(response.json()['items'][0]['player'], self.owner.pk)
         self.assertFalse(response.json()['items'][0]['ongoing_tournament'])
+        self.assertEqual(response.json()['items'][0]['freeze_reason'], '')
         second = self.client.get(self.list_url, {'start': 2, 'count': 1})
         self.assertEqual([row['id'] for row in second.json()['items']], [other.pk])
         result = self.client.get(self.list_url, {'state': 'b'}).json()
         self.assertEqual(result['total'], 2)
         self.assertEqual([row['id'] for row in result['items']], [later_frozen.pk, frozen.pk])
+
+    def test_lists_freeze_reasons_in_one_query_for_the_page(self):
+        self.client.force_login(self.staff)
+        reason = '历史原因\n<script>plain text</script>'
+        videos = [self.pending, *(self.make_video(MS_TextChoices.State.PLAIN) for _ in range(3))]
+        ExpandVideoModel.objects.filter(pk=self.pending.video_id).update(freeze_reason=reason)
+        # Count only replay queries so authentication/session caching does not affect the assertion.
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(self.list_url)
+        video_queries = [query['sql'] for query in queries if 'videomanager_' in query['sql']]
+        self.assertEqual(len(video_queries), 2, video_queries)
+        self.assertEqual(response.status_code, 200, response.content)
+        items = response.json()['items']
+        self.assertEqual({row['id'] for row in items}, {video.pk for video in videos})
+        expected = {video.pk: '' for video in videos}
+        expected[self.pending.pk] = reason
+        self.assertEqual({row['id']: row['freeze_reason'] for row in items}, expected)
+        public = self.client.get('/api/video/review_queue')
+        self.assertEqual(public.status_code, 200, public.content)
+        self.assertTrue(all('freeze_reason' not in row for row in public.json()))
+        VideoModel.objects.filter(pk=self.pending.pk).update(state=MS_TextChoices.State.FROZEN)
+        frozen = self.client.get(self.list_url, {'state': 'b'})
+        self.assertEqual(frozen.json()['items'][0]['freeze_reason'], reason)
 
     def test_pagination_reaches_beyond_one_thousand_records(self):
         self.client.force_login(self.staff)

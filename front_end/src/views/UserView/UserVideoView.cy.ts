@@ -65,14 +65,13 @@ function mountUserVideos(userId = 99, hiddenStates = [true, false], overrides: R
     if (userId === 99) cy.get(VIDEO_TABLE).contains('Action');
     cy.get(VIDEO_TABLE).extractTableData().should('deep.equal', [
         userId === 99 ? ['Time', 'Action'] : ['Time'],
-        ...hiddenStates.slice(0, 25).map(() => (userId === 99 ? ['40.000', ''] : ['40.000'])),
+        ...hiddenStates.slice(0, 25).map(() => (userId === 99 ? ['40.000', 'Reveal video'] : ['40.000'])),
     ]);
     return user;
 }
 
-function openActions(videoId: number) {
-    cy.get(`[data-cy=video-row-actions][data-video-id="${videoId}"]`).click();
-    cy.get('[data-tippy-root] [data-cy=reveal-video]:visible').should('be.visible');
+function revealButton(videoId: number) {
+    return cy.get(`[data-cy=reveal-video][data-video-id="${videoId}"]`);
 }
 
 describe('<UserVideoView />', () => {
@@ -113,12 +112,13 @@ describe('<UserVideoView />', () => {
         cy.get('[data-cy=toggle-arbiter-csv]').click();
         cy.get('[data-cy=arbiter-csv-upload] input[type=file]').should('not.exist');
         cy.get('[data-cy=local-video-state]').should('have.length', 2);
+        cy.get('[data-cy=reveal-video]').should('have.length', 2);
         cy.get('[data-cy=toggle-arbiter-csv]').click();
         cy.get('[data-cy=arbiter-csv-result]').should('contain.text', '2 local videos not uploaded');
         cy.get(VIDEO_TABLE).getTable().should('have.length', 4);
         cy.get(VIDEO_TABLE).contains('td', '35.090').click();
         cy.get(VIDEO_TABLE).contains('tr', '35.090').within(() => {
-            cy.get('a, [data-cy=video-row-actions]').should('not.exist');
+            cy.get('a, [data-cy=reveal-video]').should('not.exist');
             cy.get('td').filter(':contains("NaN")').should('have.length', 1);
         });
         cy.get('@preview.all').should('have.length', 0);
@@ -247,24 +247,20 @@ describe('<UserVideoView />', () => {
         cy.get('@videos.all').should('have.length', 1);
     });
 
-    it('opens actions in a popover, confirms reveal and updates only the selected video', () => {
+    it('shows reveal buttons directly, confirms reveal and updates only the selected video', () => {
         const user = mountUserVideos();
         cy.intercept('POST', '**/api/tournament/video/101/reveal', { statusCode: 204 }).as('reveal');
-        cy.get('[data-cy=reveal-video]:visible').should('not.exist');
-        openActions(101);
+        revealButton(101).should('be.visible').click();
         cy.get('@preview.all').should('have.length', 0);
-        cy.get('[data-cy=reveal-video]:visible').click();
         cy.contains('.el-dialog', 'It will still count in all its tournaments.').should('be.visible');
         cy.get('@reveal.all').should('have.length', 0);
         cy.contains('.el-dialog button', 'Cancel').click();
-        openActions(101);
-        cy.get('[data-cy=reveal-video]:visible').click();
+        revealButton(101).click();
         cy.contains('.el-dialog button', 'Confirm').click();
         cy.wait('@reveal');
         cy.contains('.el-dialog', 'It will still count in all its tournaments.').should('not.be.visible');
         cy.closeElNotifications();
-        openActions(101);
-        cy.get('[data-cy=reveal-video]:visible').should('be.disabled');
+        revealButton(101).should('be.disabled');
         cy.get('@videos.all').should('have.length', 1);
         cy.get('@preview.all').should('have.length', 0);
         cy.then(() => {
@@ -275,8 +271,7 @@ describe('<UserVideoView />', () => {
     it('keeps the video hidden on failure and allows retrying', () => {
         const user = mountUserVideos();
         cy.intercept('POST', '**/api/tournament/video/101/reveal', { statusCode: 403 }).as('reveal');
-        openActions(101);
-        cy.get('[data-cy=reveal-video]:visible').click();
+        revealButton(101).click();
         cy.contains('.el-dialog button', 'Confirm').click();
         cy.wait('@reveal');
         cy.get('.el-notification--error').should('be.visible');
@@ -290,14 +285,10 @@ describe('<UserVideoView />', () => {
     it('shares one dialog between rows and reveals the last selected video', () => {
         const user = mountUserVideos(99, [true, true]);
         cy.intercept('POST', '**/api/tournament/video/102/reveal', { statusCode: 204 }).as('revealSecond');
-        openActions(101);
-        cy.get('[data-cy=reveal-video]:visible').click();
-        cy.get('[data-cy=reveal-video]:visible').should('not.exist');
+        revealButton(101).click();
         cy.get('.el-dialog').should('have.length', 1);
         cy.contains('.el-dialog button', 'Cancel').click();
-        openActions(102);
-        cy.get('[data-cy=reveal-video]:visible').click();
-        cy.get('[data-cy=reveal-video]:visible').should('not.exist');
+        revealButton(102).click();
         cy.get('.el-dialog').should('have.length', 1);
         cy.contains('.el-dialog button', 'Confirm').click();
         cy.wait('@revealSecond');
@@ -309,8 +300,7 @@ describe('<UserVideoView />', () => {
 
     it('disables revealing an already public video', () => {
         mountUserVideos();
-        openActions(102);
-        cy.get('[data-cy=reveal-video]:visible').should('be.disabled');
+        revealButton(102).should('be.visible').and('be.disabled');
     });
 
     it('does not expose the actions column on another profile even for staff', () => {
@@ -318,7 +308,7 @@ describe('<UserVideoView />', () => {
         cy.then(() => {
             store.user.is_staff = true;
         });
-        cy.get('[data-cy=video-row-actions]').should('not.exist');
+        cy.get('[data-cy=reveal-video]').should('not.exist');
         cy.contains('th', 'Action').should('not.exist');
         cy.get('[data-cy=arbiter-csv-upload] input[type=file]').should('not.exist');
         cy.get('[data-cy=toggle-arbiter-csv]').should('not.exist');

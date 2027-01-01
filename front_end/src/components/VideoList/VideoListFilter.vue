@@ -35,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/cards.css';
 import 'primeicons/primeicons.css';
 
 import type { PropType } from 'vue';
