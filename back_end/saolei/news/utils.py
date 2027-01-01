@@ -27,7 +27,7 @@ def target_channels(category: str, payload: dict) -> tuple[str, ...]:
         ranking, stat = payload['field'].split(':')
         if ranking == 'thrp' and stat == 'e_nf':
             general = section = current['value'] == 1
-        elif ranking == 'thrp' and stat in THRP_SECTION_MINIMUM:
+        elif ranking in ('thrp', 'thrp_rkc') and stat in THRP_SECTION_MINIMUM:
             general = rank <= EFF_GENERAL_TOP_N
             section = current['value'] >= THRP_SECTION_MINIMUM[stat]
         elif ranking == 'nf_ioe' and stat in IOE_SECTION_MINIMUM:

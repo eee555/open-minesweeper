@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from django_ratelimit.decorators import ratelimit
 from ninja import Form, Router, Schema
 from ninja.decorators import decorate_view
@@ -10,14 +8,9 @@ from userprofile.models import UserProfile
 from .cache import ThrpRankingCache
 from .services import rebuild_player_record
 from .utils import RankStat
+from ..schema import ThrpRecordOut
 
 router = Router()
-
-
-class VideoRecordOut(Schema):
-    value: float
-    video_id: int
-    upload_time: datetime
 
 
 class ExpertNFRecordOut(Schema):
@@ -25,11 +18,7 @@ class ExpertNFRecordOut(Schema):
     video_ids: list[int]
 
 
-class RecordOut(Schema):
-    player_id: int
-    b: VideoRecordOut | None
-    i: VideoRecordOut | None
-    e: VideoRecordOut | None
+class RecordOut(ThrpRecordOut):
     e_nf: ExpertNFRecordOut | None
 
 

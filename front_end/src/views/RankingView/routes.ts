@@ -26,6 +26,7 @@ export const rankingRoutes: RouteRecordRaw[] = [
         redirect: { name: 'ranking_efficiency_thrp' },
         children: [
             { path: 'thrp', name: 'ranking_efficiency_thrp', component: () => import('./ThrpRanking.vue') },
+            { path: 'thrp-rkc', name: 'ranking_efficiency_thrp_rkc', component: () => import('./ThrpRanking.vue'), props: { rankingName: 'thrp_rkc' } },
             { path: 'nf-ioe', name: 'ranking_efficiency_nf_ioe', component: () => import('./NFIOERanking.vue') },
             { path: 'tpe', name: 'ranking_efficiency_tpe', component: () => import('./TPERanking.vue') },
             { path: 'path', name: 'ranking_efficiency_path', component: () => import('./PathRanking.vue') },

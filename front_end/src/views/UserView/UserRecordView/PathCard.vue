@@ -27,6 +27,14 @@
             </tr>
             <tr>
                 <th scope="row" class="table-col-center">
+                    {{ t('mode.code10') }} {{ t('prop.thrp') }}
+                </th>
+                <td v-for="group in pathGroups" :key="group" class="table-col-center" :data-field="`thrp_rkc_${group}`" :style="thrpCellStyle(group, thrpRKCRecord)">
+                    <ThrpRecordValue :record="thrpRKCRecord" :stat="group" :rank="thrpRKCRecord?.ranks[group] ?? null" />
+                </td>
+            </tr>
+            <tr>
+                <th scope="row" class="table-col-center">
                     NF IOE
                 </th>
                 <td v-for="group in pathGroups" :key="group" class="table-col-center" :data-field="`nf_ioe_${group}`" :style="nfIOECellStyle(group)">
@@ -81,9 +89,10 @@ import { nfIOEValue, nfIOEVideoId } from '@/services/nfIOERankingService';
 import type { NFIOEPlayerRecord } from '@/services/nfIOERankingService';
 import { formatPathValue, pathGroups, pathMetricLabels, pathMetrics, pathValue, pathVideoId } from '@/services/pathRankingService';
 import type { PathPlayerRecord } from '@/services/pathRankingService';
-import { fetchProfileNFIOERecord, fetchProfilePathRecord, fetchProfileThrpRecord, fetchProfileTPERecord, profileDataRevision } from '@/services/profileDataService';
+import { fetchProfileNFIOERecord, fetchProfilePathRecord, fetchProfileThrpRecord, fetchProfileThrpRKCRecord, fetchProfileTPERecord, profileDataRevision } from '@/services/profileDataService';
 import { thrpValue } from '@/services/thrpRankingService';
-import type { ThrpPlayerRecord } from '@/services/thrpRankingService';
+import type { ThrpDisplayRecord, ThrpPlayerRecord } from '@/services/thrpRankingService';
+import type { ThrpRKCPlayerRecord } from '@/services/thrpRKCRankingService';
 import { formatTPEValue, tpeSuffixes, tpeValue, tpeVideoId } from '@/services/tpeRankingService';
 import type { TPEPlayerRecord, TPEStat } from '@/services/tpeRankingService';
 import { colorThemes } from '@/store/color';
@@ -93,6 +102,7 @@ import { getPiecewiseColorSchemeName } from '@/utils/ms_const';
 const props = defineProps({ userId: { type: Number, required: true } });
 const record = ref<PathPlayerRecord>();
 const thrpRecord = ref<ThrpPlayerRecord>();
+const thrpRKCRecord = ref<ThrpRKCPlayerRecord>();
 const tpeRecord = ref<TPEPlayerRecord>();
 const nfIOERecord = ref<NFIOEPlayerRecord>();
 const loading = ref(false);
@@ -112,26 +122,28 @@ watch([() => props.userId, () => profileDataRevision(props.userId), active, retr
     });
     record.value = undefined;
     thrpRecord.value = undefined;
+    thrpRKCRecord.value = undefined;
     tpeRecord.value = undefined;
     nfIOERecord.value = undefined;
     loading.value = false;
     failed.value = false;
     if (!active.value || userId < 1) return;
     loading.value = true;
-    const [path, thrp, tpe, nfIOE] = await Promise.allSettled([
-        fetchProfilePathRecord(userId), fetchProfileThrpRecord(userId), fetchProfileTPERecord(userId), fetchProfileNFIOERecord(userId),
+    const [path, thrp, thrpRKC, tpe, nfIOE] = await Promise.allSettled([
+        fetchProfilePathRecord(userId), fetchProfileThrpRecord(userId), fetchProfileThrpRKCRecord(userId), fetchProfileTPERecord(userId), fetchProfileNFIOERecord(userId),
     ]);
     if (!current) return;
     record.value = path.status === 'fulfilled' ? path.value : undefined;
     thrpRecord.value = thrp.status === 'fulfilled' ? thrp.value : undefined;
+    thrpRKCRecord.value = thrpRKC.status === 'fulfilled' ? thrpRKC.value : undefined;
     tpeRecord.value = tpe.status === 'fulfilled' ? tpe.value : undefined;
     nfIOERecord.value = nfIOE.status === 'fulfilled' ? nfIOE.value : undefined;
-    failed.value = [path, thrp, tpe, nfIOE].some((result) => result.status === 'rejected');
+    failed.value = [path, thrp, thrpRKC, tpe, nfIOE].some((result) => result.status === 'rejected');
     loading.value = false;
 }, { immediate: true });
 
-function thrpCellStyle(group: typeof pathGroups[number]) {
-    const value = thrpRecord.value ? thrpValue(thrpRecord.value, group) : null;
+function thrpCellStyle(group: typeof pathGroups[number], thrp: ThrpDisplayRecord | undefined = thrpRecord.value) {
+    const value = thrp ? thrpValue(thrp, group) : null;
     if (!local.value.colored || value === null) return undefined;
     return colorThemes[getPiecewiseColorSchemeName('thrp')].value.getStyle(group === 'sum' ? value / 3 : value);
 }

@@ -3,7 +3,7 @@
         <p v-if="failed" role="alert" class="text-danger">
             {{ t('ranking.loadFailed') }}
         </p>
-        <BaseTable v-loading="loading" class="thrp-ranking-table" :empty="players.length === 0" :column-count="thrpStats.length + 2" :empty-text="t('ranking.empty')" :table-style="{ width: 'auto', marginInline: 'auto' }">
+        <BaseTable v-loading="loading" class="thrp-ranking-table" :empty="players.length === 0" :column-count="fields.length + 2" :empty-text="t('ranking.empty')" :table-style="{ width: 'auto', marginInline: 'auto' }">
             <template #head>
                 <tr>
                     <th scope="col" class="table-col-rank">
@@ -12,7 +12,7 @@
                     <th scope="col" class="table-col-player">
                         {{ t('prop.player') }}
                     </th>
-                    <th v-for="field in thrpStats" :key="field" scope="col" class="table-col-number" :aria-sort="sort === field ? 'descending' : 'none'">
+                    <th v-for="field in fields" :key="field" scope="col" class="table-col-number" :aria-sort="sort === field ? 'descending' : 'none'">
                         <BaseTextButton :type="sort === field ? 'primary' : 'default'" :data-field="field" :aria-pressed="sort === field" @click="sort = field">
                             {{ field === 'e_nf' ? `${t('level.e')} NF` : t(`level.${field}`) }}
                         </BaseTextButton>
@@ -26,7 +26,7 @@
                 <td class="table-col-player">
                     <PlayerName :user-id="player.player_id" />
                 </td>
-                <td v-for="field in thrpStats" :key="field" class="table-col-number" :data-field="field" :style="cellStyle(player, field)">
+                <td v-for="field in fields" :key="field" class="table-col-number" :data-field="field" :style="cellStyle(player, field)">
                     <ThrpRecordValue :record="player" :stat="field" />
                 </td>
             </tr>
@@ -41,6 +41,7 @@
 import '@/styles/vendors/element-plus-select.css';
 import { ElPagination, vLoading } from 'element-plus';
 import { computed, onScopeDispose, ref, watch } from 'vue';
+import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { queryChoice, queryInteger, useRankingQuery } from './useRankingQuery';
@@ -49,26 +50,31 @@ import BaseTable from '@/components/common/BaseTable.vue';
 import BaseTextButton from '@/components/common/BaseTextButton.vue';
 import PlayerName from '@/components/PlayerName.vue';
 import ThrpRecordValue from '@/components/visualization/ThrpRecordValue.vue';
-import { fetchThrpRanking, thrpStats, thrpValue } from '@/services/thrpRankingService';
-import type { ThrpRecord, ThrpStat } from '@/services/thrpRankingService';
+import { fetchThrpRanking, thrpNormalStats, thrpStats, thrpValue } from '@/services/thrpRankingService';
+import type { ThrpDisplayRecord, ThrpNormalStat, ThrpStat } from '@/services/thrpRankingService';
+import { fetchThrpRKCRanking } from '@/services/thrpRKCRankingService';
 import { colorThemes } from '@/store/color';
 import { getPiecewiseColorSchemeName } from '@/utils/ms_const';
 
-const props = defineProps({ colored: { type: Boolean, default: false } });
+const props = defineProps({
+    colored: { type: Boolean, default: false },
+    rankingName: { type: String as PropType<'thrp' | 'thrp_rkc'>, default: 'thrp' },
+});
+const fields = computed(() => (props.rankingName === 'thrp_rkc' ? thrpNormalStats : thrpStats));
 const { fields: { sort, page, page_size: pageSize }, update } = useRankingQuery<{ sort: ThrpStat; page: number; page_size: number }>(
     { sort: 'sum', page: 1, page_size: 20 },
-    (query, defaults) => ({ sort: queryChoice(query.sort, thrpStats, defaults.sort), page: queryInteger(query.page, defaults.page), page_size: queryChoice(query.page_size, [20, 50, 100], defaults.page_size) }),
+    (query, defaults) => ({ sort: queryChoice(query.sort, fields.value, defaults.sort), page: queryInteger(query.page, defaults.page), page_size: queryChoice(query.page_size, [20, 50, 100], defaults.page_size) }),
     ['sort', 'page_size'],
 );
 const start = computed(() => (page.value - 1) * pageSize.value);
-const players = ref<ThrpRecord[]>([]);
+const players = ref<ThrpDisplayRecord[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const failed = ref(false);
 let requestId = 0;
 let controller: AbortController | undefined;
 
-function cellStyle(player: ThrpRecord, field: ThrpStat) {
+function cellStyle(player: ThrpDisplayRecord, field: ThrpStat) {
     const value = thrpValue(player, field);
     if (!props.colored || value === null) return undefined;
     return colorThemes[getPiecewiseColorSchemeName('thrp')].value.getStyle(field === 'sum' ? value / 3 : value);
@@ -82,7 +88,9 @@ async function load() {
     loading.value = true;
     failed.value = false;
     try {
-        const result = await fetchThrpRanking(sort.value, start.value, start.value + pageSize.value, signal);
+        const result = props.rankingName === 'thrp_rkc'
+            ? await fetchThrpRKCRanking(sort.value as ThrpNormalStat, start.value, start.value + pageSize.value, signal)
+            : await fetchThrpRanking(sort.value, start.value, start.value + pageSize.value, signal);
         if (request !== requestId) return;
         players.value = result.players;
         total.value = result.count;

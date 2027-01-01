@@ -326,8 +326,14 @@ class PublicSnapshotInitializationTests(SimpleTestCase):
                 initialize_local_data(root, 'admin-password', 'user-password', stdout=stdout, create_weekly=False)
                 self.assertEqual([item.args[0] for item in command.call_args_list], [
                     'flush', 'refresh_video_counts', 'rebuild_speed_ranks', 'rebuild_strict_ng_ranks',
-                    'rebuild_pb_ranks', 'rebuild_top_ranks', 'rebuild_eff_ranks', 'rebuild_eff_ranks', 'rebuild_eff_ranks', 'rebuild_eff_ranks',
+                    'rebuild_pb_ranks', 'rebuild_top_ranks', 'rebuild_eff_ranks', 'rebuild_eff_ranks', 'rebuild_eff_ranks', 'rebuild_eff_ranks', 'rebuild_eff_ranks',
                 ])
+                ranking_names = [
+                    item.kwargs.get('ranking_name', 'thrp')
+                    for item in command.call_args_list
+                    if item.args[0] == 'rebuild_eff_ranks'
+                ]
+                self.assertEqual(ranking_names, ['thrp', 'thrp_rkc', 'nf_ioe', 'tpe', 'path'])
 
 
 @override_settings(E2E_TEST=True, DEBUG=False, PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])

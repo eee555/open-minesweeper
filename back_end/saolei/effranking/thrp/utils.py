@@ -4,17 +4,15 @@ from typing import Literal
 
 from config.text_choices import MS_TextChoices
 
+NormalRankStat = Literal['b', 'i', 'e', 'sum']
 RankStat = Literal['b', 'i', 'e', 'sum', 'e_nf']
 LEVELS = ('b', 'i', 'e')
 NF_STAT = 'e_nf'
-RANK_STATS = (*LEVELS, 'sum', NF_STAT)
+NORMAL_RANK_STATS = (*LEVELS, 'sum')
+RANK_STATS = (*NORMAL_RANK_STATS, NF_STAT)
 THRP_SCALE = 1_000_000
 SCORE_TIME_FACTOR = 2 ** 29
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-
-
-def empty_record():
-    return dict.fromkeys((*LEVELS, NF_STAT))
 
 
 def is_expert_nf(video: dict | None):
@@ -22,11 +20,13 @@ def is_expert_nf(video: dict | None):
     return video is not None and video['level'] == MS_TextChoices.Level.EXPERT and video['flag'] == 0 and video['mode'] == MS_TextChoices.Mode.STD and video['state'] == MS_TextChoices.State.OFFICIAL and not video['ongoing_tournament']
 
 
-def candidate_for_video(video: dict | None):
+def is_eligible(video: dict | None, mode=MS_TextChoices.Mode.STD):
+    return video is not None and video['level'] in LEVELS and video['mode'] == mode and video['state'] == MS_TextChoices.State.OFFICIAL and not video['ongoing_tournament']
+
+
+def candidate_for_video(video: dict | None, mode=MS_TextChoices.Mode.STD):
     """从合格录像提取原始成绩、主表 id 和完整上传时间。"""
-    if video is None or video['level'] not in LEVELS:
-        return None
-    if video['mode'] != MS_TextChoices.Mode.STD or video['state'] != MS_TextChoices.State.OFFICIAL or video['ongoing_tournament']:
+    if not is_eligible(video, mode):
         return None
     value = video['thrp']
     if value is None or not isfinite(value):
@@ -53,6 +53,7 @@ def record_scores(record: dict):
     scores = {level: encode_score(part['value'], part['upload_time']) if (part := record[level]) is not None else None for level in LEVELS}
     parts = [part for level in LEVELS if (part := record[level]) is not None]
     scores['sum'] = encode_score(sum(part['value'] for part in parts), max(part['upload_time'] for part in parts)) if parts else None
-    nf = record.get(NF_STAT)
-    scores[NF_STAT] = -(len(nf['video_ids']) if nf['value'] == 1 else nf['value']) if nf else None
+    if NF_STAT in record:
+        nf = record[NF_STAT]
+        scores[NF_STAT] = -(len(nf['video_ids']) if nf['value'] == 1 else nf['value']) if nf else None
     return scores

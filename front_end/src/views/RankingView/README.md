@@ -13,6 +13,7 @@
 | `/ranking/speed/collection` | `sort`：`collection:{b/i/e/sum}:{count/probability/asb}`；`nf` | `collection:sum:count`，普通榜 |
 | `/ranking/speed/skill_tt` | `view`：`overview/skill_b/skill_i/skill_e/tt_b/tt_i/tt_e`；`sort`：`{skill/typical_time}:{b/i/e/sum}:{total/s1…s11}`；`nf` | `overview`、`skill:sum:total`，普通榜 |
 | `/ranking/efficiency/thrp` | `sort`：`b/i/e/sum/e_nf` | `sum` |
+| `/ranking/efficiency/thrp-rkc` | `sort`：`b/i/e/sum` | `sum` |
 | `/ranking/efficiency/nf-ioe` | `sort`：`b/i/e/sum` | `sum` |
 | `/ranking/efficiency/tpe` | `sort`：`i/i2/i3/e/e2/e3/sum/sum2/sum3`，升序 | `sum` |
 | `/ranking/efficiency/path` | `sort`：`{b/i/e/sum}_{path/cpath/epath}`，升序；`start` 从 1 开始 | `sum_epath`、`start=1` |
@@ -53,6 +54,6 @@ top1 使用双行表头，按初级、中级、高级、总计分四组，每组
 
 竞速打卡赛榜同时展示合并总积分 `weekly_total`，以及经典、NF、强无猜、强无猜NF 四个赛制各自的总积分和 best，共九个指标列，另保留名次与玩家列。九个指标均支持表头排序；每个 best 单元格内显示 `成绩 (YYYY-Www)`，不另设届号列，也不增加赛制选择器。比赛总榜的竞速部分只显示合并后的 `weekly_total`，不展开四个赛制分项。自定义比赛只在总榜增加 `general_total`，使用实际发放的累计积分，支持降序排序，不设独立榜或 best。
 
-效率分类使用 select 切换 Thrp、NF IOE、TPE 和 Path，默认 Thrp；共用刷新、配色开关与随选择切换的帮助提示。NF IOE 满分时括号显示比较用时（秒），sum 满分只显示高级用时，sum 按值除以 3 使用 IOE 色阶。TPE 按中级、高级、合计分组。Path 按初级、中级、高级、合计四组，各含 Path/CPath/EPath，API 原值除以 16 换算为格，title 保留换算后完整精度，完全不上色。成绩均显示三位小数，单项可预览录像，sum 不生成链接，不设置 NF 开关。
+效率分类使用 select 切换 Thrp、弱可猜 Thrp、NF IOE、TPE 和 Path，默认 Thrp；共用刷新、配色开关与随选择切换的帮助提示。两种 Thrp 复用 `ThrpRanking.vue`，弱可猜只显示普通四项，切换大榜时按榜名重新挂载以隔离 URL 状态；均使用 Thrp 色阶，sum 按值除以 3 上色。NF IOE 满分时括号显示比较用时（秒），sum 满分只显示高级用时，sum 按值除以 3 使用 IOE 色阶。TPE 按中级、高级、合计分组。Path 按初级、中级、高级、合计四组，各含 Path/CPath/EPath，API 原值除以 16 换算为格，title 保留换算后完整精度，完全不上色。成绩均显示三位小数，单项可预览录像，sum 不生成链接，不设置 NF 开关。
 
 小游戏从 `/api/minigame/rankings` 获取固定列顺序；每页一次请求返回整组全部列。反应训练每级两列，`density` 为 `'25'`／`'50'` 并显示百分比；左键和多指每级三列并显示密度分数，Time／CES 切换仅适用于这两个游戏。无成绩显示 `--`，点击表头选择排序列。成绩链接前往 `/minigame/{game}?player={player_id}&key={mode_key}`，`key` 去掉游戏前缀，如 `b-50-v1`，播放对应玩家该榜当前最佳录像；日期 title 沿用项目格式。仅左键训练成绩按 CES 着色，复用 CES 色阶（与 Bvs 色阶共用）；多指训练及其他小游戏不着色。配色开关与竞速、效率榜共用全局“成绩上色”设置，不写入 URL。

@@ -107,7 +107,9 @@ function formatEffField(field: string): string {
         const column = tpeColumns.find((item) => item.stat === stat);
         return column ? `${column.metric}${separator}${i18n.global.t(`level.${column.level}`)}` : field;
     }
-    const rankingName = ranking === 'thrp' ? i18n.global.t('prop.thrp') : t('local.nfIOE');
+    const rankingName = ranking === 'thrp_rkc'
+        ? `${i18n.global.t('mode.code10')}${separator}${i18n.global.t('prop.thrp')}`
+        : ranking === 'thrp' ? i18n.global.t('prop.thrp') : t('local.nfIOE');
     let statName = i18n.global.t(`level.${stat}`);
     if (stat === 'e_nf') statName = `${i18n.global.t('level.e')}${separator}${i18n.global.t('nf')}`;
     return `${rankingName}${separator}${statName}`;

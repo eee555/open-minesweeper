@@ -16,7 +16,8 @@ from .path.utils import is_eligible as is_path_eligible
 from .thrp.cache import ThrpRankingCache
 from .thrp.nf_services import refresh_expert_nf_records
 from .thrp.services import prepare_add_videos, prepare_remove_videos, prepare_video_update, VIDEO_FIELDS, write_records
-from .thrp.utils import is_expert_nf
+from .thrp.utils import is_eligible as is_thrp_eligible, is_expert_nf
+from .thrp_rkc.cache import ThrpRKCRankingCache
 from .tpe import services as tpe
 from .tpe.cache import TPERankingCache
 from .tpe.utils import is_eligible as is_tpe_eligible
@@ -50,7 +51,7 @@ def _write_with_news(entries, publish=True):
             logger.exception('Failed to capture efficiency news snapshots')
     with pipeline() as pipe:
         for ranking, previous, records in entries:
-            if ranking.ranking_name == 'thrp':
+            if ranking.ranking_name in ('thrp', 'thrp_rkc'):
                 write_records(ranking, previous, records, pipe=pipe)
             elif ranking.ranking_name == 'tpe':
                 tpe.write_records(ranking, previous, records, pipe=pipe)
@@ -74,8 +75,9 @@ def _sync_video(video_id: int, previous_video: dict, ranking_names: set[str]):
         if video:
             players.add(video['player_id'])
         rankings = []
-        if 'thrp' in ranking_names:
-            rankings.append(ThrpRankingCache())
+        for ranking in (ThrpRankingCache(), ThrpRKCRankingCache()):
+            if ranking.ranking_name in ranking_names and (is_thrp_eligible(previous_video, ranking.mode) or is_thrp_eligible(video, ranking.mode)):
+                rankings.append(ranking)
         if 'nf_ioe' in ranking_names and (is_eligible(previous_video) or is_eligible(video)):
             rankings.append(NFIOERankingCache())
         if 'tpe' in ranking_names and (is_tpe_eligible(previous_video) or is_tpe_eligible(video)):
@@ -86,11 +88,14 @@ def _sync_video(video_id: int, previous_video: dict, ranking_names: set[str]):
             return
         previous = _read_records(rankings, players)
         entries = []
-        if 'thrp' in previous:
-            thrp_records = prepare_video_update(video, video_id, previous['thrp'])
-            nf_players = {item['player_id'] for item in (previous_video, video) if is_expert_nf(item)}
-            refresh_expert_nf_records(thrp_records, nf_players)
-            entries.append((ThrpRankingCache(), previous['thrp'], thrp_records))
+        for ranking in rankings:
+            if ranking.ranking_name in ('thrp', 'thrp_rkc'):
+                old = previous[ranking.ranking_name]
+                records = prepare_video_update(video, video_id, old, ranking.mode)
+                if ranking.ranking_name == 'thrp':
+                    nf_players = {item['player_id'] for item in (previous_video, video) if is_expert_nf(item)}
+                    refresh_expert_nf_records(records, nf_players)
+                entries.append((ranking, old, records))
         if 'nf_ioe' in previous:
             ioe_records = nf_ioe.prepare_video_update(video, video_id, previous['nf_ioe'])
             entries.append((NFIOERankingCache(), previous['nf_ioe'], ioe_records))
@@ -110,19 +115,24 @@ def sync_video(video_id: int, previous_video: dict, ranking_names: set[str]):
 
 def _update_videos(videos, remove: bool):
     with log_update_errors('remove_videos' if remove else 'add_videos'):
-        ranking = ThrpRankingCache()
+        thrp_rankings = [ThrpRankingCache(), ThrpRKCRankingCache()]
         ioe_ranking = NFIOERankingCache()
         tpe_ranking = TPERankingCache()
         path_cache = PathRankingCache()
         for players in player_batches(videos, 100):
             subset = videos.filter(player_id__in=players)
-            previous = _read_records([ranking, ioe_ranking, tpe_ranking, path_cache], players)
-            records = prepare_remove_videos(subset, previous['thrp']) if remove else prepare_add_videos(subset, previous['thrp'])
-            refresh_expert_nf_records(records, players)
+            previous = _read_records([*thrp_rankings, ioe_ranking, tpe_ranking, path_cache], players)
+            entries = []
+            for ranking in thrp_rankings:
+                old = previous[ranking.ranking_name]
+                records = prepare_remove_videos(subset, old, ranking.mode) if remove else prepare_add_videos(subset, old, ranking.mode)
+                if ranking.ranking_name == 'thrp':
+                    refresh_expert_nf_records(records, players)
+                entries.append((ranking, old, records))
             ioe_records = nf_ioe.prepare_remove_videos(subset, previous['nf_ioe']) if remove else nf_ioe.prepare_add_videos(subset, previous['nf_ioe'])
             tpe_records = tpe.prepare_remove_videos(subset, previous['tpe']) if remove else tpe.prepare_add_videos(subset, previous['tpe'])
             path_records = path_ranking.prepare_remove_videos(subset, previous['path']) if remove else path_ranking.prepare_add_videos(subset, previous['path'])
-            _write_with_news([(ranking, previous['thrp'], records), (ioe_ranking, previous['nf_ioe'], ioe_records), (tpe_ranking, previous['tpe'], tpe_records), (path_cache, previous['path'], path_records)], publish=not remove)
+            _write_with_news([*entries, (ioe_ranking, previous['nf_ioe'], ioe_records), (tpe_ranking, previous['tpe'], tpe_records), (path_cache, previous['path'], path_records)], publish=not remove)
 
 
 def add_videos_to_eff_ranks(videos):

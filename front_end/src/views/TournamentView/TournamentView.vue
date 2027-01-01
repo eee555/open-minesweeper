@@ -1,5 +1,17 @@
 <template>
     <div v-if="tournamentId === undefined" class="tournament-list-tabs-wrapper">
+        <div class="tournament-list-actions">
+            <BaseTextButton
+                class="tournament-list-refresh" size="small" underline="never"
+                :disabled="refreshing" :aria-label="t('action.refresh')" @click="refreshCurrentTab"
+            >
+                <BaseIconRefresh :loading="refreshing" />
+                <span>{{ t('action.refresh') }}</span>
+            </BaseTextButton>
+            <BaseButton :disabled="!store.canSubmitReplays" @click="applicationOpen = true">
+                {{ t('local.host') }}
+            </BaseButton>
+        </div>
         <ElTabs v-model="currentListTab" class="tournament-list-tabs" @tab-change="loadTournamentList">
             <ElTabPane key="normal" :label="t('tournament.state.n')" name="normal" lazy>
                 <TournamentList :tournament-list="tournamentLists.normal" />
@@ -23,16 +35,6 @@
                 <TournamentList :tournament-list="tournamentLists.cancelled" />
             </ElTabPane>
         </ElTabs>
-        <BaseTextButton
-            class="tournament-list-refresh" size="small" underline="never"
-            :disabled="refreshing" :aria-label="t('action.refresh')" @click="refreshCurrentTab"
-        >
-            <BaseIconRefresh :loading="refreshing" />
-            <span>{{ t('action.refresh') }}</span>
-        </BaseTextButton>
-        <BaseButton :disabled="!store.canSubmitReplays" @click="applicationOpen = true">
-            {{ t('local.host') }}
-        </BaseButton>
         <ElDialog v-if="applicationOpen" v-model="applicationOpen" :title="t('local.host')" width="min(900px, 95vw)">
             <GeneralConfig :save-config="apply" />
         </ElDialog>
@@ -157,21 +159,40 @@ const { t } = useI18n({ messages: i18nMessages });
 
 <style scoped>
 .tournament-list-tabs-wrapper {
+    container-type: inline-size;
     min-width: 0;
     position: relative;
 }
 
 .tournament-list-tabs :deep(> .el-tabs__header) {
-    padding-inline-end: 96px;
+    padding-inline-end: 19rem;
+}
+
+.tournament-list-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-height: 40px;
+    position: absolute;
+    inset-inline-end: 8px;
+    top: 0;
+    z-index: 1;
 }
 
 .tournament-list-refresh {
-    align-items: center;
-    display: inline-flex;
     height: 40px;
-    position: absolute;
-    right: 8px;
-    top: 0;
-    z-index: 1;
+}
+
+@container (max-width: 40rem) {
+    .tournament-list-actions {
+        position: static;
+        justify-content: flex-end;
+        margin-block-end: 0.5rem;
+    }
+
+    .tournament-list-tabs :deep(> .el-tabs__header) {
+        padding-inline-end: 0;
+    }
 }
 </style>

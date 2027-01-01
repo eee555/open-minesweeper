@@ -2,7 +2,9 @@ import $axios from '@/http';
 
 export const thrpLevels = ['b', 'i', 'e'] as const;
 export type ThrpLevel = typeof thrpLevels[number];
-export const thrpStats = [...thrpLevels, 'sum', 'e_nf'] as const;
+export const thrpNormalStats = [...thrpLevels, 'sum'] as const;
+export type ThrpNormalStat = typeof thrpNormalStats[number];
+export const thrpStats = [...thrpNormalStats, 'e_nf'] as const;
 export type ThrpStat = typeof thrpStats[number];
 
 export interface ThrpVideoRecord {
@@ -14,19 +16,21 @@ export interface ThrpNFRecord {
     value: number;
     video_ids: number[];
 }
-export type ThrpRecord = { player_id: number; e_nf: ThrpNFRecord | null } & Record<ThrpLevel, ThrpVideoRecord | null>;
+export type ThrpNormalRecord = { player_id: number } & Record<ThrpLevel, ThrpVideoRecord | null>;
+export type ThrpDisplayRecord = ThrpNormalRecord & { e_nf?: ThrpNFRecord | null };
+export type ThrpRecord = ThrpNormalRecord & { e_nf: ThrpNFRecord | null };
 export type ThrpPlayerRecord = ThrpRecord & { ranks: Record<ThrpStat, number | null> };
 
-export function thrpValue(record: ThrpRecord, stat: ThrpStat): number | null {
+export function thrpValue(record: ThrpDisplayRecord, stat: ThrpStat): number | null {
     return stat === 'sum' ? thrpLevels.reduce((sum, level) => sum + (record[level]?.value ?? 0), 0) : record[stat]?.value ?? null;
 }
 
-export function thrpVideoId(record: ThrpRecord, stat: ThrpStat): number | undefined {
+export function thrpVideoId(record: ThrpDisplayRecord, stat: ThrpStat): number | undefined {
     if (stat === 'sum') return undefined;
     return stat === 'e_nf' ? record.e_nf?.video_ids[0] : record[stat]?.video_id;
 }
 
-export function formatThrpValue(record: ThrpRecord | undefined, stat: ThrpStat): string {
+export function formatThrpValue(record: ThrpDisplayRecord | undefined, stat: ThrpStat): string {
     const value = record ? thrpValue(record, stat) : null;
     const formatted = value?.toFixed(3) ?? '--';
     const count = record?.e_nf?.video_ids.length ?? 0;

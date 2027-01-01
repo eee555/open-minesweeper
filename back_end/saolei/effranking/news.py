@@ -23,7 +23,7 @@ class NewsCandidate:
 
 
 def _scores(ranking, record):
-    if ranking.ranking_name == 'thrp':
+    if ranking.ranking_name in ('thrp', 'thrp_rkc'):
         return thrp_record_scores(record)
     if ranking.ranking_name == 'nf_ioe':
         return ioe_record_scores(record)
@@ -78,7 +78,7 @@ def prepare_news(entries):
                             if video_id not in ids:
                                 candidates.append(NewsCandidate(ranking, player_id, stat, old_value, {**new_value, 'video_id': video_id}))
                     continue
-                if stat == 'sum' and ranking.ranking_name in ('thrp', 'nf_ioe'):
+                if stat == 'sum' and ranking.ranking_name in ('thrp', 'thrp_rkc', 'nf_ioe'):
                     continue
                 new_score = new_scores[stat]
                 if new_score is None:
@@ -92,7 +92,7 @@ def prepare_news(entries):
                     continue
                 total = None
                 total_stat = None
-                if ranking.ranking_name == 'thrp' and new_value['value'] >= THRP_SECTION_MINIMUM[stat]:
+                if ranking.ranking_name in ('thrp', 'thrp_rkc') and new_value['value'] >= THRP_SECTION_MINIMUM[stat]:
                     total_stat = 'sum'
                 elif not stat.startswith('sum'):
                     if ranking.ranking_name == 'path':

@@ -10,8 +10,8 @@ import { mockVideoInfo } from '@cy/support/videoInfo';
 const TABLE = '[data-cy=video-list-table] table';
 let csrfInterceptor: number | undefined;
 
-function metadata(id: number, state = 'a') {
-    return { id, player: 42, state, ongoing_tournament: false, upload_time: '2026-12-01T00:00:00Z' };
+function metadata(id: number, state = 'a', freezeReason = '') {
+    return { id, player: 42, state, ongoing_tournament: false, upload_time: '2026-12-01T00:00:00Z', freeze_reason: freezeReason };
 }
 
 function mountReview(path = '/staff/video-review') {
@@ -58,15 +58,14 @@ describe('administrator video review', () => {
         mountReview();
         cy.wait('@page');
         cy.get('[data-cy=review-pending]').should('have.attr', 'aria-pressed', 'true');
-        cy.get('[data-cy=video-row-actions][data-video-id=101]').should('exist');
+        cy.get('[data-cy=review-actions][data-video-id=101] [data-cy=review-approve]').should('be.visible');
         cy.get('[data-cy=review-pagination] [data-cy=report]').should('have.text', '1-25 / 26');
         cy.get('[data-cy=review-pagination] [data-cy=next]').click();
         cy.wait('@page').its('request.query.start').should('equal', '26');
-        cy.get('[data-cy=video-row-actions][data-video-id=126]').click();
-        cy.get('[data-cy=review-approve]').click();
+        cy.get('[data-cy=review-actions][data-video-id=126] [data-cy=review-approve]').click();
         cy.wait('@approve');
         cy.closeElNotifications();
-        cy.get('[data-cy=video-row-actions][data-video-id=101]').should('exist');
+        cy.get('[data-cy=review-actions][data-video-id=101] [data-cy=review-approve]').should('be.visible');
         cy.get('[data-cy=review-pagination] [data-cy=report]').should('have.text', '1-25 / 25');
     });
 
@@ -79,8 +78,7 @@ describe('administrator video review', () => {
             request.reply({ statusCode: 503, body: { detail: 'Unavailable' } });
         }).as('freeze');
         mountReview();
-        cy.get('[data-cy=video-row-actions][data-video-id=201]').click();
-        cy.get('[data-cy=review-freeze]').click();
+        cy.get('[data-cy=review-freeze]').should('be.visible').click();
         cy.get('[data-cy=review-save-freeze]').should('be.disabled');
         cy.get('[data-cy=review-freeze-reason]').type('  first line{enter}second line  ');
         cy.get('[data-cy=review-save-freeze]').click();
@@ -91,15 +89,13 @@ describe('administrator video review', () => {
     });
 
     it('opens the frozen group from its URL, edits its saved reason and approves', () => {
-        let reason = 'Saved reason';
+        let reason = 'Saved reason\n<script>plain text</script>';
         let unfrozen = false;
         cy.intercept({ method: 'GET', pathname: '/api/video/admin/review' }, (request) => {
             expect(request.query.state).to.equal('b');
-            request.reply({ items: unfrozen ? [] : [metadata(301, 'b')], total: unfrozen ? 0 : 1 });
+            request.reply({ items: unfrozen ? [] : [metadata(301, 'b', reason)], total: unfrozen ? 0 : 1 });
         }).as('page');
-        cy.intercept('GET', '/api/video/admin/detail/301', (request) => {
-            request.reply({ id: 301, state: 'b', video__freeze_reason: reason });
-        }).as('detail');
+        cy.intercept('GET', '/api/video/admin/detail/301', { statusCode: 500 }).as('detail');
         cy.intercept('POST', '/api/video/admin/freeze', (request) => {
             expect(request.body).to.deep.equal({ id: 301, freeze_reason: 'Updated reason' });
             reason = 'Updated reason';
@@ -113,21 +109,27 @@ describe('administrator video review', () => {
         mountReview('/staff/video-review?state=b');
         cy.wait('@page');
         cy.get('[data-cy=review-frozen]').should('have.attr', 'aria-pressed', 'true');
-        cy.get('[data-cy=video-row-actions][data-video-id=301]').click();
-        cy.get('[data-cy=review-approve]').should('exist');
+        cy.get(TABLE).extractTableData().should((rows) => {
+            expect(rows[0]?.at(-2)).to.equal('Freeze reason');
+            expect(rows[1]?.at(-2)).to.equal('Saved reason\n<script>plain text</script>');
+        });
+        cy.get(`${TABLE} .review-freeze-reason`).should('have.css', 'white-space', 'pre-wrap').find('script').should('not.exist');
+        cy.get('[data-cy=review-approve]').should('be.visible');
         cy.get('[data-cy=review-freeze]').click();
-        cy.wait('@detail');
-        cy.get('[data-cy=review-freeze-reason]').should('have.value', 'Saved reason').clear();
+        cy.get('[data-cy=review-freeze-reason]').should('have.value', 'Saved reason\n<script>plain text</script>').clear();
+        cy.get('@detail.all').should('have.length', 0);
         cy.get('[data-cy=review-freeze-reason]').type('Updated reason');
         cy.get('[data-cy=review-save-freeze]').click();
         cy.wait('@freeze');
         cy.closeElNotifications();
         cy.get('.el-dialog').should('not.exist');
-        cy.get('[data-cy=video-row-actions][data-video-id=301]').click();
+        cy.get(`${TABLE} tbody`).extractTableData().should((rows) => {
+            expect(rows[0]?.at(-2)).to.equal('Updated reason');
+        });
         cy.get('[data-cy=review-approve]').click();
         cy.wait('@approve');
         cy.closeElNotifications();
-        cy.get('[data-cy=video-row-actions]').should('not.exist');
+        cy.get('[data-cy=review-actions]').should('not.exist');
         cy.get('[data-cy=review-pagination] [data-cy=report]').should('have.text', '0-0 / 0');
     });
 
@@ -150,8 +152,8 @@ describe('administrator video review', () => {
             pending.resolve(undefined);
         });
         cy.wait('@pending');
-        cy.get('[data-cy=video-row-actions][data-video-id=402]').should('exist');
-        cy.get('[data-cy=video-row-actions][data-video-id=401]').should('not.exist');
+        cy.get('[data-cy=review-actions][data-video-id=402]').should('exist');
+        cy.get('[data-cy=review-actions][data-video-id=401]').should('not.exist');
     });
 
     it('does not request or expose the list to a nonstaff user', () => {

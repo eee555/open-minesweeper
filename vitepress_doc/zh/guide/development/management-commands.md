@@ -249,7 +249,7 @@ python -m dangerzone.init_local_test --no-weekly
 
 默认快照目录为 `tmp/public-data`。下载使用 `--output-dir`，导入使用 `--snapshot-dir` 指定其他目录。下载仅请求公开 API，每次响应完成后至少等待 1.25 秒；`--interval` 可增加间隔。已完成的快照不会刷新已有数据，获取新数据需换目录；旧版快照可通过重新运行下载入口补齐用户标识。
 
-导入保留用户/录像 ID、公开属性及用户标识归属，并自动重建录像计数、上传额度、竞速榜（含强无猜普通/NF）、效率榜（Thrp、NF IOE、TPE、Path）、pluck 纪录缓存和录像状态队列。`--no-weekly` 仅跳过创建周赛，不影响重建。
+导入保留用户/录像 ID、公开属性及用户标识归属，并自动重建录像计数、上传额度、竞速榜（含强无猜普通/NF）、效率榜（标准/弱可猜 Thrp、NF IOE、TPE、Path）、pluck 纪录缓存和录像状态队列。`--no-weekly` 仅跳过创建周赛，不影响重建。
 
 - 管理员：ID `2`，密码 `admin123456`；普通账号：ID `48`，密码 `user123456`。用户名保留生产数据；可通过 `--admin-password` / `--user-password` 指定其他密码。
 - 其他用户禁用密码登录；仅 ID `2` 获得本地管理员权限，邮箱统一为 `user-{id}@example.invalid`。
@@ -265,14 +265,17 @@ python -m dangerzone.init_local_test --no-weekly
 
 位置：`effranking/management/commands/rebuild_eff_ranks.py`
 
-从录像数据库重建效率榜。`--ranking-name` 支持 `thrp`（默认，包含高级 NF 满分列表）、`nf_ioe`、`tpe` 和 `path`；`--batch-size` 默认 1000，必须为正数。新增大榜后需显式执行，将历史录像纳入缓存，不需要个人纪录数据迁移。
+从录像数据库重建效率榜。`--ranking-name` 支持 `thrp`（默认，包含高级 NF 满分列表）、`thrp_rkc`（弱可猜普通四项）、`nf_ioe`、`tpe` 和 `path`；`--batch-size` 默认 1000，必须为正数。新增大榜后需显式执行，将历史录像纳入缓存，不需要个人纪录数据迁移。
 
 ```bash
 python manage.py rebuild_eff_ranks
+python manage.py rebuild_eff_ranks --ranking-name thrp_rkc
 python manage.py rebuild_eff_ranks --ranking-name nf_ioe
 python manage.py rebuild_eff_ranks --ranking-name tpe
 python manage.py rebuild_eff_ranks --ranking-name path
 ```
+
+`thrp_rkc` 只从 `mode=10` 的合格录像重建三个单项及 sum，原子替换一个 hash 和四个 zset，不修改标准 Thrp 或其高级 NF 列表。无需数据库迁移；本地快照初始化也会重建该榜。
 
 `tpe` 会同时重建 TPE、TPE2、TPE3 的六项个人纪录和九个排序 zset。新增公式上线后需执行一次，补齐历史纪录；无需数据库迁移。
 

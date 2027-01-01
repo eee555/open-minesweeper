@@ -24,6 +24,17 @@ function assertListFilters(category: string, subclasses: string[] = [], states: 
     });
 }
 
+function assertActionRow() {
+    cy.get('.tournament-list-actions button').should(($buttons) => {
+        expect($buttons).to.have.length(2);
+        const refresh = $buttons[0].getBoundingClientRect();
+        const host = $buttons[1].getBoundingClientRect();
+        expect($buttons[1].textContent).to.contain('Host a tournament');
+        expect(host.left).to.be.at.least(refresh.right);
+        expect(Math.abs((host.top + host.bottom) / 2 - (refresh.top + refresh.bottom) / 2)).to.be.lessThan(1);
+    });
+}
+
 describe('<TournamentView />', () => {
     it('filters each tab, caches visits and refreshes only the current tab', () => {
         const tournaments: TournamentInfo[] = [
@@ -71,6 +82,7 @@ describe('<TournamentView />', () => {
         void router.push('/tournament');
         cy.wrap(router.isReady()).then(() => cy.mount(TournamentView, { global: { plugins: [router, i18n], config: { globalProperties: { $axios } } } }));
         assertListFilters('normal');
+        assertActionRow();
         cy.get('[role=tab]').should(($tabs) => {
             expect([...$tabs].map((tab) => tab.textContent?.trim())).to.deep.equal(['Active', 'GSC', 'Speed Weekly', 'Efficiency Weekly', 'Other', 'Pending', 'Cancelled']);
         });
@@ -113,5 +125,7 @@ describe('<TournamentView />', () => {
         assertTournamentNames(['Active GSC', 'Past GSC', 'Past MiniGSC', 'Pending GSC', 'New GSC']);
         cy.get('.tournament-list-refresh').should('be.enabled');
         cy.then(() => expect(requestCount).to.equal(8));
+        cy.viewport(360, 720);
+        assertActionRow();
     });
 });

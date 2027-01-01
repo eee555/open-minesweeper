@@ -31,9 +31,7 @@
                                 <i v-else-if="entry.config.filterable" class="pi pi-filter-slash video-list__filter-off" :title="t('local.filterOff')" aria-hidden="true" />
                             </span>
                         </th>
-                        <th v-if="$slots.rowActions" scope="col" class="table-col-center">
-                            {{ t('prop.action') }}
-                        </th>
+                        <slot name="extraHeaders" />
                     </tr>
                 </template>
                 <tr
@@ -46,20 +44,7 @@
                         <VideoListCell v-if="isFixedColumn(entry.column)" :video="video" :choice="entry.column.type" />
                         <ExpressionValue v-else :result="visibleValues.get(video)?.get(entry.id) ?? invalidValue" />
                     </td>
-                    <td v-if="$slots.rowActions" class="table-col-center" @click.stop @keydown.stop>
-                        <div v-if="!video.isLocal">
-                            <Tippy interactive trigger="click" placement="bottom-end" :append-to="appendToBody">
-                                <button type="button" class="base-button square-button" :aria-label="t('prop.action')" data-cy="video-row-actions" :data-video-id="video.id">
-                                    <i class="pi pi-ellipsis-h" aria-hidden="true" />
-                                </button>
-                                <template #content="{ hide }">
-                                    <div class="card card-small" @click.stop>
-                                        <slot name="rowActions" :video="video" :close="hide" />
-                                    </div>
-                                </template>
-                            </Tippy>
-                        </div>
-                    </td>
+                    <slot name="extraCells" :video="video" />
                 </tr>
             </BaseTable>
         </div>
@@ -72,14 +57,11 @@
 
 <script setup lang="ts">
 import '@/styles/videoList.css';
-import '@/styles/button.css';
-import '@/styles/cards.css';
 import 'primeicons/primeicons.css';
 
 import { computed, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Tippy } from 'vue-tippy';
 
 import { columnKey, defaultVideoSortField, evaluateVideoColumn, isFixedColumn, prepareVideoColumn, videoColumnLabel } from './columns';
 import type { VideoColumn, VideoColumnResult } from './columns';
@@ -102,6 +84,7 @@ import { createVideoExpressionContext } from '@/utils/videoExpression';
 const props = defineProps({
     videos: { type: Array<VideoAbstract>, default: () => [] },
     columns: { type: Array<VideoColumn>, default: () => [] },
+    extraColumnCount: { type: Number, default: 0 },
     paginator: { type: Boolean, default: false },
     paginatorRows: { type: Number, default: 25 },
     sortable: { type: Boolean, default: false },
@@ -118,12 +101,12 @@ const rows = defineModel('rows', { type: Number });
 const sortField = defineModel('sortField', { type: String });
 sortField.value ??= defaultVideoSortField(props.columns);
 const sortOrder = defineModel('sortOrder', { type: Number as PropType<number | undefined>, default: -1 });
-const slots = defineSlots<{
-    rowActions?: (props: { video: VideoAbstract; close: () => void }) => unknown;
+defineSlots<{
+    extraHeaders?: () => unknown;
+    extraCells?: (props: { video: VideoAbstract }) => unknown;
 }>();
 
 const filters = defineModel('filters', { type: Object as PropType<VideoListFilters>, default: () => createVideoListFilters() });
-const appendToBody = () => document.body;
 const effectiveRows = computed<number>({
     get: () => rows.value ?? props.paginatorRows,
     set: (value) => {
@@ -137,7 +120,7 @@ const currentStart = computed<number>({
     },
 });
 const columnConfigs = computed(() => props.columns.map((column) => ({ ...prepareVideoColumn(column), config: columnConfig(column) })));
-const colCount = computed(() => props.columns.length + (slots.rowActions ? 1 : 0));
+const colCount = computed(() => props.columns.length + props.extraColumnCount);
 const showFilters = computed(() => !props.displayOnly);
 const showSort = computed(() => props.sortable && !props.displayOnly);
 const hasLocalVideos = computed(() => props.includeLocal ?? props.videos.some((video) => video.isLocal));

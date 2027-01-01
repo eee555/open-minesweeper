@@ -1,6 +1,6 @@
 # 效率排行榜
 
-独立的 Django app `effranking` 承载 Thrp、NF IOE、TPE、Path 四个大榜，提供个人纪录查询、增量刷新、管理员修复和全量重建。
+独立的 Django app `effranking` 承载标准 Thrp、弱可猜 Thrp、NF IOE、TPE、Path 五个大榜，提供个人纪录查询、增量刷新、管理员修复和全量重建。
 
 ## Thrp 规则
 
@@ -41,6 +41,17 @@ thrp = bv / ce
 `e_nf` 只接收上述准入条件下的高级 `flag = 0` 录像，与原有四项仅共用个人纪录 hash。Thrp 的数学上限为 1：未达到 1 时比较个人最佳原始 Thrp；达到 1 后比较所有合格满分录像的局数，相同 BV 的多条录像分别计数。同分直接按 Redis member 顺序，不再编码上传时间。
 
 该项只保存 `value` 和 `video_ids`：达到 1 时缓存全部合格满分录像的 id，按 id 升序排列；未满分时只保存最佳一局的 id。局数直接取列表长度，不重复保存计数、代表录像或上传时间。`e_nf` 不参与 sum。
+
+## 弱可猜 Thrp
+
+`thrp_rkc` 仅接收 `Mode.RKC（10）`，其余准入、个人选优、普通四项编码和 sum 规则与标准 Thrp 相同。普通四项包含 NF 录像，但不设 `e_nf`，也不维护满分局列表。通过标准 `thrp` 模块的模式参数复用选优、补位和批量准备，不复制算法。
+
+- 独立缓存为 `effranking:thrp_rkc:records` 与 `effranking:thrp_rkc:{b/i/e/sum}`，共五个 key。hash 只保存 `b/i/e`，不加入空的 `e_nf`。
+- 单录像按旧、新模式选择相关榜，`STD ↔ RKC` 同时处理退出和加入；仅 RKC 录像变动不无条件读取标准 Thrp。只有标准路径重建高级 NF 列表，纯 flag 变化不影响弱可猜榜。
+- API 位于 `/api/effranking/thrp_rkc`，包含排行、个人和管理员单项修复；只允许 `b/i/e/sum`，默认 sum，`e_nf` 返回 422。权限和事务约定与标准榜一致。
+- 新闻沿用普通 Thrp 的两档门槛及附加 sum 规则，使用 `thrp_rkc:*` field；不存在高级 NF 满分达成新闻。
+
+首版沿用现有索引，尚无代表性 RKC 候选规模的补位或批量查询测量；不能假设增加模式筛选后执行计划与标准榜相同。后续确有瓶颈时再评估联合索引。`thrp_rkc/tests.py` 使用真实弱可猜 EVF 覆盖上传、入榜隔离和冻结移除；单份样本只验证功能，不作为性能依据。
 
 ## Thrp 缓存结构
 
@@ -177,12 +188,13 @@ app 内使用 Ninja router，在项目 API 中挂载 `/api/effranking/`。接口
 
 ```bash
 python manage.py rebuild_eff_ranks
+python manage.py rebuild_eff_ranks --ranking-name thrp_rkc
 python manage.py rebuild_eff_ranks --ranking-name nf_ioe
 python manage.py rebuild_eff_ranks --ranking-name tpe
 python manage.py rebuild_eff_ranks --ranking-name path
 ```
 
-首次部署和缓存丢失后显式执行。Thrp 使用 `thrp_idx` 索引；其他榜按用户、状态和级别缩小候选范围，并在数据库分桶选优，不新增数据库模型或索引迁移。执行时暂停相关写入。临时榜构建成功后原子替换对应大榜的正式 key（Thrp 六个、NF IOE 五个、TPE 十个、Path 十三个），失败保留旧榜；不扫描 Redis keyspace。本地快照初始化重建四个大榜。
+首次部署和缓存丢失后显式执行。两种 Thrp 复用 `thrp_idx` 及现有过滤索引；其他榜按用户、状态和级别缩小候选范围，并在数据库分桶选优，不新增数据库模型或索引迁移。执行时暂停相关写入。临时榜构建成功后原子替换对应大榜的正式 key（标准 Thrp 六个、弱可猜 Thrp 五个、NF IOE 五个、TPE 十个、Path 十三个），失败保留旧榜；不扫描 Redis keyspace。本地快照初始化重建五个大榜。
 
 参数及暂停写入范围统一见[管理命令文档](../../../vitepress_doc/zh/guide/development/management-commands.md#rebuild-eff-ranks)。不提供自动回源、在线双写或定时重建。
 
@@ -195,13 +207,13 @@ python manage.py rebuild_eff_ranks --ranking-name path
 ## 代码组织
 
 - 根目录 `signals.py` 和 `services.py` 协调录像事件与批量操作，`cache.py` 提供连接及 hash/zset 基础读写，`utils.py` 记录更新异常，`api.py` 聚合大榜路由，`news.py` 负责效率新闻的候选判定、名次读取与发布。
-- `thrp/` 包含本榜的计算、基础缓存、选优与补位、修复、重建、API 和测试；`nf_services.py` 独立负责高级 NF 最佳及局数查询。
-- `nf_ioe/`、`tpe/`、`path/` 独立处理各自选优和 score。四榜按各自字段变化决定是否处理，合并 Redis 读取和写入 pipeline，不合并业务判断；IOE 和 TPE 监控 `left/right/double/timems`，Thrp 监控有效点击及上传时间，Path 监控 `path/cpath/epath`。
+- `thrp/` 包含共用的计算、选优与补位、修复、重建，以及标准榜 API 和测试；`nf_services.py` 仅负责标准高级 NF 最佳及局数查询。`thrp_rkc/` 提供弱可猜缓存配置、API、维护适配与模式隔离测试；共有输出 Schema 在根 `schema.py`。
+- `nf_ioe/`、`tpe/`、`path/` 独立处理各自选优和 score。五榜按各自字段变化决定是否处理，合并 Redis 读取和写入 pipeline，不合并业务判断；IOE 和 TPE 监控 `left/right/double/timems`，两种 Thrp 监控有效点击及上传时间，Path 监控 `path/cpath/epath`。
 - 按玩家分段的公共工具为 `utils.querysets.player_batches`，不依赖其他大榜的业务模块。
 
 ## 前端接入
 
-`EfficiencyRanking.vue` 提供四榜共用工具栏。`ThrpRanking.vue` 与个人纪录共用 `ThrpRecordValue.vue`，`NFIOERanking.vue` 展示四项 NF IOE，`TPERanking.vue` 按中级、高级、总计三组展示九项 TPE 系列成绩，`PathRanking.vue` 按初级、中级、高级、总计四组展示十二项 Path。管理员修复支持四榜全部小榜。
+`EfficiencyRanking.vue` 提供五榜共用工具栏。两种 Thrp 复用 `ThrpRanking.vue`，与个人纪录共用 `ThrpRecordValue.vue`；`NFIOERanking.vue` 展示四项 NF IOE，`TPERanking.vue` 按中级、高级、总计三组展示九项 TPE 系列成绩，`PathRanking.vue` 按初级、中级、高级、总计四组展示十二项 Path。管理员修复支持五榜全部小榜。
 
 URL 约定见[排行榜 README](../../../front_end/src/views/RankingView/README.md)，Thrp 与 NF IOE 在个人页的效率表中展示，见[个人主页 README](../../../front_end/src/views/UserView/README.md#效率纪录)。
 
