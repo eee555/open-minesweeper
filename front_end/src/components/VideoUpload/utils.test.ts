@@ -122,7 +122,10 @@ describe('manual upload of review warnings', () => {
         expect(upload).toHaveBeenCalledWith(result.file);
         expect(result.stat?.id).toBe(18);
         expect(result.stat?.state).toBe(MS_State.Frozen);
-        expect(result.status).toBe('fail');
+        expect(result.status).toBe('awaitingManualApproval');
+        expect(uploadStatusType(result.status)).toBe('danger');
+        expect(isUploadableEntry(result)).toBe(false);
+        expect(isUploadableEntry(result, true)).toBe(false);
     });
 
     it('submits a manual-only warning and preserves the backend state', async () => {
@@ -131,6 +134,7 @@ describe('manual upload of review warnings', () => {
         await uploadEntry(result);
         expect(upload).toHaveBeenCalledWith(result.file);
         expect(result.status).toBe('needApprove');
+        expect(uploadStatusType(result.status)).toBe('warning');
         expect(result.stat?.id).toBe(17);
     });
 

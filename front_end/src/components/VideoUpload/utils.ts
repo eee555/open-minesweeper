@@ -7,7 +7,7 @@ import { getFileExtension } from '@/utils/strings';
 import type { VideoAbstract } from '@/utils/videoabstract';
 import { canUploadWithValidity, hasUnknownValidityReason, readVideoValidity, videoReviewStatus, videoReviewStatuses, videoReviewStatusKeys } from '@/utils/videoValidity';
 
-export const UploadStatus = ['parse', 'pass', 'filename', 'filesize', 'fileext', 'custom', ...videoReviewStatusKeys, 'fail', 'identifier', 'needApprove', 'censorship', 'collision', 'identity', 'quota', 'upload', 'process', 'success'] as const;
+export const UploadStatus = ['parse', 'pass', 'filename', 'filesize', 'fileext', 'custom', ...videoReviewStatusKeys, 'awaitingManualApproval', 'identifier', 'needApprove', 'censorship', 'collision', 'identity', 'quota', 'upload', 'process', 'success'] as const;
 export type UploadStatus = typeof UploadStatus[number];
 
 export interface UploadEntry {
@@ -46,7 +46,7 @@ export function isUploadableEntry(entry: UploadEntry, automatic = false): boolea
 
 export function uploadStatusType(status: UploadStatus): 'danger' | 'warning' | undefined {
     if (status in videoReviewStatuses) return videoReviewStatuses[status as keyof typeof videoReviewStatuses].type;
-    if (status === 'fail') return 'danger';
+    if (status === 'awaitingManualApproval') return 'danger';
     if (status === 'needApprove') return 'warning';
     return undefined;
 }
@@ -55,7 +55,7 @@ const stateToUploadStatus = {
     [MS_State.Official]: 'success',
     [MS_State.Identifier]: 'identifier',
     [MS_State.Plain]: 'needApprove',
-    [MS_State.Frozen]: 'fail',
+    [MS_State.Frozen]: 'awaitingManualApproval',
 } as const;
 
 export async function prepareUploadEntry(file: File): Promise<UploadEntry> {

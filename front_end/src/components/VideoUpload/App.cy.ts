@@ -368,7 +368,7 @@ describe('VideoUpload Component', () => {
 
     for (const [filename, version, status, state, uploadedStatus] of [
         ['0.3.1_B_0.000_1_Anonymous.evf', 'Vibiter 0.3.1', 'Insufficient input detail', MS_State.Plain, 'Need manual approval'],
-        ['b_0_4.514_10_2.215_AOS.evf', '元3.3.4', 'Suspected speed-up', MS_State.Frozen, 'Fail'],
+        ['b_0_4.514_10_2.215_AOS.evf', '元3.3.4', 'Suspected speed-up', MS_State.Frozen, 'Awaiting manual approval'],
     ] as const) {
         it(`skips automatic upload and allows manual submission for ${filename}`, () => {
             local.value.autoUploadAfterParse = true;
@@ -387,7 +387,10 @@ describe('VideoUpload Component', () => {
             cy.get('table:visible tbody .checkbox-input').first().check();
             cy.contains('button', 'Upload').click();
             cy.wait('@manualUpload');
-            cy.contains('table:visible tbody td', uploadedStatus).should('be.visible');
+            cy.contains('table:visible tbody td', uploadedStatus).should('be.visible').and('have.class', state === MS_State.Frozen ? 'text-danger' : 'text-warning');
+            cy.get('table:visible').getTable().should((rows) => {
+                expect(rows[0]).to.include({ Status: uploadedStatus });
+            });
         });
     }
 
