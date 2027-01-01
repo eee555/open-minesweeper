@@ -45,8 +45,8 @@ describe('administrator video review requests', () => {
 
     it('keeps the backend total and order and restores computed statistics for the page', async () => {
         const metadata = [
-            { id: 12, player: 42, state: 'a', ongoing_tournament: false, upload_time: '2026-01-01T00:00:00Z' },
-            { id: 13, player: 43, state: 'a', ongoing_tournament: false, upload_time: '2026-02-01T00:00:00Z' },
+            { id: 12, player: 42, state: 'a', ongoing_tournament: false, upload_time: '2026-01-01T00:00:00Z', freeze_reason: 'Saved reason\n<script>plain text</script>' },
+            { id: 13, player: 43, state: 'a', ongoing_tournament: false, upload_time: '2026-02-01T00:00:00Z', freeze_reason: '' },
         ];
         $axios.defaults.adapter = (config) => {
             requests.push(config);
@@ -93,6 +93,8 @@ describe('administrator video review requests', () => {
         const page = await fetchVideoReviewPage(MS_State.Plain, 1001, 25);
         expect(requests[0].params).toEqual({ state: 'a', start: 1001, count: 25 });
         expect(page.total).toBe(1026);
+        expect(page.freezeReasons).toEqual({ 12: 'Saved reason\n<script>plain text</script>', 13: '' });
+        expect(requests.map((request) => request.url)).toEqual(['/api/video/admin/review']);
         expect(page.videos.map((video) => [video.id, video.player_id, video.state, video.cl, video.ce, video.bvs])).toEqual([
             [12, 42, 'a', 4, 4, 4], [13, 43, 'a', 4, 4, 4],
         ]);

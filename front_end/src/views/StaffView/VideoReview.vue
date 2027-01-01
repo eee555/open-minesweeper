@@ -18,7 +18,13 @@
             <p v-if="failed" class="text-danger" role="alert">
                 {{ t('local.loadFailed') }}
             </p>
-            <VideoList :videos="videos" :columns="columns" :loading="loading" display-only>
+            <VideoList :videos="videos" :columns="columns" :loading="loading" :extra-column-count="1" display-only>
+                <template #extraHeaders>
+                    <th scope="col">{{ t('local.freezeReason') }}</th>
+                </template>
+                <template #extraCells="{ video }">
+                    <td class="review-freeze-reason" @click.stop @keydown.stop>{{ freezeReasons[video.id] || '—' }}</td>
+                </template>
                 <template #rowActions="{ video, close }">
                     <BaseButton text :disabled="busy || loading" data-cy="review-approve" @click="run('approve', video.id); close()">
                         {{ t('local.approve') }}
@@ -36,11 +42,8 @@
         >
             <form class="review-freeze-form" @submit.prevent="run('freeze', selected.id)">
                 <label for="review-freeze-reason">{{ t('local.freezeReason') }}</label>
-                <textarea id="review-freeze-reason" v-model="freezeReason" rows="5" :disabled="busy || reasonLoading" data-cy="review-freeze-reason" />
-                <p v-if="reasonLoading" role="status">
-                    {{ t('local.loadingReason') }}
-                </p>
-                <BaseButton native-type="submit" type="danger" :loading="busy" :disabled="busy || reasonLoading || !freezeReason.trim()" data-cy="review-save-freeze">
+                <textarea id="review-freeze-reason" v-model="freezeReason" rows="5" :disabled="busy" data-cy="review-freeze-reason" />
+                <BaseButton native-type="submit" type="danger" :loading="busy" :disabled="busy || !freezeReason.trim()" data-cy="review-save-freeze">
                     {{ t('button.save') }}
                 </BaseButton>
             </form>
@@ -59,7 +62,7 @@ import BasePagination from '@/components/common/BasePagination.vue';
 import { actionSuccessNotification, httpErrorNotification } from '@/components/Notifications';
 import VideoList from '@/components/VideoList/App.vue';
 import { videoColumnStore } from '@/components/VideoList/columnStore';
-import { fetchVideoFreezeReason, fetchVideoReviewPage, reviewVideo } from '@/services/videoReviewService';
+import { fetchVideoReviewPage, reviewVideo } from '@/services/videoReviewService';
 import type { VideoReviewState } from '@/services/videoReviewService';
 import { store } from '@/store';
 import { MS_State } from '@/utils/ms_const';
@@ -71,6 +74,7 @@ const state = computed<VideoReviewState>(() => (route.query.state === MS_State.F
 const isStaff = computed(() => store.user.is_staff);
 const { columns } = videoColumnStore('mixed-players');
 const videos = ref<VideoAbstract[]>([]);
+const freezeReasons = ref<Record<number, string>>({});
 const total = ref(0);
 const start = ref(1);
 const pageSize = ref(25);
@@ -79,7 +83,6 @@ const failed = ref(false);
 const busy = ref(false);
 const selected = ref<VideoAbstract | null>(null);
 const freezeReason = ref('');
-const reasonLoading = ref(false);
 const dialogVisible = computed({
     get: () => selected.value !== null,
     set: (value: boolean) => {
@@ -87,23 +90,24 @@ const dialogVisible = computed({
     },
 });
 let requestId = 0;
-let reasonRequestId = 0;
 
 async function load(): Promise<void> {
     const request = ++requestId;
     if (!isStaff.value) {
         videos.value = []; total.value = 0; loading.value = false;
+        freezeReasons.value = {};
         selected.value = null;
-        reasonRequestId += 1;
         return;
     }
     loading.value = true;
     failed.value = false;
     videos.value = [];
+    freezeReasons.value = {};
     try {
         const page = await fetchVideoReviewPage(state.value, start.value, pageSize.value);
         if (request !== requestId) return;
         videos.value = page.videos;
+        freezeReasons.value = page.freezeReasons;
         total.value = page.total;
         if (page.total > 0 && start.value > page.total) start.value = Math.floor((page.total - 1) / pageSize.value) * pageSize.value + 1;
     } catch (error) {
@@ -120,26 +124,13 @@ function selectState(value: VideoReviewState): void {
     void router.replace({ query: { ...route.query, state: value } });
 }
 
-async function openFreeze(video: VideoAbstract): Promise<void> {
-    const request = ++reasonRequestId;
+function openFreeze(video: VideoAbstract): void {
     selected.value = video;
-    freezeReason.value = '';
-    reasonLoading.value = video.state === MS_State.Frozen;
-    if (!reasonLoading.value) return;
-    try {
-        const reason = await fetchVideoFreezeReason(video.id);
-        if (request === reasonRequestId && selected.value?.id === video.id) freezeReason.value = reason;
-    } catch (error) {
-        if (request !== reasonRequestId || selected.value?.id !== video.id) return;
-        selected.value = null;
-        httpErrorNotification(error);
-    } finally {
-        if (request === reasonRequestId) reasonLoading.value = false;
-    }
+    freezeReason.value = freezeReasons.value[video.id] ?? '';
 }
 
 async function run(action: 'approve' | 'freeze', id: number): Promise<void> {
-    if (busy.value || !isStaff.value || (action === 'freeze' && (reasonLoading.value || !freezeReason.value.trim()))) return;
+    if (busy.value || !isStaff.value || (action === 'freeze' && !freezeReason.value.trim())) return;
     busy.value = true;
     try {
         await reviewVideo(action, id, freezeReason.value.trim());
@@ -158,7 +149,7 @@ watch(state, () => {
 });
 watch([state, start, pageSize, isStaff], load, { immediate: true });
 onScopeDispose(() => {
-    requestId += 1; reasonRequestId += 1;
+    requestId += 1;
 });
 
 const i18nMessages = {
@@ -169,7 +160,6 @@ const i18nMessages = {
         freeze: '冻结录像',
         editReason: '修改冻结原因',
         freezeReason: '冻结原因',
-        loadingReason: '正在读取冻结原因…',
         forbidden: '仅管理员可审核录像。',
         loadFailed: '录像列表加载失败，请刷新重试。',
     } },
@@ -180,7 +170,6 @@ const i18nMessages = {
         freeze: 'Freeze video',
         editReason: 'Edit freeze reason',
         freezeReason: 'Freeze reason',
-        loadingReason: 'Loading freeze reason…',
         forbidden: 'Only staff can review videos.',
         loadFailed: 'Unable to load videos. Please refresh to retry.',
     } },
@@ -191,7 +180,6 @@ const i18nMessages = {
         freeze: 'Congelar video',
         editReason: 'Editar motivo de congelación',
         freezeReason: 'Motivo de congelación',
-        loadingReason: 'Cargando motivo de congelación…',
         forbidden: 'Solo los administradores pueden revisar videos.',
         loadFailed: 'No se pudieron cargar los videos. Actualiza para reintentar.',
     } },
@@ -211,6 +199,14 @@ const { t } = useI18n({ messages: i18nMessages });
 .review-freeze-form {
     display: grid;
     gap: 6px;
+}
+
+.review-freeze-reason {
+    min-width: 12em;
+    max-width: 32em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    vertical-align: top;
 }
 
 .review-freeze-form textarea {

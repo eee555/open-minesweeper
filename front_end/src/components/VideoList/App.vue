@@ -31,6 +31,7 @@
                                 <i v-else-if="entry.config.filterable" class="pi pi-filter-slash video-list__filter-off" :title="t('local.filterOff')" aria-hidden="true" />
                             </span>
                         </th>
+                        <slot name="extraHeaders" />
                         <th v-if="$slots.rowActions" scope="col" class="table-col-center">
                             {{ t('prop.action') }}
                         </th>
@@ -46,6 +47,7 @@
                         <VideoListCell v-if="isFixedColumn(entry.column)" :video="video" :choice="entry.column.type" />
                         <ExpressionValue v-else :result="visibleValues.get(video)?.get(entry.id) ?? invalidValue" />
                     </td>
+                    <slot name="extraCells" :video="video" />
                     <td v-if="$slots.rowActions" class="table-col-center" @click.stop @keydown.stop>
                         <div v-if="!video.isLocal">
                             <Tippy interactive trigger="click" placement="bottom-end" :append-to="appendToBody">
@@ -102,6 +104,7 @@ import { createVideoExpressionContext } from '@/utils/videoExpression';
 const props = defineProps({
     videos: { type: Array<VideoAbstract>, default: () => [] },
     columns: { type: Array<VideoColumn>, default: () => [] },
+    extraColumnCount: { type: Number, default: 0 },
     paginator: { type: Boolean, default: false },
     paginatorRows: { type: Number, default: 25 },
     sortable: { type: Boolean, default: false },
@@ -119,6 +122,8 @@ const sortField = defineModel('sortField', { type: String });
 sortField.value ??= defaultVideoSortField(props.columns);
 const sortOrder = defineModel('sortOrder', { type: Number as PropType<number | undefined>, default: -1 });
 const slots = defineSlots<{
+    extraHeaders?: () => unknown;
+    extraCells?: (props: { video: VideoAbstract }) => unknown;
     rowActions?: (props: { video: VideoAbstract; close: () => void }) => unknown;
 }>();
 
@@ -137,7 +142,7 @@ const currentStart = computed<number>({
     },
 });
 const columnConfigs = computed(() => props.columns.map((column) => ({ ...prepareVideoColumn(column), config: columnConfig(column) })));
-const colCount = computed(() => props.columns.length + (slots.rowActions ? 1 : 0));
+const colCount = computed(() => props.columns.length + props.extraColumnCount + (slots.rowActions ? 1 : 0));
 const showFilters = computed(() => !props.displayOnly);
 const showSort = computed(() => props.sortable && !props.displayOnly);
 const hasLocalVideos = computed(() => props.includeLocal ?? props.videos.some((video) => video.isLocal));
