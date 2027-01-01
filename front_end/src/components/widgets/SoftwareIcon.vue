@@ -1,6 +1,6 @@
 <template>
-    <img v-if="iconSrc" style="width: 16px; height: 16px" :src="iconSrc" :title="t(`software.${software}`)">
-    <span v-else class="software-fallback" :title="t(`software.${software}`)">{{ t(`software.${software}`) }}</span>
+    <img v-if="iconSrc" style="width: 16px; height: 16px" :src="iconSrc" :title="version ?? t(`software.${software}`)">
+    <span v-else class="software-fallback" :title="version ?? t(`software.${software}`)">{{ t(`software.${software}`) }}</span>
 </template>
 
 <script setup lang="ts">
@@ -17,6 +17,7 @@ const props = defineProps({
         type: String as PropType<MS_Software>,
         required: true,
     },
+    version: String,
 });
 
 const { t } = useI18n();

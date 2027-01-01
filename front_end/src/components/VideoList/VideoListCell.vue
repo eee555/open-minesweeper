@@ -2,7 +2,7 @@
     <VideoStateIcon v-if="choice === 'state'" :state="video.state" />
     <PlayerName v-else-if="choice === 'player'" class="name" :user-id="video.player_id" />
     <BaseOverlay v-else-if="choice === 'software'">
-        <SoftwareIcon :software="video.software" />
+        <SoftwareIcon :software="video.software" :version="video.version" />
         <template #header>
             <template v-if="video.software === 'e'">
                 <img style="width: 24px; height: 24px; vertical-align: middle;" :src="MetasweeperIcon">
