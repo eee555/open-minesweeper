@@ -371,3 +371,27 @@ msgstr "查看详情"
 #: .\templates\common\email_notification.txt:12
 msgid "Email notification settings"
 msgstr "邮件通知设置"
+
+msgid "Tournament application awaiting review"
+msgstr "新比赛申请待审核"
+
+msgid "Tournament cancelled"
+msgstr "比赛已取消"
+
+msgid "Your tournament was approved"
+msgstr "你主办的比赛已通过审核"
+
+msgid "Your tournament was cancelled"
+msgstr "你主办的比赛已取消"
+
+msgid "A new tournament application is awaiting review. Visit tournament management to review it."
+msgstr "有新的比赛申请等待审核，请前往比赛管理页面处理。"
+
+msgid "The following tournament was cancelled. Visit tournament management for details."
+msgstr "以下比赛已取消，请前往比赛管理页面查看详情。"
+
+msgid "Your tournament application passed review. Visit the tournament page for details."
+msgstr "你的比赛申请已通过审核，请前往比赛页面查看详情。"
+
+msgid "The tournament you host was cancelled. Visit the tournament page for details."
+msgstr "你主办的比赛已取消，请前往比赛页面查看详情。"

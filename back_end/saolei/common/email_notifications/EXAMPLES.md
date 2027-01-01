@@ -1,12 +1,16 @@
-# 普通用户邮件示例 / User notification email examples
+# 邮件通知示例 / Notification email examples
 
-以下七类示例由实际 `NotificationEmail` 模板与 Django 翻译目录渲染，全部使用虚构数据和 `example.com` 链接。实际邮件包含同一语言的纯文本与 HTML；此处展示主题及完整纯文本正文。作品标题、拒绝原因、冻结原因和姓名保留原文，示例中刻意使用双语内容。
+以下示例由实际 `NotificationEmail` 模板与 Django 翻译目录渲染，全部使用虚构数据和 `example.com` 链接。实际邮件包含同一语言的纯文本与 HTML；此处展示主题及完整纯文本正文。作品标题、拒绝原因、冻结原因和姓名保留原文，示例中刻意使用双语内容。
 
-These seven examples were rendered using the actual `NotificationEmail` templates and Django catalogs, with fictional data and `example.com` links. Each email includes plain text and HTML in the selected language. Subjects and full plain text bodies are shown below. User content is kept as entered; some fictional content is deliberately bilingual.
+These examples were rendered using the actual `NotificationEmail` templates and Django catalogs, with fictional data and `example.com` links. Each email includes plain text and HTML in the selected language. Subjects and full plain text bodies are shown below. User content is kept as entered; some fictional content is deliberately bilingual.
 
-通知开关位于个人主页的设置 tab，七项独立订阅，默认关闭；邮件语言默认英文，可选中文、英文或西班牙语。每条新增认证关系都会通知，重复提交同一关系不通知。解冻邮件显示当前录像状态；比赛进入 `AWARDED` 时通知参赛者，不代表积分已经发放。
+通知开关位于个人主页的设置 tab，各项独立订阅，默认关闭；邮件语言默认英文，可选中文、英文或西班牙语。详细触发条件见 [README.md](./README.md)。每条新增认证关系都会通知，重复提交同一关系不通知。解冻邮件显示当前录像状态；比赛进入 `AWARDED` 时通知参赛者，不代表积分已经发放。
 
-Manage the seven subscriptions in your profile’s Settings tab; all are off by default. The default email language is English, with Chinese and Spanish also available. Each new player verification relationship triggers a notification; resubmitting an existing relationship does not. Unfreezing reports the current replay status. Tournament notifications are sent to participants when the tournament enters `AWARDED` and do not confirm that ranking points have been distributed.
+Manage subscriptions in your profile’s Settings tab; all are off by default. See [README.md](./README.md) for event conditions. The default email language is English, with Chinese and Spanish also available. Each new player verification relationship triggers a notification; resubmitting an existing relationship does not. Unfreezing reports the current replay status. Result notifications are sent to participants when the tournament enters `AWARDED` and do not confirm that ranking points have been distributed.
+
+比赛管理员通知示例的收件人为 Casey（#7），正文中的 Alex（#42）为比赛主办方。主办方过审与取消通知发给 Alex，不要求其报名参赛。取消通知也覆盖申请被拒。
+
+Staff tournament examples are addressed to Casey (#7); Alex (#42) in the body is the tournament host. Approval and cancellation notices go to Alex without requiring tournament registration. Cancellation notices also cover rejected applications.
 
 ## 1. 作品通过 / Work approved
 
@@ -337,6 +341,182 @@ Platform to link: GitHub
 Target account: 12345678
 
 View details: https://example.com/#/player/42/accountlink
+Email notification settings: https://example.com/#/player/42/settings
+```
+
+## 8. 管理员：新比赛申请 / Staff: new tournament application
+
+类型 / Type: `staff_tournament_review`
+
+### 中文
+
+主题: 新比赛申请待审核
+
+```text
+新比赛申请待审核
+有新的比赛申请等待审核，请前往比赛管理页面处理。
+待处理对象: 1
+
+
+#90
+用户: Alex (#42) (https://example.com/#/player/42)
+公开姓名: 示例玩家 / Alex Example
+比赛: 第12届金羊杯 (https://example.com/#/tournament/90)
+开始时间: 2026-12-01 10:00:00 UTC
+结束时间: 2026-12-08 10:00:00 UTC
+
+查看后台待办: https://example.com/#/staff/tournament
+邮件通知设置: https://example.com/#/player/7/settings
+```
+
+### English
+
+Subject: Tournament application awaiting review
+
+```text
+Tournament application awaiting review
+A new tournament application is awaiting review. Visit tournament management to review it.
+Pending objects: 1
+
+
+#90
+User: Alex (#42) (https://example.com/#/player/42)
+Public name: 示例玩家 / Alex Example
+Tournament: GSC#12 (https://example.com/#/tournament/90)
+Starts at: 2026-12-01 10:00:00 UTC
+Ends at: 2026-12-08 10:00:00 UTC
+
+Review pending items: https://example.com/#/staff/tournament
+Email notification settings: https://example.com/#/player/7/settings
+```
+
+## 9. 管理员：比赛取消 / Staff: tournament cancelled
+
+类型 / Type: `staff_tournament_cancelled`
+
+### 中文
+
+主题: 比赛已取消
+
+```text
+比赛已取消
+以下比赛已取消，请前往比赛管理页面查看详情。
+待处理对象: 1
+
+
+#90
+用户: Alex (#42) (https://example.com/#/player/42)
+公开姓名: 示例玩家 / Alex Example
+比赛: 第12届金羊杯 (https://example.com/#/tournament/90)
+开始时间: 2026-12-01 10:00:00 UTC
+结束时间: 2026-12-08 10:00:00 UTC
+
+查看后台待办: https://example.com/#/staff/tournament
+邮件通知设置: https://example.com/#/player/7/settings
+```
+
+### English
+
+Subject: Tournament cancelled
+
+```text
+Tournament cancelled
+The following tournament was cancelled. Visit tournament management for details.
+Pending objects: 1
+
+
+#90
+User: Alex (#42) (https://example.com/#/player/42)
+Public name: 示例玩家 / Alex Example
+Tournament: GSC#12 (https://example.com/#/tournament/90)
+Starts at: 2026-12-01 10:00:00 UTC
+Ends at: 2026-12-08 10:00:00 UTC
+
+Review pending items: https://example.com/#/staff/tournament
+Email notification settings: https://example.com/#/player/7/settings
+```
+
+## 10. 主办方：比赛过审 / Host: tournament approved
+
+类型 / Type: `user_tournament_approved`
+
+### 中文
+
+主题: 你主办的比赛已通过审核
+
+```text
+你主办的比赛已通过审核
+你的比赛申请已通过审核，请前往比赛页面查看详情。
+
+
+用户: Alex (#42) (https://example.com/#/player/42)
+公开姓名: 示例玩家 / Alex Example
+比赛: 第12届金羊杯 (https://example.com/#/tournament/90)
+开始时间: 2026-12-01 10:00:00 UTC
+结束时间: 2026-12-08 10:00:00 UTC
+
+查看详情: https://example.com/#/tournament/90
+邮件通知设置: https://example.com/#/player/42/settings
+```
+
+### English
+
+Subject: Your tournament was approved
+
+```text
+Your tournament was approved
+Your tournament application passed review. Visit the tournament page for details.
+
+
+User: Alex (#42) (https://example.com/#/player/42)
+Public name: 示例玩家 / Alex Example
+Tournament: GSC#12 (https://example.com/#/tournament/90)
+Starts at: 2026-12-01 10:00:00 UTC
+Ends at: 2026-12-08 10:00:00 UTC
+
+View details: https://example.com/#/tournament/90
+Email notification settings: https://example.com/#/player/42/settings
+```
+
+## 11. 主办方：比赛取消 / Host: tournament cancelled
+
+类型 / Type: `user_tournament_cancelled`
+
+### 中文
+
+主题: 你主办的比赛已取消
+
+```text
+你主办的比赛已取消
+你主办的比赛已取消，请前往比赛页面查看详情。
+
+
+用户: Alex (#42) (https://example.com/#/player/42)
+公开姓名: 示例玩家 / Alex Example
+比赛: 第12届金羊杯 (https://example.com/#/tournament/90)
+开始时间: 2026-12-01 10:00:00 UTC
+结束时间: 2026-12-08 10:00:00 UTC
+
+查看详情: https://example.com/#/tournament/90
+邮件通知设置: https://example.com/#/player/42/settings
+```
+
+### English
+
+Subject: Your tournament was cancelled
+
+```text
+Your tournament was cancelled
+The tournament you host was cancelled. Visit the tournament page for details.
+
+
+User: Alex (#42) (https://example.com/#/player/42)
+Public name: 示例玩家 / Alex Example
+Tournament: GSC#12 (https://example.com/#/tournament/90)
+Starts at: 2026-12-01 10:00:00 UTC
+Ends at: 2026-12-08 10:00:00 UTC
+
+View details: https://example.com/#/tournament/90
 Email notification settings: https://example.com/#/player/42/settings
 ```
 

@@ -11,6 +11,7 @@ from ninja.orm import create_schema
 
 from config.text_choices import Tournament_TextChoices
 from config.tournaments import TournamentWeights
+from tournament.events import tournament_state_changed
 from tournament.models import WeeklyParticipant, WeeklyTournament
 from tournament.schema import ParticipantOutBase
 from tournament.services import participant_registration_transaction, validate_tournament_cancellation
@@ -100,9 +101,11 @@ def set_weekly_tournament(request: HttpRequest, data: WeeklySetIn = Form(...)): 
             validate_tournament_cancellation(tournament)
             tournament.state = Tournament_TextChoices.State.CANCELLED
             tournament.save(update_fields=['state'])
+            tournament_state_changed.send_robust(sender=type(tournament), tournament_id=tournament.id, state=tournament.state)
             enqueue_cancelled_tournament_reveal(tournament.id)
         return HttpResponse()
 
+    previous_state = tournament.state
     if data.state == Tournament_TextChoices.State.NORMAL:
         if not tournament.can_validate():
             return HttpResponseBadRequest()
@@ -113,6 +116,8 @@ def set_weekly_tournament(request: HttpRequest, data: WeeklySetIn = Form(...)): 
 
     if update_fields:
         tournament.save(update_fields=update_fields)
+        if tournament.state != previous_state:
+            tournament_state_changed.send_robust(sender=type(tournament), tournament_id=tournament.id, state=tournament.state)
     return HttpResponse()
 
 
