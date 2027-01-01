@@ -3,12 +3,13 @@ from django.dispatch import receiver
 
 from accountlink.events import account_linked
 from accountlink.models import AccountLinkQueue
-from config.text_choices import MS_TextChoices
+from config.text_choices import MS_TextChoices, Tournament_TextChoices
 from identifier.models import Identifier
 from media.events import media_reviewed
 from media.models import Media
 from media.utils import MediaStatus
-from tournament.events import tournament_awarded
+from tournament.events import tournament_awarded, tournament_state_changed
+from tournament.models import GeneralTournament, GSCTournament, MiniGSCTournament
 from userprofile.events import players_verified
 from userprofile.utils import EmailNotificationType
 from videomanager.models import VideoModel
@@ -73,3 +74,20 @@ def notify_players_verified(sender, user_ids, verifier_id, **kwargs):
 @receiver(tournament_awarded, dispatch_uid='common.email_tournament_awarded')
 def notify_tournament_awarded(sender, tournament_id, **kwargs):
     enqueue_notification(EmailNotificationType.USER_TOURNAMENT_AWARDED, tournament_id)
+
+
+@receiver(post_save, sender=GeneralTournament, dispatch_uid='common.email_general_application')
+@receiver(post_save, sender=MiniGSCTournament, dispatch_uid='common.email_minigsc_application')
+@receiver(post_save, sender=GSCTournament, dispatch_uid='common.email_gsc_application')
+def notify_tournament_application(sender, instance, created, raw=False, using='default', **kwargs):
+    if not raw and created and instance.state == Tournament_TextChoices.State.PENDING:
+        enqueue_notification(EmailNotificationType.STAFF_TOURNAMENT_REVIEW, instance.id, using=using)
+
+
+@receiver(tournament_state_changed, dispatch_uid='common.email_tournament_state')
+def notify_tournament_state(sender, tournament_id, state, using='default', **kwargs):
+    if state == Tournament_TextChoices.State.NORMAL:
+        enqueue_notification(EmailNotificationType.USER_TOURNAMENT_APPROVED, tournament_id, using=using)
+    elif state == Tournament_TextChoices.State.CANCELLED:
+        enqueue_notification(EmailNotificationType.STAFF_TOURNAMENT_CANCELLED, tournament_id, using=using)
+        enqueue_notification(EmailNotificationType.USER_TOURNAMENT_CANCELLED, tournament_id, using=using)

@@ -29,6 +29,10 @@ class EmailNotificationType(StrEnum):
     USER_TOURNAMENT_AWARDED = 'user_tournament_awarded'
     USER_PLAYER_VERIFIED = 'user_player_verified'
     USER_ACCOUNT_LINKED = 'user_account_linked'
+    STAFF_TOURNAMENT_REVIEW = 'staff_tournament_review'
+    STAFF_TOURNAMENT_CANCELLED = 'staff_tournament_cancelled'
+    USER_TOURNAMENT_APPROVED = 'user_tournament_approved'
+    USER_TOURNAMENT_CANCELLED = 'user_tournament_cancelled'
 
 
 EMAIL_NOTIFICATION_FLAGS = {
@@ -44,6 +48,10 @@ EMAIL_NOTIFICATION_FLAGS = {
     EmailNotificationType.USER_TOURNAMENT_AWARDED: 512,
     EmailNotificationType.USER_PLAYER_VERIFIED: 1024,
     EmailNotificationType.USER_ACCOUNT_LINKED: 2048,
+    EmailNotificationType.STAFF_TOURNAMENT_REVIEW: 4096,
+    EmailNotificationType.STAFF_TOURNAMENT_CANCELLED: 8192,
+    EmailNotificationType.USER_TOURNAMENT_APPROVED: 16384,
+    EmailNotificationType.USER_TOURNAMENT_CANCELLED: 32768,
 }
 
 STAFF_NOTIFICATION_TYPES = frozenset(kind for kind in EmailNotificationType if kind.value.startswith('staff_'))

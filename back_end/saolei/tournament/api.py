@@ -14,6 +14,7 @@ from ninja.orm import create_schema
 
 from config.text_choices import Tournament_TextChoices
 from tournament.cache import TOURNAMENT_USER_CACHE_KEYS, TournamentCache
+from tournament.events import tournament_state_changed
 from tournament.general.services import ensure_general_editable, general_data_available
 from tournament.general.tasks import task_general_reweight
 from tournament.models import GeneralTournament, GSCTournament, MiniGSCTournament, Tournament, TournamentParticipant, TournamentUser
@@ -181,6 +182,7 @@ def set_tournament(request: HttpRequest, data: TournamentSetIn = Form(...)):  # 
 @router.post('/validate')
 @decorate_view(staff_required)
 def validate_tournament(request: HttpRequest, data: TournamentValidationIn = Form(...)):  # noqa: B008
+    """- staff_required"""
     if not data.valid:
         cancel_tournament(request, IdIn(id=data.id))
         return HttpResponse()
@@ -193,6 +195,7 @@ def validate_tournament(request: HttpRequest, data: TournamentValidationIn = For
         update_fields = tournament.validate()
         if update_fields:
             tournament.save(update_fields=update_fields)
+            tournament_state_changed.send_robust(sender=type(tournament), tournament_id=tournament.id, state=tournament.state)
     return HttpResponse()
 
 
@@ -215,6 +218,7 @@ def cancel_tournament(request: HttpRequest, data: IdIn = Form(...)):  # noqa: B0
         validate_tournament_cancellation(tournament)
         tournament.state = Tournament_TextChoices.State.CANCELLED
         tournament.save(update_fields=['state'])
+        tournament_state_changed.send_robust(sender=type(tournament), tournament_id=tournament.id, state=tournament.state)
         return 202, enqueue_cancelled_tournament_reveal(tournament.id)
 
 

@@ -38,6 +38,8 @@ Redis 使用 `saolei_website` 连接，只有两个固定键：
 
 订阅位保存在 `UserProfile.email_notification_mask`，通知语言保存在 `UserProfile.language`（`zh-cn`、`en`、`es`，默认 `en`）。两者只随本人登录及资料响应返回，不进入公开用户缓存；可分别修改，保存时锁定用户行，仅更新提供的偏好。通知复用现有 Django Tasks 数据库队列，没有通知项或摘要表，也不使用 Redis 待发缓存。
 
+比赛邮件新增四个独立且默认关闭的订阅位：管理员申请 4096、管理员取消 8192、主办方过审 16384、主办方取消 32768，旧位保持不变。新申请接收器只读取已保存实例，审核/取消入口复用已有状态变化发布事件；提交后的回调仅入队。worker 使用父表比赛 ID 和当前状态查询 `Tournament`，批量 `select_subclasses()` 获取比赛名称，再预取 `UserProfile` 主办方；管理员通知查询当前管理员订阅者，主办方通知按当前 `host_id` 分组，不读取参赛者表或录像。正文渲染不再查询数据库，不新增缓存键或数据库字段；比赛结算的参赛者通知链路保持不变。
+
 ## QQ 登录临时状态
 
 `userprofile/qqconnect/cache.py` 使用 Django 默认 cache，键前缀 `userprofile:qq:`，TTL 统一为 600 秒：`flow:{state}` 保存模式、appid、会话 HMAC 与绑定用户 ID；`active:{session_hmac}` 和 `user:{user_id}` 标识当前有效授权；`used:{state}` 一次性占用或标记撤销。原始 Session key 不进入这些缓存值。

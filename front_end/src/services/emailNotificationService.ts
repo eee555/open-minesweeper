@@ -14,6 +14,10 @@ export const emailNotificationTypes = [
     { type: 'user_tournament_awarded', flag: 512, staff: false },
     { type: 'user_player_verified', flag: 1024, staff: false },
     { type: 'user_account_linked', flag: 2048, staff: false },
+    { type: 'staff_tournament_review', flag: 4096, staff: true },
+    { type: 'staff_tournament_cancelled', flag: 8192, staff: true },
+    { type: 'user_tournament_approved', flag: 16384, staff: false },
+    { type: 'user_tournament_cancelled', flag: 32768, staff: false },
 ] as const;
 
 export type EmailNotificationType = typeof emailNotificationTypes[number]['type'];
