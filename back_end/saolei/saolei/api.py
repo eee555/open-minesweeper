@@ -6,7 +6,6 @@ from accountlink.github.api import router as accountlink_github_router
 from accountlink.msgames.api import router as accountlink_msgames_router
 from accountlink.saolei.api import router as accountlink_saolei_router
 from accountlink.zhihu.api import router as accountlink_zhihu_router
-from article.api import router as article_router
 from common.api import router as common_router
 from customranking.api import router as customranking_router
 from effranking.api import router as effranking_router
@@ -42,7 +41,6 @@ api.add_router('/accountlink/github/', accountlink_github_router)
 api.add_router('/accountlink/msgames/', accountlink_msgames_router)
 api.add_router('/accountlink/saolei/', accountlink_saolei_router)
 api.add_router('/accountlink/zhihu/', accountlink_zhihu_router)
-api.add_router('/article/', article_router)
 api.add_router('/video/', videomanager_router)
 api.add_router('/customranking/', customranking_router)
 api.add_router('/identifier/', identifier_router)

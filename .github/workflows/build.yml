@@ -64,15 +64,6 @@ jobs:
         cd ..
         rm -rf flop
         mv temp_dist flop
-        # 从gitee下载文章静态资源
-        mkdir article
-        cd article
-        git clone https://gitee.com/ee55/saolei_website_article.git
-        cp -r saolei_website_article/* ./
-        ls
-        rm -rf .git
-        rm LICENSE
-        rm -r saolei_website_article
 
     # 使用SCP或其他方式上传文件到远程服务器
     - name: Upload files to server 1

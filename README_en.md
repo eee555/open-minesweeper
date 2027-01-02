@@ -67,8 +67,6 @@ Email localization uses Django's native i18n and requires the complete GNU gette
    New-Item -ItemType Directory -Force logs, assets
    ```
 
-1. (Optional, for testing the article feature) In `assets/`, run `git clone https://gitee.com/ee55/saolei_website_article.git` and rename the folder `saolei_website_article` to `article`.
-
 1. Generate and apply database migrations:
 
    ```powershell

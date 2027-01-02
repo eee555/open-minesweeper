@@ -50,7 +50,6 @@ Vite 会根据运行模式加载对应的 `.env.*` 文件。
 
 - `VITE_BASE_API`：Axios 的 `baseURL`，见 [src/http.ts](../src/http.ts)。
 - `VITE_API_URL`：业务代码中可使用的 API 根地址。
-- `VITE_ARTICLE_PIC_PATH`：文章图片路径前缀。
 - `Host`：可覆盖 Vite dev server 的 host，默认 `localhost`。
 
 ## 启动开发服务

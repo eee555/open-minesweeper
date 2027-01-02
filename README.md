@@ -67,8 +67,6 @@
    New-Item -ItemType Directory -Force logs, assets
    ```
 
-1. （可选，调试文章功能）在 `assets/` 下执行 `git clone https://gitee.com/ee55/saolei_website_article.git`，并将文件夹名由 `saolei_website_article` 改为 `article`。
-
 1. 生成并应用数据库迁移：
 
    ```powershell

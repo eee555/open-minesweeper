@@ -62,7 +62,6 @@ INSTALLED_APPS = [
     'userprofile',
     'videomanager',
     'msuser',
-    'article',
     'customranking',
     'minigame',
     'speedranking',
