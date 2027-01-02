@@ -159,6 +159,34 @@ describe('<VideoPreviewLink />', () => {
         cy.get('.descriptions').should('not.exist');
     });
 
+    it('replaces a focused preview and its board when another link is hovered', () => {
+        const board = new Uint8Array(32);
+        board.fill(255, 0, 5);
+        const first = new VideoAbstract({ id: 903, software: 'e', level: 'i', mode: '00', timems: 12345, bv: 40, board });
+        const second = new VideoAbstract({ id: 904, software: 'e', level: 'i', mode: '00', timems: 23456, bv: 40, board });
+        cy.mount(defineComponent({
+            expose: [],
+            render: () => h('div', [
+                h(VideoPreviewLink, { id: first.id, video: first }, () => 'first'),
+                h(VideoPreviewLink, { id: second.id, video: second }, () => 'second'),
+            ]),
+        }), { global: { plugins: [i18n] } });
+
+        cy.get('.video-preview-link[href="#/video/903"]').focus();
+        cy.get('.video-preview-data').should('be.visible').and('contain.text', '12.345');
+        cy.get('.video-preview-board [data-cy=video-board-preview]').should('have.length', 1).and('be.visible');
+
+        cy.get('.video-preview-link[href="#/video/904"]').trigger('mouseenter');
+        cy.get('.video-preview-link[href="#/video/903"]').should('be.focused');
+        cy.get('.video-preview-data').should('have.length', 1).and('contain.text', '23.456').and('not.contain.text', '12.345');
+        cy.get('.video-preview-board [data-cy=video-board-preview]').should('have.length', 1).and('be.visible');
+
+        cy.get('.video-preview-link[href="#/video/903"]').blur();
+        cy.get('.video-preview-data').should('have.length', 1).and('be.visible').and('contain.text', '23.456');
+        cy.get('.video-preview-link[href="#/video/904"]').trigger('mouseleave');
+        cy.get('.video-preview-data, .video-preview-board').should('not.exist');
+    });
+
     for (const [layout, top, height] of [['above', 820, 900], ['split', 450, 900], ['split', 700, 1400], ['below', 40, 900]] as const) {
         it(`places both preview panels ${layout} without overflowing a ${height}px viewport`, () => {
             cy.viewport(900, height);

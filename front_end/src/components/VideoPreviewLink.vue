@@ -1,5 +1,5 @@
 <template>
-    <Tippy v-if="id != null && id > 0" ref="tooltip" tag="a" :href="`#/video/${id}`" class="link video-preview-link" :duration="0" :arrow="false" theme="video-preview" :append-to="appendToBody" :popper-options="popperOptions" sticky :on-show="showSummary" :on-mount="scheduleLayout" :on-hide="hideSummary" @click="handleClick" @auxclick.stop>
+    <Tippy v-if="id != null && id > 0" ref="tooltip" tag="a" :href="`#/video/${id}`" class="link video-preview-link" :duration="0" :arrow="false" theme="video-preview" :append-to="appendToBody" :popper-options="popperOptions" sticky :on-show="showSummary" :on-mount="scheduleLayout" :on-hide="hideSummary" :on-destroy="hideSummary" @click="handleClick" @auxclick.stop>
         <SoftwareIcon v-if="showSoftware && resolvedSoftware" :software="resolvedSoftware" class="video-preview-software" />
         <slot />
         <div v-if="summaryVisible" hidden>
@@ -23,6 +23,7 @@ import { Tippy } from 'vue-tippy';
 import type { TippyComponent } from 'vue-tippy';
 
 import { useVideoPreviewLayout } from './useVideoPreviewLayout';
+import { activateVideoPreview, releaseVideoPreview } from './videoPreviewVisibility';
 
 import SoftwareIcon from '@/components/widgets/SoftwareIcon.vue';
 import VideoAbstractDisplay from '@/components/widgets/VideoAbstractDisplay.vue';
@@ -66,12 +67,14 @@ watch(() => [props.id, suppliedSoftware.value, props.showSoftware] as const, ([i
     });
 }, { immediate: true });
 
-function showSummary() {
+function showSummary(instance: NonNullable<TippyComponent['tippy']>) {
     if (!props.showTooltip) return false;
+    activateVideoPreview(instance);
     summaryVisible.value = true;
 }
 
-function hideSummary() {
+function hideSummary(instance = tooltip.value?.tippy) {
+    releaseVideoPreview(instance);
     hideBoard();
     summaryVisible.value = false;
 }
