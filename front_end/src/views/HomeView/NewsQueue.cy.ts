@@ -143,6 +143,7 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-pb]').should('have.length', 2);
         cy.get('[data-cy=news-pb]').eq(0).should('contain.text', 'set their first Expert 170 NF PB: 90.000(6)');
         cy.get('[data-cy=news-pb]').eq(1).should('contain.text', 'set their first Beginner 10 PB: 12.340(3)');
+        cy.get('[data-cy=news-pb]').eq(0).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/speed/pb?level=e&bv=170&nf=1&page=1&page_size=20');
     });
 
     it('links every replay that jointly raised the LSF and formats values to two decimals', () => {
@@ -172,16 +173,16 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-lsf]').should('contain.text', '1.00(5) → 2.00(1)');
     });
 
-    it('links both PB times to their own replays', () => {
+    it('links both PB times to their own replays and opens the ranking at the recorded new rank', () => {
         const events: NewsEvent[] = [{
             id: 'pb-1',
             occurred_at: 1_000_000,
             player_id: 9,
             category: 'pb',
             payload: {
-                field: 'std:b:10',
-                old: { timems: 40000, video_id: 201, rank: 2 },
-                new: { timems: 35000, video_id: 202, rank: 1 },
+                field: 'std:e:236',
+                old: { timems: 40000, video_id: 201, rank: 81 },
+                new: { timems: 35000, video_id: 202, rank: 63 },
             },
         }];
         mountNews(events);
@@ -192,7 +193,11 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-pb] .news-sentence .video-preview-link').eq(1).
             should('contain.text', '35.000').
             and('have.attr', 'href', '#/video/202');
-        cy.get('[data-cy=news-pb]').should('contain.text', '40.000(2) → 35.000(1)');
+        cy.get('[data-cy=news-pb]').should('contain.text', '40.000(81) → 35.000(63)');
+        const target = '#/ranking/speed/pb?level=e&bv=236&nf=0&page=4&page_size=20';
+        cy.get('[data-cy=news-pb] .news-ranking-link').should('have.text', 'Expert 236 PB').and('have.attr', 'href', target).click();
+        cy.location('hash').should('equal', target);
+        cy.get('@news.all').should('have.length', 1);
     });
 
     it('renders efficiency news in the PB sentence shape with per-record replay links', () => {
@@ -243,6 +248,8 @@ describe('<NewsQueue />', () => {
             and('have.attr', 'href', '#/video/302');
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', '首次取得TPE总计纪录：1.500(2)');
         cy.get('[data-cy=news-eff]').eq(1).find('.video-preview-link').should('not.exist');
+        cy.get('[data-cy=news-eff]').eq(0).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/efficiency/thrp?sort=e&page=1&page_size=20');
+        cy.get('[data-cy=news-eff]').eq(1).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/efficiency/tpe?sort=sum&page=1&page_size=20');
         cy.get('[data-cy=news-eff]').eq(2).should('contain.text', '打破了TPE高级纪录：50.000(5) → 40.000(2)');
         cy.get('[data-cy=news-eff]').should('have.length', 3);
     });
@@ -275,6 +282,8 @@ describe('<NewsQueue />', () => {
         mountNews(events);
         cy.get('[data-cy=news-eff]').eq(0).should('contain.text', '1.000(3) → 1 x 2(1)');
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', '1.000 (10.000)(5) → 1.000 (9.000)(2)');
+        cy.get('[data-cy=news-eff]').eq(0).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/efficiency/thrp?sort=e_nf&page=1&page_size=20');
+        cy.get('[data-cy=news-eff]').eq(1).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/efficiency/nf-ioe?sort=e&page=1&page_size=20');
     });
 
     it('formats efficiency field names in English', () => {
@@ -298,6 +307,7 @@ describe('<NewsQueue />', () => {
         mountNews(events);
         cy.get('[data-cy=news-eff]').eq(0).should('contain.text', 'set their first ThrP Expert NF record: 1.000(1)');
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', 'set their first Lucky ThrP Intermediate record: 1.300(1)');
+        cy.get('[data-cy=news-eff]').eq(1).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/efficiency/thrp-rkc?sort=i&page=1&page_size=20');
     });
 
     it('labels Path metrics and sums without NF IOE formatting and preserves zero', () => {
@@ -315,6 +325,7 @@ describe('<NewsQueue />', () => {
         mountNews(events);
         cy.get('[data-cy=news-eff]').eq(0).should('contain.text', 'CPath Expert record: 12.346(2) → 0.000(1)').find('.video-preview-link').should('have.length', 2);
         cy.get('[data-cy=news-eff]').eq(1).should('contain.text', 'EPath Sum record: 12.346(2) → 0.000(1)').find('.video-preview-link').should('not.exist');
+        cy.get('[data-cy=news-eff]').eq(1).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/efficiency/path?sort=sum_epath&start=1&page_size=20');
     });
 
     it('shows PB attachments only when formatted values or historical ranks change', () => {
@@ -343,6 +354,9 @@ describe('<NewsQueue />', () => {
             and('contain.text', 'BV Probability: 10%(20) → 20%(15)').
             and('contain.text', 'BV Count: 0(--) → 1(100)');
         cy.get('[data-cy=news-attachments] .news-attachment').should('have.length', 4);
+        cy.contains('[data-cy=news-attachments] .news-ranking-link', 'Expert 150-159 Skill').should('have.attr', 'href', '#/ranking/speed/skill_tt?sort=skill:e:s4&nf=0&view=skill_e&page=3&page_size=20');
+        cy.contains('[data-cy=news-attachments] .news-ranking-link', 'Expert TT').should('have.attr', 'href', '#/ranking/speed/skill_tt?sort=typical_time:e:total&nf=0&view=overview&page=1&page_size=20');
+        cy.contains('[data-cy=news-attachments] .news-ranking-link', 'BV Count').should('have.attr', 'href', '#/ranking/speed/collection?sort=collection:e:count&nf=0&page=5&page_size=20');
     });
 
     it('shows Top5 averages and linked Top1 scores in the LSF section', () => {
@@ -366,6 +380,9 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-attachments]').should('contain.text', 'Top5: 100.000(20) → 90.000(19)').
             and('contain.text', 'Top1: 18.000(30) → 36.000(25)');
         cy.get('[data-cy=news-attachments] a[href="#/video/902"]').should('contain.text', '36.000');
+        cy.get('[data-cy=news-lsf] .news-sentence > .news-ranking-link').should('have.attr', 'href', '#/ranking/speed/lsf?sort=lsf&page=3&page_size=20');
+        cy.contains('[data-cy=news-attachments] .news-ranking-link', 'Top5').should('have.attr', 'href', '#/ranking/speed/top?sort=et&nf=1&detail=et&page=1&page_size=20');
+        cy.contains('[data-cy=news-attachments] .news-ranking-link', 'Top1').should('have.attr', 'href', '#/ranking/speed/top1?sort=bs&nf=0&start=21&page_size=20');
     });
 
     it('renders TPE2 and TPE3 and hides sums unchanged after formatting', () => {
@@ -391,6 +408,7 @@ describe('<NewsQueue />', () => {
         cy.get('[data-cy=news-attachments]').should('have.length', 1).
             and('contain.text', 'Sum: 60.000(30)').find('.video-preview-link').should('not.exist');
         cy.get('[data-cy=news-eff]').eq(1).find('[data-cy=news-attachments]').should('not.exist');
+        cy.get('[data-cy=news-attachments] .news-ranking-link').should('have.attr', 'href', '#/ranking/efficiency/tpe?sort=sum2&page=2&page_size=20');
     });
 
     it('renders ordinary and NF strict NG singles in general news', () => {
@@ -406,6 +424,7 @@ describe('<NewsQueue />', () => {
             cy.wrap($item).should('contain.text', 'Expert Time record: 15.000(10)');
         });
         cy.get('[data-cy=news-strict_ng]').eq(1).should('contain.text', 'NF');
+        cy.get('[data-cy=news-strict_ng]').eq(1).find('.news-ranking-link').should('have.attr', 'href', '#/ranking/speed/strict_ng?sort=et&nf=1&page=1&page_size=20');
     });
 
     it('shows software icons and aligns player names, replay links and text on one baseline', () => {
@@ -424,6 +443,7 @@ describe('<NewsQueue />', () => {
         mountNews(events);
         cy.get('[data-cy=news-pb] .video-preview-software').should('have.length', 1);
         cy.get('[data-cy=news-pb] .video-preview-link').should('have.css', 'vertical-align', 'baseline');
+        cy.get('[data-cy=news-pb] .news-ranking-link').should('have.class', 'link').and('have.class', 'text-regular').and('have.css', 'vertical-align', 'baseline');
         cy.get('[data-cy=news-pb] .player-name').parent().should('have.css', 'vertical-align', 'baseline');
         cy.get('[data-cy=news-pb] .player-name').should('have.css', 'vertical-align', 'baseline');
         cy.get('[data-cy=news-pb] .player-name a span').should('have.css', 'vertical-align', 'baseline');
