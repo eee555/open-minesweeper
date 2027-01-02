@@ -8,10 +8,36 @@
                 <li v-for="event in events" :key="event.id" class="news-item" :data-cy="`news-${event.category}`">
                     <span class="news-time text-secondary text-small">{{ formatTime(event.occurred_at) }}</span>
                     <span class="news-sentence">
-                        <template v-if="event.category === 'pb'"><PlayerName class="news-player" :user-id="event.player_id" />{{ pbPrefix(event) }}<template v-if="event.payload.old"><VideoPreviewLink :id="event.payload.old.video_id">{{ formatTimeValue(event.payload.old.timems) }}</VideoPreviewLink>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink :id="event.payload.new.video_id">{{ formatTimeValue(event.payload.new.timems) }}</VideoPreviewLink>({{ formatRank(event.payload.new.rank) }})</template>
-                        <template v-else-if="event.category === 'eff'"><PlayerName class="news-player" :user-id="event.player_id" />{{ effPrefix(event) }}<template v-if="event.payload.old"><VideoPreviewLink v-if="event.payload.old.video_id !== null" :id="event.payload.old.video_id">{{ formatEffValue(event.payload.old, event.payload.field) }}</VideoPreviewLink><template v-else>{{ formatEffValue(event.payload.old, event.payload.field) }}</template>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink v-if="event.payload.new.video_id !== null" :id="event.payload.new.video_id">{{ formatEffValue(event.payload.new, event.payload.field) }}</VideoPreviewLink><template v-else>{{ formatEffValue(event.payload.new, event.payload.field) }}</template>({{ formatRank(event.payload.new.rank) }})</template>
-                        <template v-else-if="event.category === 'lsf'"><template v-for="(id, index) in event.payload.video_ids" :key="id">{{ index ? ' ' : '' }}<VideoPreviewLink :id="id">#{{ id }}</VideoPreviewLink></template>{{ t('local.lsfRaised') }}<PlayerName class="news-player" :user-id="event.player_id" />{{ lsfDescription(event) }}</template>
-                        <template v-else-if="event.category === 'strict_ng'"><PlayerName class="news-player" :user-id="event.player_id" />{{ strictPrefix(event) }}<template v-if="event.payload.old"><VideoPreviewLink :id="event.payload.old.video_id">{{ formatStrictValue(event.payload.old.value, event.payload.field) }}</VideoPreviewLink>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink :id="event.payload.new.video_id">{{ formatStrictValue(event.payload.new.value, event.payload.field) }}</VideoPreviewLink>({{ formatRank(event.payload.new.rank) }})</template>
+                        <template v-if="event.category === 'pb'">
+                            <PlayerName class="news-player" :user-id="event.player_id" />
+                            <I18nT :keypath="event.payload.old ? 'local.pbImproved' : 'local.pbFirst'" scope="parent">
+                                <template #field><NewsRankingLink :to="newsRankingLink(event)">{{ formatPBField(event.payload.field) }}</NewsRankingLink></template>
+                            </I18nT>
+                            <template v-if="event.payload.old"><VideoPreviewLink :id="event.payload.old.video_id">{{ formatTimeValue(event.payload.old.timems) }}</VideoPreviewLink>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink :id="event.payload.new.video_id">{{ formatTimeValue(event.payload.new.timems) }}</VideoPreviewLink>({{ formatRank(event.payload.new.rank) }})
+                        </template>
+                        <template v-else-if="event.category === 'eff'">
+                            <PlayerName class="news-player" :user-id="event.player_id" />
+                            <I18nT :keypath="event.payload.old ? 'local.effImproved' : 'local.effFirst'" scope="parent">
+                                <template #field><NewsRankingLink :to="newsRankingLink(event)">{{ formatEffField(event.payload.field) }}</NewsRankingLink></template>
+                            </I18nT>
+                            <template v-if="event.payload.old"><VideoPreviewLink v-if="event.payload.old.video_id !== null" :id="event.payload.old.video_id">{{ formatEffValue(event.payload.old, event.payload.field) }}</VideoPreviewLink><template v-else>{{ formatEffValue(event.payload.old, event.payload.field) }}</template>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink v-if="event.payload.new.video_id !== null" :id="event.payload.new.video_id">{{ formatEffValue(event.payload.new, event.payload.field) }}</VideoPreviewLink><template v-else>{{ formatEffValue(event.payload.new, event.payload.field) }}</template>({{ formatRank(event.payload.new.rank) }})
+                        </template>
+                        <I18nT v-else-if="event.category === 'lsf'" :keypath="event.payload.old ? 'local.lsfOfPlayer' : 'local.lsfFirstOfPlayer'" scope="parent">
+                            <template #videos><template v-for="(id, index) in event.payload.video_ids" :key="id">{{ index ? ' ' : '' }}<VideoPreviewLink :id="id">#{{ id }}</VideoPreviewLink></template></template>
+                            <template #player><PlayerName class="news-player" :user-id="event.player_id" /></template>
+                            <template #field><NewsRankingLink :to="newsRankingLink(event)">LSF</NewsRankingLink></template>
+                            <template #oldLsf>{{ formatLsfValue(event.payload.old?.lsf ?? 0) }}</template>
+                            <template #oldRank>{{ formatRank(event.payload.old?.rank ?? null) }}</template>
+                            <template #newLsf>{{ formatLsfValue(event.payload.new.lsf) }}</template>
+                            <template #newRank>{{ formatRank(event.payload.new.rank) }}</template>
+                        </I18nT>
+                        <template v-else-if="event.category === 'strict_ng'">
+                            <PlayerName class="news-player" :user-id="event.player_id" />
+                            <I18nT :keypath="event.payload.old ? 'local.effImproved' : 'local.effFirst'" scope="parent">
+                                <template #field><NewsRankingLink :to="newsRankingLink(event)">{{ formatStrictField(event.payload) }}</NewsRankingLink></template>
+                            </I18nT>
+                            <template v-if="event.payload.old"><VideoPreviewLink :id="event.payload.old.video_id">{{ formatStrictValue(event.payload.old.value, event.payload.field) }}</VideoPreviewLink>({{ formatRank(event.payload.old.rank) }}) → </template><VideoPreviewLink :id="event.payload.new.video_id">{{ formatStrictValue(event.payload.new.value, event.payload.field) }}</VideoPreviewLink>({{ formatRank(event.payload.new.rank) }})
+                        </template>
                         <NewsAttachments v-if="category !== 'all'" :event="event" />
                     </span>
                 </li>
@@ -23,15 +49,17 @@
 <script setup lang='ts'>
 import { ElTabPane, vLoading } from 'element-plus';
 import { computed, onMounted, ref, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { I18nT, useI18n } from 'vue-i18n';
 
 import NewsAttachments from './NewsAttachments.vue';
+import { newsRankingLink } from './newsRanking';
+import NewsRankingLink from './NewsRankingLink.vue';
 
 import PlayerName from '@/components/PlayerName.vue';
 import VideoPreviewLink from '@/components/VideoPreviewLink.vue';
 import i18n from '@/i18n';
 import { fetchNews, formatEffValue } from '@/services/newsService';
-import type { NewsCategory, NewsEvent } from '@/services/newsService';
+import type { NewsCategory, NewsEvent, StrictNgNewsPayload } from '@/services/newsService';
 import { pathColumns } from '@/services/pathRankingService';
 import { tpeColumns } from '@/services/tpeRankingService';
 import { utc_to_local_format } from '@/utils/system/tools';
@@ -87,13 +115,13 @@ function formatRank(rank: number | null): string {
     return rank === null ? '--' : String(rank);
 }
 
-function formatField(field: string): string {
+function formatPBField(field: string): string {
     const [mode, level, bv] = field.split(':');
     const levelName = i18n.global.t(`level.${level}`);
     const separator = i18n.global.locale.value.startsWith('zh') ? '' : ' ';
     // 中文示例「高级150NFPB」：NF 紧跟 BV 后直接接 PB；标准模式不标注，英文保持分词。
     const nf = mode === 'nf' ? `${separator}NF` : '';
-    return `${levelName}${separator}${bv}${nf}`;
+    return t('local.pbField', { field: `${levelName}${separator}${bv}${nf}` });
 }
 
 function formatEffField(field: string): string {
@@ -115,42 +143,13 @@ function formatEffField(field: string): string {
     return `${rankingName}${separator}${statName}`;
 }
 
-function effPrefix(event: NewsEvent): string {
-    if (event.category !== 'eff') return '';
-    const field = formatEffField(event.payload.field);
-    return event.payload.old ? t('local.effImproved', { field }) : t('local.effFirst', { field });
-}
-
 function formatStrictValue(value: number, field: string): string {
     return field.endsWith('t') ? formatTimeValue(value) : value.toFixed(3);
 }
 
-function strictPrefix(event: NewsEvent): string {
-    if (event.category !== 'strict_ng') return '';
-    const { field: stat, ranking_name: rankingName } = event.payload;
-    const field = [i18n.global.t('ranking.strict_ng.title'), rankingName === 'strict_ng_nf' ? 'NF' : '', i18n.global.t(`level.${stat[0]}`), i18n.global.t(`prop.${stat.endsWith('t') ? 'time' : 'bvs'}`)].filter(Boolean).join(' ');
-    return event.payload.old ? t('local.effImproved', { field }) : t('local.effFirst', { field });
-}
-
-// PB 与效率新闻以玩家为主语，前后两个成绩数字各自链接到对应录像；LSF 以录像为主语，句首列出全部相关录像。
-function pbPrefix(event: NewsEvent): string {
-    if (event.category !== 'pb') return '';
-    const field = formatField(event.payload.field);
-    return event.payload.old ? t('local.pbImproved', { field }) : t('local.pbFirst', { field });
-}
-
-function lsfDescription(event: NewsEvent): string {
-    if (event.category !== 'lsf') return '';
-    const { old, new: current } = event.payload;
-    if (!old) {
-        return t('local.lsfFirstOfPlayer', { newLsf: formatLsfValue(current.lsf), newRank: formatRank(current.rank) });
-    }
-    return t('local.lsfOfPlayer', {
-        oldLsf: formatLsfValue(old.lsf),
-        newLsf: formatLsfValue(current.lsf),
-        oldRank: formatRank(old.rank),
-        newRank: formatRank(current.rank),
-    });
+function formatStrictField(payload: StrictNgNewsPayload): string {
+    const { field: stat, ranking_name: rankingName } = payload;
+    return [i18n.global.t('ranking.strict_ng.title'), rankingName === 'strict_ng_nf' ? 'NF' : '', i18n.global.t(`level.${stat[0]}`), i18n.global.t(`prop.${stat.endsWith('t') ? 'time' : 'bvs'}`)].filter(Boolean).join(' ');
 }
 
 const i18nMessages = {
@@ -161,13 +160,13 @@ const i18nMessages = {
         eff: '效率',
         nfIOE: 'NF IOE',
         empty: '暂无新闻',
-        pbImproved: '打破了{field}PB：',
-        pbFirst: '首次取得{field}PB：',
+        pbField: '{field}PB',
+        pbImproved: '打破了{field}：',
+        pbFirst: '首次取得{field}：',
         effImproved: '打破了{field}纪录：',
         effFirst: '首次取得{field}纪录：',
-        lsfRaised: '提升了',
-        lsfOfPlayer: '的LSF：{oldLsf}({oldRank}) → {newLsf}({newRank})',
-        lsfFirstOfPlayer: '的LSF首次上榜：{newLsf}({newRank})',
+        lsfOfPlayer: '{videos}提升了{player}的{field}：{oldLsf}({oldRank}) → {newLsf}({newRank})',
+        lsfFirstOfPlayer: '{videos}提升了{player}的{field}首次上榜：{newLsf}({newRank})',
     } },
     en: { local: {
         news: 'News',
@@ -176,13 +175,13 @@ const i18nMessages = {
         eff: 'Eff',
         nfIOE: 'NF IOE',
         empty: 'No news yet',
-        pbImproved: ' broke the {field} PB: ',
-        pbFirst: ' set their first {field} PB: ',
+        pbField: '{field} PB',
+        pbImproved: ' broke the {field}: ',
+        pbFirst: ' set their first {field}: ',
         effImproved: ' broke the {field} record: ',
         effFirst: ' set their first {field} record: ',
-        lsfRaised: ' raised ',
-        lsfOfPlayer: '\'s LSF: {oldLsf}({oldRank}) → {newLsf}({newRank})',
-        lsfFirstOfPlayer: '\'s LSF entered the board: {newLsf}({newRank})',
+        lsfOfPlayer: '{videos} raised {player}\'s {field}: {oldLsf}({oldRank}) → {newLsf}({newRank})',
+        lsfFirstOfPlayer: '{videos} raised {player}\'s {field} entered the board: {newLsf}({newRank})',
     } },
     es: { local: {
         news: 'Noticias',
@@ -191,13 +190,13 @@ const i18nMessages = {
         eff: 'Ef',
         nfIOE: 'NF IOE',
         empty: 'Aún no hay noticias',
+        pbField: '{field}',
         pbImproved: ' superó su marca personal de {field}: ',
         pbFirst: ' consiguió su primera marca personal de {field}: ',
         effImproved: ' batió su récord de {field}: ',
         effFirst: ' estableció su primer récord de {field}: ',
-        lsfRaised: ' mejoró el LSF de ',
-        lsfOfPlayer: ': {oldLsf} ({oldRank}) → {newLsf} ({newRank})',
-        lsfFirstOfPlayer: ' entró en la clasificación LSF: {newLsf} ({newRank})',
+        lsfOfPlayer: '{videos} mejoró el {field} de {player}: {oldLsf} ({oldRank}) → {newLsf} ({newRank})',
+        lsfFirstOfPlayer: '{videos} mejoró el {field} de {player} entró en la clasificación LSF: {newLsf} ({newRank})',
     } },
 };
 
