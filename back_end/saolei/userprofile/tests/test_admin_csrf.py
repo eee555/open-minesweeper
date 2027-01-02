@@ -58,7 +58,7 @@ class AdminCsrfTests(TestCase):
             ('post', '/api/video/admin/freeze'),
             ('post', '/api/video/admin/approve'), ('post', '/api/video/admin/delete'),
             ('post', '/api/userprofile/admin/staff'),
-            ('post', '/api/userprofile/admin/clear-info'), ('post', '/api/article/admin/refresh'),
+            ('post', '/api/userprofile/admin/clear-info'),
             ('post', '/api/userprofile/admin/verification/set-verified'),
             ('post', '/api/userprofile/admin/verification/maintenance'), ('delete', '/api/userprofile/admin/verification/maintenance'),
             ('post', '/api/userprofile/admin/verification/graph-update'),
@@ -171,10 +171,10 @@ class AdminCsrfTests(TestCase):
 
     def test_retired_get_writes_are_unavailable_and_replacements_are_post_only(self):
         self.client.force_login(self.staff)
-        for path in ('/article/update_list/', '/userprofile/del_user_info/'):
+        for path in ('/userprofile/del_user_info/',):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 404)
-        for path in ('/api/article/admin/refresh', '/api/userprofile/admin/clear-info'):
+        for path in ('/api/userprofile/admin/clear-info',):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 405)
 
@@ -189,11 +189,3 @@ class AdminCsrfTests(TestCase):
         self.assertEqual(self.ordinary._realname, '')
         self.assertEqual(self.ordinary.signature, '')
         self.assertEqual(self.client.post('/api/userprofile/admin/clear-info', {'id': self.staff.pk}, HTTP_X_CSRFTOKEN=token).status_code, 403)
-
-    def test_article_refresh_allows_superuser_without_staff_flag(self):
-        token = self.get_token(self.superuser)
-        with patch('article.api.refresh_article_list', return_value=2) as refresh:
-            response = self.client.post('/api/article/admin/refresh', HTTP_X_CSRFTOKEN=token)
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json(), 2)
-        refresh.assert_called_once()

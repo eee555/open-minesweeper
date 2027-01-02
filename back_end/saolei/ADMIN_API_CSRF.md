@@ -32,10 +32,9 @@
 
 | 原入口（已移除） | 新入口 | 请求和响应 |
 | --- | --- | --- |
-| `GET /article/update_list/` | `POST /api/article/admin/refresh` | 无请求体；返回文章条数，仅管理员或站长 |
 | `GET /userprofile/del_user_info/?id=123` | `POST /api/userprofile/admin/clear-info` | 表单 `id=123`；返回 204，仅管理员，清理管理员资料仍需站长权限 |
 
-清空资料会持久化清空姓名、签名和头像；头像文件沿用 `django-cleanup` 的提交后清理。文章索引在读取有效文件列表后，通过 Redis 事务替换，保留原目录筛选和列表顺序。
+清空资料会持久化清空姓名、签名和头像；头像文件沿用 `django-cleanup` 的提交后清理。
 
 ## 回归测试
 

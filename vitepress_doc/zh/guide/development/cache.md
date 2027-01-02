@@ -932,7 +932,6 @@ digraph tournament_admission {
 | `tournament` | `tournament:user:score_current` | zset | `member = user_id`；`score = score_current × tournament_score_decay_factor(last_updated, 缓存时间基准)`；所有成员使用同一时间基准。数据库 `score_current = 0` 时不写入。 |
 | `tournament` | `tournament:user:score_current:last_updated` | string | 带时区的 ISO datetime；当前积分 zset 的年度统一锚点，正常为当年 1 月 1 日 00:00 UTC。由年度 APScheduler 任务更新；普通积分发放不推进。调度任务延迟时继续统一使用旧锚点。 |
 | `tournament` | `tournament:user:score_total` / `general_total` / `gsc_total` / `gsc_best` / `minigsc_total` / `minigsc_best` / `weekly_total` / `weekly_{classic,nf,qwc,qwc_nf}_{total,best}` / `weekly_eff_total` / `weekly_eff_best` | zset | `member = user_id`；score 为对应字段值，total 默认 0 不入榜。General 存实际已入账整数积分，不是原始 rank_score，不设 best。GSC/小金羊杯/竞速 best 默认整数哨兵、效率 best 默认 NULL 不入榜；效率 best 直接存原始浮点成绩，不编码年/周。 |
-| `article` | `articles` | list | 文章目录项字符串，来自 `assets/article` 或静态目录下的文章文件。 |
 | `news` | `news:queue:all:v2` | list | general 独立保存主新闻，不含分项附加数据，最多 100 条。 |
 | `news` | `news:queue:pb:v2` | list | PB 主新闻及 8/12 项衍生附加数据，最多 100 条。 |
 | `news` | `news:queue:lsf:v2` | list | LSF 主新闻及变化的 Top5 均值、Top1 单项附加数据，最多 100 条。 |
@@ -1032,7 +1031,6 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 | common 摘要 | 对应 API 内部 `cache.set` | TTL 到期自动失效。 |
 | 勋章图鉴 | 静态代码规则 | 无目录缓存、数据库定义表或初始化写入；规则随代码发布。 |
 | 勋章状态 | 佩戴列表、佩戴中的公开授予或扫描状态改变后，提交时读取最新摘要写 `medal:display:v4:{user_id}` | 缺键按需批量回填展示，不扫描录像；摘要删除提交后删键。`manage.py enqueue_medal_backfill` 默认给未扫描玩家入队，使用 `--all` 时也包括已扫描玩家。 |
-| 文章目录 | `article.views.update_list` | 管理员手动调用 `update_list` 全量刷新。 |
 
 ## 读取约定
 
