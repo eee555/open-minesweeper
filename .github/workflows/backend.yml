@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - main  # Adjust the branch name as needed
+    paths-ignore:
+      - '**/*.md'
   pull_request:
-    paths: 
+    paths:
       - 'back_end/saolei/**'
       - '.github/workflows/backend.yml'
+      - '!**/*.md'
 
 jobs:
   check_flag:
