@@ -23,7 +23,7 @@ description: 开源扫雷网后端Django信号触发关系详解，包括录像�
 
 ## 邮件通知
 
-`common.apps.CommonConfig.ready()` 注册 `common/email_notifications/signals.py` 的四个 `post_save` 接收器：新作品 `PENDING`；录像创建或实际转入 `FROZEN` / `PLAIN`；新建未验证关联；新建 `safe=False` 标识。录像旧值复用 `videomanager.signals` 的捕获，不为通知新增事务内查询。fixture 的 `raw` 保存跳过；相同状态保存、修改冻结原因或重复遇到旧标识不通知。
+`common.apps.CommonConfig.ready()` 注册 `common/email_notifications/signals.py` 的 `post_save` 接收器：新作品 `PENDING`；录像创建或实际转入 `FROZEN` / `PLAIN`；新建未验证关联；新建 `safe=False` 标识；金羊杯、小金羊杯和 General 新建 `PENDING` 申请。`notify_tournament_application` 通过三个子类装饰器共用，使用父表 `id` 而不是金羊杯的届数主键；两种直接创建的打卡赛不发申请通知。录像旧值复用 `videomanager.signals` 的捕获，不为通知新增事务内查询。fixture 的 `raw` 保存跳过；相同状态保存、修改冻结原因或重复遇到旧标识不通知。
 
 同一个录像接收器还通知录像所属用户：创建或实际转入 `FROZEN` 时冻结通知，从 `FROZEN` 实际转出时解冻通知。其他个人通知使用各 APP 的业务事件，由 `send_robust` 发送给 `common` 接收器：
 
@@ -31,12 +31,13 @@ description: 开源扫雷网后端Django信号触发关系详解，包括录像�
 - `accountlink.events.account_linked`：人工审核或自动认证关联实际成功后发出；重复回调不发出。
 - `userprofile.events.players_verified`：`verify_player` 或站长批量操作实际新增认证关系时发出，传入认证人和被认证用户 ID。每条新关系都通知，不以用户此前是否已认证为条件；重复关系和仅修改认证状态不通知。
 - `tournament.events.tournament_awarded`：金羊杯、小羊杯、竞速打卡赛、效率打卡赛及 General 实际转入 `AWARDED` 后发出，传入父表比赛 ID。worker 读取参赛者并逐个发送，未参赛主办方不收信；General 幂等收尾不重复发出事件。
+- `tournament.events.tournament_state_changed`：通用审核/取消和旧打卡赛状态入口成功改变状态后发出。`notify_tournament_state` 在 `NORMAL` 时通知主办方过审，在 `CANCELLED` 时分别入队管理员与主办方取消通知；申请被拒也视为取消。不等待延迟的录像公开任务；普通保存、重复审核、失败或回滚不通知，也不增加查旧状态的查询。
 
 接收器只注册 `transaction.on_commit(..., robust=True)`，回调只写入现有 Tasks 队列。回滚不入队，提交后入队失败不改变 API 成功结果，也不回退为同步发信。收件人查询、源对象复查、模板构造、额度锁与 SMTP 均在独立 worker 中执行。
 
 worker 使用收件人当前的 `UserProfile.language`（默认英文，可设简体中文或西班牙语），生成同一语言的主题、纯文本与 HTML 正文。任务参数不保存语言，排队期间修改偏好会在发送时生效；不再使用 `multipart/multilingual`。
 
-worker 跳过已删除或状态不再匹配的对象，以及已退订或无可用邮箱的用户；管理通知额外检查当前管理员身份。自动完成验证的关联只发本人成功通知，不发管理员待审核通知；如果先创建未验证行后在同一事务验证，待审核任务复查时也会跳过。个人通知严格按对象归属或比赛参赛关系确定收件人，正文不混入其他用户的详情。每位接收人只尝试一次，失败记日志后继续下一位，不自动重试或补发。通知随全站邮件开关 `EMAIL_SKIP` 启用，`E2E_TEST` 为真时同样跳过。
+worker 跳过已删除或状态不再匹配的对象，以及已退订或无可用邮箱的用户；管理通知额外检查当前管理员身份。比赛申请须仍为 `PENDING`，过审须仍为 `NORMAL`，取消须仍为 `CANCELLED`。自动完成验证的关联只发本人成功通知，不发管理员待审核通知；如果先创建未验证行后在同一事务验证，待审核任务复查时也会跳过。个人通知严格按对象归属或比赛参赛关系确定收件人；主办方的过审/取消通知按当前 `host_id` 分组，不发给普通参赛者。正文不混入其他用户的详情。每位接收人只尝试一次，失败记日志后继续下一位，不自动重试或补发。通知随全站邮件开关 `EMAIL_SKIP` 启用，`E2E_TEST` 为真时同样跳过。
 
 `QuerySet.update()`、`bulk_create()` 与 `bulk_update()` 不触发保存信号。当前进入 `FROZEN` / `PLAIN` 的写入走实例保存；新增批量入口时需显式发布等价通知，不能假定信号会覆盖。
 

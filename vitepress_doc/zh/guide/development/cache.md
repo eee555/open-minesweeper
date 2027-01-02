@@ -38,6 +38,8 @@ Redis 使用 `saolei_website` 连接，只有两个固定键：
 
 订阅位保存在 `UserProfile.email_notification_mask`，通知语言保存在 `UserProfile.language`（`zh-cn`、`en`、`es`，默认 `en`）。两者只随本人登录及资料响应返回，不进入公开用户缓存；可分别修改，保存时锁定用户行，仅更新提供的偏好。通知复用现有 Django Tasks 数据库队列，没有通知项或摘要表，也不使用 Redis 待发缓存。
 
+比赛邮件新增四个独立且默认关闭的订阅位：管理员申请 4096、管理员取消 8192、主办方过审 16384、主办方取消 32768，旧位保持不变。新申请接收器只读取已保存实例，审核/取消入口复用已有状态变化发布事件；提交后的回调仅入队。worker 使用父表比赛 ID 和当前状态查询 `Tournament`，批量 `select_subclasses()` 获取比赛名称，再预取 `UserProfile` 主办方；管理员通知查询当前管理员订阅者，主办方通知按当前 `host_id` 分组，不读取参赛者表或录像。正文渲染不再查询数据库，不新增缓存键或数据库字段；比赛结算的参赛者通知链路保持不变。
+
 ## QQ 登录临时状态
 
 `userprofile/qqconnect/cache.py` 使用 Django 默认 cache，键前缀 `userprofile:qq:`，TTL 统一为 600 秒：`flow:{state}` 保存模式、appid、会话 HMAC 与绑定用户 ID；`active:{session_hmac}` 和 `user:{user_id}` 标识当前有效授权；`used:{state}` 一次性占用或标记撤销。原始 Session key 不进入这些缓存值。
@@ -930,7 +932,6 @@ digraph tournament_admission {
 | `tournament` | `tournament:user:score_current` | zset | `member = user_id`；`score = score_current × tournament_score_decay_factor(last_updated, 缓存时间基准)`；所有成员使用同一时间基准。数据库 `score_current = 0` 时不写入。 |
 | `tournament` | `tournament:user:score_current:last_updated` | string | 带时区的 ISO datetime；当前积分 zset 的年度统一锚点，正常为当年 1 月 1 日 00:00 UTC。由年度 APScheduler 任务更新；普通积分发放不推进。调度任务延迟时继续统一使用旧锚点。 |
 | `tournament` | `tournament:user:score_total` / `general_total` / `gsc_total` / `gsc_best` / `minigsc_total` / `minigsc_best` / `weekly_total` / `weekly_{classic,nf,qwc,qwc_nf}_{total,best}` / `weekly_eff_total` / `weekly_eff_best` | zset | `member = user_id`；score 为对应字段值，total 默认 0 不入榜。General 存实际已入账整数积分，不是原始 rank_score，不设 best。GSC/小金羊杯/竞速 best 默认整数哨兵、效率 best 默认 NULL 不入榜；效率 best 直接存原始浮点成绩，不编码年/周。 |
-| `article` | `articles` | list | 文章目录项字符串，来自 `assets/article` 或静态目录下的文章文件。 |
 | `news` | `news:queue:all:v2` | list | general 独立保存主新闻，不含分项附加数据，最多 100 条。 |
 | `news` | `news:queue:pb:v2` | list | PB 主新闻及 8/12 项衍生附加数据，最多 100 条。 |
 | `news` | `news:queue:lsf:v2` | list | LSF 主新闻及变化的 Top5 均值、Top1 单项附加数据，最多 100 条。 |
@@ -1030,7 +1031,6 @@ Redis 连接和读写异常记录日志，计算及数据库摘要不回滚，�
 | common 摘要 | 对应 API 内部 `cache.set` | TTL 到期自动失效。 |
 | 勋章图鉴 | 静态代码规则 | 无目录缓存、数据库定义表或初始化写入；规则随代码发布。 |
 | 勋章状态 | 佩戴列表、佩戴中的公开授予或扫描状态改变后，提交时读取最新摘要写 `medal:display:v4:{user_id}` | 缺键按需批量回填展示，不扫描录像；摘要删除提交后删键。`manage.py enqueue_medal_backfill` 默认给未扫描玩家入队，使用 `--all` 时也包括已扫描玩家。 |
-| 文章目录 | `article.views.update_list` | 管理员手动调用 `update_list` 全量刷新。 |
 
 ## 读取约定
 

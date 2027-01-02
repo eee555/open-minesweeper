@@ -1,7 +1,7 @@
 import { AxiosHeaders } from 'axios';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { saveEmailNotifications } from './emailNotificationService';
+import { emailNotificationTypes, saveEmailNotifications } from './emailNotificationService';
 
 import $axios from '@/http';
 
@@ -9,6 +9,16 @@ describe('email notification settings transport', () => {
     const originalAdapter = $axios.defaults.adapter;
     afterEach(() => {
         $axios.defaults.adapter = originalAdapter;
+    });
+
+    it('allocates independent tournament switches without reusing existing bits', () => {
+        expect(emailNotificationTypes.slice(-4)).toEqual([
+            { type: 'staff_tournament_review', flag: 4096, staff: true },
+            { type: 'staff_tournament_cancelled', flag: 8192, staff: true },
+            { type: 'user_tournament_approved', flag: 16384, staff: false },
+            { type: 'user_tournament_cancelled', flag: 32768, staff: false },
+        ]);
+        expect(new Set(emailNotificationTypes.map(({ flag }) => flag)).size).toBe(emailNotificationTypes.length);
     });
 
     it('sends JSON with boolean changes despite the site-wide form default', async () => {

@@ -8,10 +8,17 @@ from .messages import FORMAT_NAMES, LANGUAGE_NAMES, LEVEL_NAMES, MODE_NAMES, PLA
 
 DISPLAY_LIMIT = 20
 USER_FIELDS = ('id', 'username', '_realname', '_firstname', '_lastname', 'verified', 'hide_realname')
+TOURNAMENT_HOST_NOTIFICATION_TYPES = frozenset({
+    EmailNotificationType.STAFF_TOURNAMENT_REVIEW, EmailNotificationType.STAFF_TOURNAMENT_CANCELLED,
+    EmailNotificationType.USER_TOURNAMENT_APPROVED, EmailNotificationType.USER_TOURNAMENT_CANCELLED,
+})
 
 
 def notification_objects(queryset, notification_type, *, limit=DISPLAY_LIMIT):
     """Fetch bounded details with their users once, without replay boards/files."""
+    if notification_type in TOURNAMENT_HOST_NOTIFICATION_TYPES:
+        detailed = queryset.select_subclasses().prefetch_related('host')
+        return list(detailed if limit is None else detailed[:limit])
     if notification_type in (EmailNotificationType.STAFF_MEDIA_REVIEW, EmailNotificationType.USER_MEDIA_VERIFIED, EmailNotificationType.USER_MEDIA_REJECTED):
         related = ('user',)
         fields = ('id', 'title', 'format', 'suffix', 'language', 'created_at', 'submitted_at', 'reject_reason')
@@ -72,18 +79,20 @@ def describe_notification_objects(notification_type, objects, website_url):
             if not verifier.is_name_hidden:
                 name = ' / '.join(part for part in (verifier.realname if verifier.has_realname() else '', ' '.join(filter(None, (verifier.firstname, verifier.lastname)))) if part)
                 add(_('Verifier public name'), name)
-        elif notification_type == EmailNotificationType.USER_TOURNAMENT_AWARDED:
-            user = obj.user
-            tournament = obj.tournament
+        elif notification_type == EmailNotificationType.USER_TOURNAMENT_AWARDED or notification_type in TOURNAMENT_HOST_NOTIFICATION_TYPES:
+            awarded = notification_type == EmailNotificationType.USER_TOURNAMENT_AWARDED
+            user = obj.user if awarded else obj.host
+            tournament = obj.tournament if awarded else obj
             names = tournament.name
-            language = (get_language() or 'en').split('-')[0]
-            name = names.get(language) or names.get('en') or next(iter(names.values()), f'#{tournament.id}')
+            language = get_language() or 'en'
+            name = names.get('zh-cn' if language == 'zh-hans' else language) or names.get(language.split('-')[0]) or names.get('en') or next(iter(names.values()), f'#{tournament.id}')
             add(_('Tournament'), name, f'{website_url}/#/tournament/{tournament.id}')
             if tournament.start_time is not None:
                 add(_('Starts at'), tournament.start_time.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
             if tournament.end_time is not None:
                 add(_('Ends at'), tournament.end_time.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
-            add(_('Your rank'), obj.rank if obj.rank is not None else _('Not ranked'))
+            if awarded:
+                add(_('Your rank'), obj.rank if obj.rank is not None else _('Not ranked'))
         else:
             user = obj.player
             add(_('Level'), LEVEL_NAMES.get(obj.level, obj.level))
@@ -107,5 +116,5 @@ def describe_notification_objects(notification_type, objects, website_url):
                 if names:
                     user_fields.append({'label': _('Public name'), 'value': ' / '.join(names), 'url': ''})
             fields = user_fields + fields
-        items.append({'id': obj.pk, 'fields': fields})
+        items.append({'id': obj.id if notification_type in TOURNAMENT_HOST_NOTIFICATION_TYPES else obj.pk, 'fields': fields})
     return items

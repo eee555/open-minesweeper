@@ -16,7 +16,7 @@ from userprofile.models import UserProfile, UserVerifyEdge
 from userprofile.utils import EMAIL_NOTIFICATION_FLAGS, EmailNotificationType, STAFF_NOTIFICATION_TYPES
 from videomanager.models import VideoModel
 from .mail import NotificationEmail
-from .services import DISPLAY_LIMIT, notification_objects, USER_FIELDS
+from .services import DISPLAY_LIMIT, notification_objects, TOURNAMENT_HOST_NOTIFICATION_TYPES, USER_FIELDS
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +26,8 @@ SOURCES = {
     EmailNotificationType.STAFF_VIDEO_PLAIN: (VideoModel, {'state': MS_TextChoices.State.PLAIN}, '/staff/video-review'),
     EmailNotificationType.STAFF_ACCOUNT_LINK_REVIEW: (AccountLinkQueue, {'verified': False}, '/staff/accountlink'),
     EmailNotificationType.STAFF_IDENTIFIER_UNSAFE: (Identifier, {'safe': False}, '/staff/identifier'),
+    EmailNotificationType.STAFF_TOURNAMENT_REVIEW: (Tournament, {'state': Tournament_TextChoices.State.PENDING}, '/staff/tournament'),
+    EmailNotificationType.STAFF_TOURNAMENT_CANCELLED: (Tournament, {'state': Tournament_TextChoices.State.CANCELLED}, '/staff/tournament'),
 }
 
 USER_SOURCES = {
@@ -34,6 +36,8 @@ USER_SOURCES = {
     EmailNotificationType.USER_VIDEO_FROZEN: (VideoModel, {'state': MS_TextChoices.State.FROZEN}, 'player_id'),
     EmailNotificationType.USER_VIDEO_UNFROZEN: (VideoModel, {'state__in': [value for value in MS_TextChoices.State.values if value != MS_TextChoices.State.FROZEN]}, 'player_id'),
     EmailNotificationType.USER_ACCOUNT_LINKED: (AccountLinkQueue, {'verified': True}, 'userprofile_id'),
+    EmailNotificationType.USER_TOURNAMENT_APPROVED: (Tournament, {'state': Tournament_TextChoices.State.NORMAL}, 'host_id'),
+    EmailNotificationType.USER_TOURNAMENT_CANCELLED: (Tournament, {'state': Tournament_TextChoices.State.CANCELLED}, 'host_id'),
 }
 
 
@@ -136,6 +140,8 @@ def task_send_user_notification(notification_type: str, object_ids: list[int], v
         relevant = by_user[recipient.pk]
         if kind == EmailNotificationType.USER_TOURNAMENT_AWARDED:
             action_path = f'/tournament/{relevant[0].tournament_id}'
+        elif kind in TOURNAMENT_HOST_NOTIFICATION_TYPES:
+            action_path = f'/tournament/{relevant[0].id}'
         elif kind in (EmailNotificationType.USER_MEDIA_VERIFIED, EmailNotificationType.USER_MEDIA_REJECTED):
             action_path = f'/player/{recipient.pk}/works'
         elif kind == EmailNotificationType.USER_ACCOUNT_LINKED:

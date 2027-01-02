@@ -372,3 +372,27 @@ msgstr "Ver detalles"
 #: .\templates\common\email_notification.txt:12
 msgid "Email notification settings"
 msgstr "Configuración de notificaciones por correo"
+
+msgid "Tournament application awaiting review"
+msgstr "Solicitud de torneo pendiente de revisión"
+
+msgid "Tournament cancelled"
+msgstr "Torneo cancelado"
+
+msgid "Your tournament was approved"
+msgstr "Tu torneo ha sido aprobado"
+
+msgid "Your tournament was cancelled"
+msgstr "Tu torneo ha sido cancelado"
+
+msgid "A new tournament application is awaiting review. Visit tournament management to review it."
+msgstr "Hay una nueva solicitud de torneo pendiente de revisión. Revísala en la gestión de torneos."
+
+msgid "The following tournament was cancelled. Visit tournament management for details."
+msgstr "El siguiente torneo ha sido cancelado. Consulta los detalles en la gestión de torneos."
+
+msgid "Your tournament application passed review. Visit the tournament page for details."
+msgstr "Tu solicitud de torneo ha superado la revisión. Consulta los detalles en la página del torneo."
+
+msgid "The tournament you host was cancelled. Visit the tournament page for details."
+msgstr "El torneo que organizas ha sido cancelado. Consulta los detalles en la página del torneo."

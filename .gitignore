@@ -172,7 +172,6 @@ front_end/public/flopold
 *.rar
 **/secrets.json
 **/secrets.json.lock
-front_end/src/assets/article
 front_end/yarn.lock
 /front_end/src/styles/parameters/
 **/migrations/*

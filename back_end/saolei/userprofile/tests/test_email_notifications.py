@@ -14,6 +14,7 @@ from msuser.models import UserMS
 from ..mail import reserve_email_quota, send_budgeted_email
 from ..models import EmailSentQuota, UserProfile
 from ..services import send_email, user_metadata
+from ..utils import EMAIL_NOTIFICATION_FLAGS, EmailNotificationType
 
 
 URL = '/api/userprofile/email-notifications'
@@ -45,6 +46,21 @@ class EmailNotificationSettingsTests(TestCase):
         self.assertEqual(response.json(), {'email_notification_mask': (1 << 31) | 6, 'language': 'en'})
         self.user.refresh_from_db()
         self.assertEqual(self.user.email_notification_mask, (1 << 31) | 6)
+
+    def test_tournament_switches_are_independent_and_preserve_existing_bits(self):
+        mask = (1 << 31) | 31
+        UserProfile.objects.filter(pk=self.user.pk).update(email_notification_mask=mask)
+        for kind in (
+            EmailNotificationType.STAFF_TOURNAMENT_REVIEW, EmailNotificationType.STAFF_TOURNAMENT_CANCELLED,
+            EmailNotificationType.USER_TOURNAMENT_APPROVED, EmailNotificationType.USER_TOURNAMENT_CANCELLED,
+        ):
+            with self.subTest(kind=kind):
+                response = self.update([{'type': kind, 'enabled': True}])
+                mask |= EMAIL_NOTIFICATION_FLAGS[kind]
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()['email_notification_mask'], mask)
+        response = self.update([{'type': EmailNotificationType.USER_TOURNAMENT_APPROVED, 'enabled': False}])
+        self.assertEqual(response.json()['email_notification_mask'], mask & ~EMAIL_NOTIFICATION_FLAGS[EmailNotificationType.USER_TOURNAMENT_APPROVED])
 
     def test_language_defaults_to_english(self):
         self.user.refresh_from_db()

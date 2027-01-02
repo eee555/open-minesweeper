@@ -41,7 +41,6 @@ urlpatterns = [
     path('userprofile/', include('userprofile.urls', namespace='userprofile')),
     path('admin/', admin.site.urls),
     # path('gsc/', include('gsc.urls')),
-    path('article/', include('article.urls')),
     path('identifier/', include('identifier.urls')),
     path('robots.txt', serve_robots_txt),
     path(r'', TemplateView.as_view(template_name='index.html')),

@@ -17,6 +17,10 @@ SUBJECTS = {
     EmailNotificationType.USER_TOURNAMENT_AWARDED: _('Your tournament results are available'),
     EmailNotificationType.USER_PLAYER_VERIFIED: _('A player verified you'),
     EmailNotificationType.USER_ACCOUNT_LINKED: _('Your account was linked successfully'),
+    EmailNotificationType.STAFF_TOURNAMENT_REVIEW: _('Tournament application awaiting review'),
+    EmailNotificationType.STAFF_TOURNAMENT_CANCELLED: _('Tournament cancelled'),
+    EmailNotificationType.USER_TOURNAMENT_APPROVED: _('Your tournament was approved'),
+    EmailNotificationType.USER_TOURNAMENT_CANCELLED: _('Your tournament was cancelled'),
 }
 INTRODUCTIONS = {
     EmailNotificationType.USER_MEDIA_VERIFIED: _('Your submitted creation passed review and is now displayed on the website.'),
@@ -26,6 +30,10 @@ INTRODUCTIONS = {
     EmailNotificationType.USER_TOURNAMENT_AWARDED: _('Results for a tournament you participated in are now available. Visit the tournament page for details.'),
     EmailNotificationType.USER_PLAYER_VERIFIED: _('A player has confirmed your identity. See their details below.'),
     EmailNotificationType.USER_ACCOUNT_LINKED: _('The following external account has been linked to your website account.'),
+    EmailNotificationType.STAFF_TOURNAMENT_REVIEW: _('A new tournament application is awaiting review. Visit tournament management to review it.'),
+    EmailNotificationType.STAFF_TOURNAMENT_CANCELLED: _('The following tournament was cancelled. Visit tournament management for details.'),
+    EmailNotificationType.USER_TOURNAMENT_APPROVED: _('Your tournament application passed review. Visit the tournament page for details.'),
+    EmailNotificationType.USER_TOURNAMENT_CANCELLED: _('The tournament you host was cancelled. Visit the tournament page for details.'),
 }
 LANGUAGE_NAMES = {'zh-cn': _('Simplified Chinese'), 'en': _('English'), 'es': _('Spanish')}
 FORMAT_NAMES = {

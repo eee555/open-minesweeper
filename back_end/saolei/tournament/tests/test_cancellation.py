@@ -80,7 +80,7 @@ class TestTournamentCancellation(TournamentTestCaseBase):
                 self.assertEqual(tournament.state, Tournament_TextChoices.State.CANCELLED)
                 self.assertIsNone(self.tournament_cache.get_tournament(tournament.id))
                 self.assertFalse(self.tournament_cache.has_participant(self.user.id, tournament.id))
-                task = DBTaskResult.objects.exclude(id__in=previous_tasks).get()
+                task = DBTaskResult.objects.filter(task_path=task_reveal_tournament.module_path).exclude(id__in=previous_tasks).get()
                 self.assertEqual(task.task_path, 'tournament.tasks.task_reveal_tournament')
                 self.assertEqual(task.args_kwargs['args'], [tournament.id])
                 self.assertEqual(task.run_after, cancelled_at + timedelta(hours=1))

@@ -82,7 +82,7 @@ describe('<EmailNotificationSettings />', () => {
             request.reply({ email_notification_mask: mask, language: 'zh-cn' });
         }).as('language');
         mountSettings(mask, false);
-        cy.get('input[type=checkbox]').should('have.length', 7);
+        cy.get('input[type=checkbox]').should('have.length', 9);
         cy.get('input[name^=staff_]').should('not.exist');
         cy.get('select[name=language]').should('have.value', 'en').select('zh-cn');
         cy.contains('button', 'Save').click();
@@ -125,4 +125,24 @@ describe('<EmailNotificationSettings />', () => {
         cy.get('input[name=staff_video_plain]').should('be.checked');
         cy.contains('button', 'Save').should('be.disabled');
     });
+
+    for (const staff of [false, true]) {
+        it(`saves the new tournament switches independently for ${staff ? 'staff' : 'hosts'}`, () => {
+            const types = [
+                ...staff ? ['staff_tournament_review', 'staff_tournament_cancelled'] : [],
+                'user_tournament_approved', 'user_tournament_cancelled',
+            ];
+            const mask = 2 ** 31 + 1;
+            const updatedMask = mask + 16384 + 32768 + (staff ? 4096 + 8192 : 0);
+            cy.intercept('PATCH', '/api/userprofile/email-notifications', { body: { email_notification_mask: updatedMask, language: 'en' } }).as('tournamentSettings');
+            mountSettings(mask, staff);
+            for (const type of types) cy.get(`input[name=${type}]`).should('not.be.checked').check();
+            if (!staff) cy.get('input[name^=staff_tournament_]').should('not.exist');
+            cy.contains('button', 'Save').click();
+            cy.wait('@tournamentSettings').its('request.body').should('deep.equal', { changes: types.map((type) => ({ type, enabled: true })) });
+            for (const type of types) cy.get(`input[name=${type}]`).should('be.checked');
+            cy.then(() => expect(store.user.email_notification_mask).to.equal(updatedMask));
+            cy.contains('button', 'Save').should('be.disabled');
+        });
+    }
 });
